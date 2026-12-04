@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: tank-fight-online
+    name: tank-fight-sg
     runtime: python
     region: singapore
     plan: free
