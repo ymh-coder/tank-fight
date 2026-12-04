@@ -95,6 +95,10 @@
 
   // ==================== DOM 引用 ====================
   const startScreen = document.getElementById("startScreen");
+  const startBgCanvas = document.getElementById("startBgCanvas");
+  const startBgCtx = startBgCanvas ? startBgCanvas.getContext("2d") : null;
+  const startBgmBtn = document.getElementById("startBgmBtn");
+  const topBgmBtn = document.getElementById("topBgmBtn");
   const appShell = document.getElementById("appShell");
   const enterMultiBtn = document.getElementById("enterMultiBtn");
   const enterCampaignBtn = document.getElementById("enterCampaignBtn");
@@ -162,20 +166,274 @@
   // "start" (启动主界面) | "multiplayer" (多人联机模式) | "campaign" (单人闯关模式)
   let activeAppMode = "start";
 
-  // ==================== Web Audio 轻量合成音效 ====================
+  // ==================== Web Audio 音效与多轨合成背景音乐 (BGM) ====================
   let audioCtx = null;
   let soundEnabled = true;
+  let bgmEnabled = true;
+  try {
+    const savedBgm = window.localStorage.getItem("tank_fight_bgm_v1");
+    if (savedBgm === "0") bgmEnabled = false;
+  } catch (_) {}
 
-  function ensureAudio() {
-    if (!soundEnabled) return null;
+  let bgmMasterGain = null;
+  let bgmSnareBuffer = null;
+  let bgmTimerId = null;
+  let bgmStepIndex = 0;
+  let bgmNextStepTime = 0;
+  const BGM_STEP_SEC = 60 / 132 / 4; // 132 BPM 十六分音符步进
+
+  // 8小节（128步）热血装甲进行曲旋律表：[起始步, 持续步数, MIDI音高]
+  const BGM_MELODY_NOTES = [
+    [0, 3, 74], [3, 1, 74], [4, 2, 77], [6, 2, 74], [8, 4, 81], [12, 2, 79], [14, 2, 77],
+    [16, 3, 77], [19, 1, 77], [20, 2, 79], [22, 2, 77], [24, 4, 74], [28, 4, 72],
+    [32, 3, 70], [35, 1, 72], [36, 2, 74], [38, 2, 77], [40, 4, 79], [44, 2, 77], [46, 2, 76],
+    [48, 3, 76], [51, 1, 77], [52, 2, 76], [54, 2, 73], [56, 6, 69],
+    [64, 2, 74], [66, 2, 77], [68, 4, 81], [72, 2, 82], [74, 2, 81], [76, 2, 79], [78, 2, 77],
+    [80, 4, 79], [84, 4, 77], [88, 2, 76], [90, 2, 77], [92, 4, 74],
+    [96, 2, 70], [98, 2, 74], [100, 4, 79], [104, 2, 77], [106, 2, 76], [108, 2, 74], [110, 2, 73],
+    [112, 6, 74], [118, 2, 69], [120, 6, 74],
+  ];
+  const BGM_MELODY_MAP = new Map(BGM_MELODY_NOTES.map(([st, dur, midi]) => [st, [dur, midi]]));
+
+  // 16个半小节（每8步切换一次和声根音与琶音和弦）：Dm - Bb - Gm/C - A7 | Dm - Bb/F - Gm/Bb - A7/Dm
+  const BGM_CHORD_BLOCKS = [
+    { bass: 38, arp: [62, 65, 69] },
+    { bass: 38, arp: [62, 65, 69] },
+    { bass: 34, arp: [58, 62, 65] },
+    { bass: 34, arp: [58, 62, 65] },
+    { bass: 31, arp: [55, 58, 62] },
+    { bass: 36, arp: [60, 64, 67] },
+    { bass: 33, arp: [57, 61, 64] },
+    { bass: 33, arp: [57, 61, 67] },
+    { bass: 38, arp: [62, 65, 69] },
+    { bass: 38, arp: [62, 69, 74] },
+    { bass: 34, arp: [58, 62, 65] },
+    { bass: 41, arp: [60, 65, 69] },
+    { bass: 31, arp: [55, 58, 62] },
+    { bass: 34, arp: [58, 62, 67] },
+    { bass: 33, arp: [57, 61, 64] },
+    { bass: 38, arp: [62, 65, 69] },
+  ];
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function getOrCreateAudioCtx() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
     }
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
+    if (audioCtx && !bgmMasterGain) {
+      bgmMasterGain = audioCtx.createGain();
+      bgmMasterGain.gain.value = bgmEnabled ? 0.25 : 0.0001;
+      bgmMasterGain.connect(audioCtx.destination);
     }
     return audioCtx;
+  }
+
+  function syncBgmGainTarget() {
+    if (!audioCtx || !bgmMasterGain) return;
+    const now = audioCtx.currentTime;
+    const target = !bgmEnabled ? 0.0001 : activeAppMode === "start" ? 0.26 : 0.15;
+    bgmMasterGain.gain.cancelScheduledValues(now);
+    bgmMasterGain.gain.setTargetAtTime(target, now, 0.08);
+  }
+
+  function updateBgmButtonsUI() {
+    const label = bgmEnabled ? "🎵 音乐: 开" : "🔇 音乐: 关";
+    if (startBgmBtn) startBgmBtn.textContent = label;
+    if (topBgmBtn) topBgmBtn.textContent = label;
+  }
+
+  function ensureSnareBuffer(ac) {
+    if (bgmSnareBuffer) return bgmSnareBuffer;
+    const len = Math.floor(ac.sampleRate * 0.12);
+    bgmSnareBuffer = ac.createBuffer(1, len, ac.sampleRate);
+    const ch = bgmSnareBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.032));
+    }
+    return bgmSnareBuffer;
+  }
+
+  function scheduleBgmStep(ac, step, when) {
+    const block = BGM_CHORD_BLOCKS[Math.floor(step / 8) % BGM_CHORD_BLOCKS.length];
+    const sub = step % 16;
+
+    // 1. 低音合成贝斯（八度推进律动）
+    if (step % 2 === 0) {
+      const octaveUp = step % 4 === 2 ? 12 : 0;
+      const osc = ac.createOscillator();
+      const flt = ac.createBiquadFilter();
+      const g = ac.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(midiToFreq(block.bass + octaveUp), when);
+      flt.type = "lowpass";
+      flt.frequency.setValueAtTime(380, when);
+      g.gain.setValueAtTime(0.26, when);
+      g.gain.exponentialRampToValueAtTime(0.008, when + BGM_STEP_SEC * 1.85);
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(bgmMasterGain);
+      osc.start(when);
+      osc.stop(when + BGM_STEP_SEC * 1.9);
+    }
+
+    // 2. 战术琶音铺底
+    const arpMidi = block.arp[step % block.arp.length];
+    const arpOsc = ac.createOscillator();
+    const arpGain = ac.createGain();
+    arpOsc.type = "triangle";
+    arpOsc.frequency.setValueAtTime(midiToFreq(arpMidi), when);
+    arpGain.gain.setValueAtTime(0.065, when);
+    arpGain.gain.exponentialRampToValueAtTime(0.003, when + BGM_STEP_SEC * 0.92);
+    arpOsc.connect(arpGain);
+    arpGain.connect(bgmMasterGain);
+    arpOsc.start(when);
+    arpOsc.stop(when + BGM_STEP_SEC * 0.95);
+
+    // 3. 主旋律铜管/芯片合成音色
+    const mel = BGM_MELODY_MAP.get(step);
+    if (mel) {
+      const [durSteps, midi] = mel;
+      const durSec = durSteps * BGM_STEP_SEC * 0.92;
+      const freq = midiToFreq(midi);
+      const lead1 = ac.createOscillator();
+      const lead2 = ac.createOscillator();
+      const leadFilter = ac.createBiquadFilter();
+      const leadGain = ac.createGain();
+      lead1.type = "square";
+      lead2.type = "triangle";
+      lead1.frequency.setValueAtTime(freq, when);
+      lead2.frequency.setValueAtTime(freq * 1.003, when);
+      leadFilter.type = "lowpass";
+      leadFilter.frequency.setValueAtTime(2200, when);
+      leadGain.gain.setValueAtTime(0.002, when);
+      leadGain.gain.linearRampToValueAtTime(0.18, when + 0.012);
+      leadGain.gain.exponentialRampToValueAtTime(0.008, when + durSec);
+      lead1.connect(leadFilter);
+      lead2.connect(leadFilter);
+      leadFilter.connect(leadGain);
+      leadGain.connect(bgmMasterGain);
+      lead1.start(when);
+      lead2.start(when);
+      lead1.stop(when + durSec + 0.02);
+      lead2.stop(when + durSec + 0.02);
+    }
+
+    // 4. 鼓组：底鼓 + 军鼓 + 踩镲
+    if (sub === 0 || sub === 6 || sub === 8) {
+      const kick = ac.createOscillator();
+      const kg = ac.createGain();
+      kick.type = "sine";
+      kick.frequency.setValueAtTime(132, when);
+      kick.frequency.exponentialRampToValueAtTime(38, when + 0.09);
+      kg.gain.setValueAtTime(0.38, when);
+      kg.gain.exponentialRampToValueAtTime(0.005, when + 0.1);
+      kick.connect(kg);
+      kg.connect(bgmMasterGain);
+      kick.start(when);
+      kick.stop(when + 0.105);
+    }
+    if (sub === 4 || sub === 12) {
+      const sn = ac.createBufferSource();
+      sn.buffer = ensureSnareBuffer(ac);
+      const sf = ac.createBiquadFilter();
+      sf.type = "bandpass";
+      sf.frequency.setValueAtTime(1450, when);
+      const sg = ac.createGain();
+      sg.gain.setValueAtTime(0.22, when);
+      sg.gain.exponentialRampToValueAtTime(0.005, when + 0.11);
+      sn.connect(sf);
+      sf.connect(sg);
+      sg.connect(bgmMasterGain);
+      sn.start(when);
+    } else if (sub % 2 === 1) {
+      const hh = ac.createBufferSource();
+      hh.buffer = ensureSnareBuffer(ac);
+      const hf = ac.createBiquadFilter();
+      hf.type = "highpass";
+      hf.frequency.setValueAtTime(5200, when);
+      const hg = ac.createGain();
+      hg.gain.setValueAtTime(0.05, when);
+      hg.gain.exponentialRampToValueAtTime(0.002, when + 0.035);
+      hh.connect(hf);
+      hf.connect(hg);
+      hg.connect(bgmMasterGain);
+      hh.start(when);
+      hh.stop(when + 0.04);
+    }
+  }
+
+  function startBgmScheduler() {
+    if (!bgmEnabled) return;
+    const ac = getOrCreateAudioCtx();
+    if (!ac) return;
+    if (ac.state === "suspended") {
+      ac.resume().catch(() => {});
+    }
+    syncBgmGainTarget();
+    if (bgmTimerId !== null) return;
+    bgmNextStepTime = ac.currentTime + 0.04;
+    bgmTimerId = setInterval(() => {
+      if (!bgmEnabled || !audioCtx || audioCtx.state !== "running") return;
+      if (bgmNextStepTime < audioCtx.currentTime - 0.2) {
+        bgmNextStepTime = audioCtx.currentTime + 0.02;
+      }
+      while (bgmNextStepTime < audioCtx.currentTime + 0.14) {
+        scheduleBgmStep(audioCtx, bgmStepIndex, bgmNextStepTime);
+        bgmStepIndex = (bgmStepIndex + 1) % 128;
+        bgmNextStepTime += BGM_STEP_SEC;
+      }
+    }, 40);
+  }
+
+  function stopBgmScheduler() {
+    if (bgmTimerId !== null) {
+      clearInterval(bgmTimerId);
+      bgmTimerId = null;
+    }
+    syncBgmGainTarget();
+  }
+
+  function toggleBgm() {
+    bgmEnabled = !bgmEnabled;
+    try {
+      window.localStorage.setItem("tank_fight_bgm_v1", bgmEnabled ? "1" : "0");
+    } catch (_) {}
+    updateBgmButtonsUI();
+    if (bgmEnabled) {
+      startBgmScheduler();
+    } else {
+      stopBgmScheduler();
+    }
+  }
+
+  function playUiHoverTick() {
+    if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.028);
+    g.gain.setValueAtTime(0.05, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.035);
+  }
+
+  function ensureAudio() {
+    const ac = getOrCreateAudioCtx();
+    if (ac && ac.state === "suspended") {
+      ac.resume().catch(() => {});
+    }
+    if (bgmEnabled) startBgmScheduler();
+    if (!soundEnabled) return null;
+    return ac;
   }
 
   function playFireSound() {
@@ -348,6 +606,151 @@
   let campaignFirePulse = false;
   let myAimAngle = 0;
 
+  // ==================== 开始界面动态战场粒子与炮火特效 ====================
+  const startEmbers = Array.from({ length: 46 }, () => ({
+    x: Math.random(),
+    y: 0.25 + Math.random() * 0.75,
+    vy: 0.035 + Math.random() * 0.075,
+    vx: (Math.random() - 0.5) * 0.03,
+    r: 1.2 + Math.random() * 2.4,
+    phase: Math.random() * Math.PI * 2,
+    color: Math.random() < 0.6 ? "#fbbf24" : Math.random() < 0.5 ? "#fb7185" : "#4ade80",
+  }));
+  const startTracers = [];
+  const startSparks = [];
+  let nextTracerCountdown = 0.2;
+
+  function renderStartScreenBg(dt, nowSec) {
+    if (!startBgCanvas || !startBgCtx) return;
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 720;
+    if (startBgCanvas.width !== w || startBgCanvas.height !== h) {
+      startBgCanvas.width = w;
+      startBgCanvas.height = h;
+    }
+    const c = startBgCtx;
+    c.clearRect(0, 0, w, h);
+
+    // 1. 中心防空雷达微光扫描线
+    const radarCx = w * 0.5;
+    const radarCy = h * 0.38;
+    const radarR = Math.min(w, h) * 0.24;
+    const sweepAng = nowSec * 1.15;
+    c.save();
+    c.translate(radarCx, radarCy);
+    c.rotate(sweepAng);
+    const grad = c.createLinearGradient(0, 0, radarR, 0);
+    grad.addColorStop(0, "rgba(251, 191, 36, 0.16)");
+    grad.addColorStop(1, "rgba(251, 191, 36, 0)");
+    c.strokeStyle = grad;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(radarR, 0);
+    c.stroke();
+    c.restore();
+
+    // 2. 周期性发射两侧坦克交火曳光弹并在中央碰撞爆出火星
+    nextTracerCountdown -= dt;
+    if (nextTracerCountdown <= 0) {
+      nextTracerCountdown = 0.55 + Math.random() * 0.65;
+      const fromLeft = Math.random() < 0.5;
+      const sx = fromLeft ? w * 0.29 : w * 0.68;
+      const sy = h * (0.71 + (Math.random() - 0.5) * 0.03);
+      const tx = w * (0.48 + (Math.random() - 0.5) * 0.06);
+      const ty = h * (0.61 + (Math.random() - 0.5) * 0.04);
+      const ang = Math.atan2(ty - sy, tx - sx);
+      const spd = Math.max(w, h) * 0.85;
+      startTracers.push({
+        x: sx,
+        y: sy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        tx,
+        ty,
+        color: fromLeft ? "#86efac" : "#fda4af",
+        glow: fromLeft ? "#22c55e" : "#ef4444",
+      });
+    }
+
+    for (let i = startTracers.length - 1; i >= 0; i--) {
+      const tr = startTracers[i];
+      const prevX = tr.x;
+      const prevY = tr.y;
+      tr.x += tr.vx * dt;
+      tr.y += tr.vy * dt;
+      c.save();
+      c.strokeStyle = tr.color;
+      c.shadowColor = tr.glow;
+      c.shadowBlur = 12;
+      c.lineWidth = 3.2;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(prevX - tr.vx * 0.035, prevY - tr.vy * 0.035);
+      c.lineTo(tr.x, tr.y);
+      c.stroke();
+      c.restore();
+
+      if ((tr.vx > 0 && tr.x >= tr.tx) || (tr.vx < 0 && tr.x <= tr.tx)) {
+        for (let k = 0; k < 10; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 40 + Math.random() * 140;
+          startSparks.push({
+            x: tr.tx,
+            y: tr.ty,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            alpha: 1,
+            r: 1.5 + Math.random() * 2.2,
+            color: k % 2 === 0 ? "#fef08a" : tr.color,
+          });
+        }
+        startTracers.splice(i, 1);
+      }
+    }
+
+    for (let i = startSparks.length - 1; i >= 0; i--) {
+      const sp = startSparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 120 * dt;
+      sp.alpha -= 2.4 * dt;
+      if (sp.alpha <= 0) {
+        startSparks.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = sp.alpha;
+      c.fillStyle = sp.color;
+      c.beginPath();
+      c.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // 3. 飘升的战场火星余烬
+    for (let i = 0; i < startEmbers.length; i++) {
+      const em = startEmbers[i];
+      em.y -= em.vy * dt;
+      em.x += (em.vx + Math.sin(nowSec * 1.8 + em.phase) * 0.012) * dt;
+      if (em.y < -0.04) {
+        em.y = 1.02;
+        em.x = Math.random();
+      }
+      if (em.x < -0.02) em.x = 1.02;
+      if (em.x > 1.02) em.x = -0.02;
+
+      const alpha = 0.28 + 0.45 * (0.5 + 0.5 * Math.sin(nowSec * 3.4 + em.phase));
+      c.save();
+      c.globalAlpha = alpha;
+      c.fillStyle = em.color;
+      c.beginPath();
+      c.arc(em.x * w, em.y * h, em.r, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
+
   // ==================== 模式切换核心逻辑 ====================
   function enterMultiplayerMode() {
     ensureAudio();
@@ -356,6 +759,7 @@
       window.TankCampaign.exitCampaign();
     }
     activeAppMode = "multiplayer";
+    syncBgmGainTarget();
     startScreen.classList.add("hidden");
     appShell.classList.remove("hidden");
     multiTopControls.classList.remove("hidden");
@@ -373,6 +777,7 @@
     ensureAudio();
     disconnectWebSocket();
     activeAppMode = "campaign";
+    syncBgmGainTarget();
     startScreen.classList.add("hidden");
     appShell.classList.remove("hidden");
     multiTopControls.classList.add("hidden");
@@ -400,6 +805,7 @@
       window.TankCampaign.exitCampaign();
     }
     activeAppMode = "start";
+    syncBgmGainTarget();
     keys.clear();
     mouseDown = false;
     pendingFireClick = false;
@@ -427,14 +833,42 @@
   }
 
   if (enterMultiBtn) {
+    enterMultiBtn.addEventListener("mouseenter", playUiHoverTick);
     enterMultiBtn.addEventListener("click", enterMultiplayerMode);
   }
   if (enterCampaignBtn) {
+    enterCampaignBtn.addEventListener("mouseenter", playUiHoverTick);
     enterCampaignBtn.addEventListener("click", () => enterCampaignMode(null));
   }
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", returnToStartMenu);
   }
+  if (startBgmBtn) {
+    startBgmBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleBgm();
+    });
+  }
+  if (topBgmBtn) {
+    topBgmBtn.addEventListener("click", toggleBgm);
+  }
+
+  // 页面加载即同步音乐按钮状态并尝试启动 BGM；若受浏览器自动播放策略挂起则在首次点击/按键瞬间解锁
+  updateBgmButtonsUI();
+  if (bgmEnabled) {
+    startBgmScheduler();
+  }
+  const unlockAudioOnce = () => {
+    if (bgmEnabled) startBgmScheduler();
+    if (audioCtx && audioCtx.state === "running") {
+      window.removeEventListener("pointerdown", unlockAudioOnce, true);
+      window.removeEventListener("keydown", unlockAudioOnce, true);
+      window.removeEventListener("touchstart", unlockAudioOnce, true);
+    }
+  };
+  window.addEventListener("pointerdown", unlockAudioOnce, true);
+  window.addEventListener("keydown", unlockAudioOnce, true);
+  window.addEventListener("touchstart", unlockAudioOnce, true);
 
   function rebuildWallBoxes() {
     wallBoxes = walls.map(([x1, y1, x2, y2]) => [
@@ -2223,6 +2657,7 @@
     }
 
     if (activeAppMode === "start") {
+      renderStartScreenBg(dt, nowSec);
       requestAnimationFrame(renderLoop);
       return;
     }

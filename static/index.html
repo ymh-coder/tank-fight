@@ -7,8 +7,11 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- ==================== 极简游戏入口界面 ==================== -->
+  <!-- ==================== 游戏主入口界面（战场背景图 + 动态粒子 + 双行极简菜单） ==================== -->
   <div id="startScreen" class="start-screen">
+    <canvas id="startBgCanvas" class="start-bg-canvas"></canvas>
+    <button id="startBgmBtn" class="start-bgm-btn" title="开启或关闭背景音乐">🎵 音乐: 开</button>
+
     <div class="start-menu-box">
       <h1 class="start-title">坦克大战</h1>
       <div class="start-menu-options">
@@ -24,6 +27,7 @@
     <header class="top-bar">
       <div class="top-left-group">
         <button id="backToMenuBtn" class="back-menu-btn" title="返回模式选择主菜单">← 主页</button>
+        <button id="topBgmBtn" class="back-menu-btn" title="开启或关闭背景音乐">🎵 音乐: 开</button>
         <h1 class="game-title">坦克大战</h1>
         <div class="Map-legend-pills">
           <span class="legend-chip" title="可击碎木箱（概率掉落技能与战功币）">📦 木箱</span>
