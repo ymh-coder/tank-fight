@@ -2597,23 +2597,7 @@
   }
 
   // ==================== UI 面板与实时改装预览台更新 ====================
-  function updateStartScreenSummary() {
-    const pill = document.getElementById("startCampaignProgressPill");
-    const rankEl = document.getElementById("startTankRankText");
-    const enterBtn = document.getElementById("enterCampaignBtn");
-    if (pill) {
-      pill.textContent = `解锁 ${saveData.unlockedStage}/20 关 · 💰 ${saveData.coins}`;
-    }
-    if (rankEl) {
-      rankEl.textContent = getTankRankTitle(saveData.weaponLv, saveData.hullLv, saveData.buffLv);
-    }
-    if (enterBtn) {
-      enterBtn.textContent =
-        saveData.clearedStages.length > 0 || saveData.unlockedStage > 1
-          ? `继续闯关 (第 ${saveData.unlockedStage} 关)`
-          : "开始闯关 (第 1 关)";
-    }
-  }
+  function updateStartScreenSummary() {}
 
   function updateCampaignTopHud() {
     const stagePill = document.getElementById("campaignStagePill");
@@ -2973,40 +2957,10 @@
     if (hooks) hooks.showToast(`已重置改装并全额返还 💰 ${refunded} 战功币`);
   }
 
-  // 实时绘制启动界面与改装厂中的动态进化战车预览画布
+  // 实时绘制改装厂中的动态进化战车预览画布
   function renderPreviewCanvases(nowMs) {
     const nowSec = nowMs / 1000;
-
-    // 1. 启动页卡片上的动态进化战车小预览
-    const startScreen = document.getElementById("startScreen");
-    if (startScreen && !startScreen.classList.contains("hidden")) {
-      const sc = document.getElementById("startPreviewCanvas");
-      if (sc) {
-        const sctx = sc.getContext("2d");
-        sctx.clearRect(0, 0, sc.width, sc.height);
-        sctx.save();
-        sctx.translate(sc.width * 0.48, sc.height * 0.54);
-        sctx.scale(1.45, 1.45);
-        const bT = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
-        drawEvolvedPlayerTank(
-          sctx,
-          {
-            x: 0,
-            y: 0,
-            ba: 0,
-            ta: Math.sin(nowSec * 1.8) * 0.25,
-            isMoving: true,
-            shields: bT.startShields,
-          },
-          saveData,
-          nowSec,
-          false
-        );
-        sctx.restore();
-      }
-    }
-
-    // 2. 改装厂弹窗上的高清实时变形预览台
+    // 改装厂弹窗上的高清实时变形预览台
     const armoryModal = document.getElementById("armoryModal");
     if (armoryModal && !armoryModal.classList.contains("hidden")) {
       const uc = document.getElementById("upgradePreviewCanvas");

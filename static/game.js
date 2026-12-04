@@ -96,10 +96,8 @@
   // ==================== DOM 引用 ====================
   const startScreen = document.getElementById("startScreen");
   const appShell = document.getElementById("appShell");
-  const multiInviteHintBadge = document.getElementById("multiInviteHintBadge");
   const enterMultiBtn = document.getElementById("enterMultiBtn");
   const enterCampaignBtn = document.getElementById("enterCampaignBtn");
-  const openStartArmoryBtn = document.getElementById("openStartArmoryBtn");
   const backToMenuBtn = document.getElementById("backToMenuBtn");
   const multiTopControls = document.getElementById("multiTopControls");
   const campaignTopControls = document.getElementById("campaignTopControls");
@@ -284,9 +282,6 @@
   // ==================== 客户端运行与预测状态 ====================
   const initParams = new URLSearchParams(window.location.search);
   let desiredRoomCode = (initParams.get("room") || "").replace(/\D/g, "").slice(0, 4);
-  if (desiredRoomCode && multiInviteHintBadge) {
-    multiInviteHintBadge.textContent = `已收到好友房间邀请：房间 ${desiredRoomCode}`;
-  }
   let playerName = "";
 
   let ws = null;
@@ -436,12 +431,6 @@
   }
   if (enterCampaignBtn) {
     enterCampaignBtn.addEventListener("click", () => enterCampaignMode(null));
-  }
-  if (openStartArmoryBtn) {
-    openStartArmoryBtn.addEventListener("click", () => {
-      ensureAudio();
-      if (window.TankCampaign) window.TankCampaign.openArmoryModal();
-    });
   }
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", returnToStartMenu);

@@ -7,106 +7,13 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- ==================== 游戏启动主界面（选择模式后方可开启对应对局） ==================== -->
+  <!-- ==================== 极简游戏入口界面 ==================== -->
   <div id="startScreen" class="start-screen">
-    <div class="start-container">
-      <div class="start-hero">
-        <div class="start-kicker">TACTICAL ARMORED WARFARE · 跨平台网页版</div>
-        <h1 class="start-main-title">坦 克 大 战</h1>
-        <p class="start-subtitle">请选择游戏模式开始对局 · 兼容键盘键鼠 360° 独立炮塔操控</p>
-      </div>
-
-      <div class="mode-cards-grid">
-        <!-- 模式一：多人联机模式 -->
-        <div class="mode-select-card multi-card" id="selectMultiCard">
-          <div class="mode-card-badge green-badge" id="multiInviteHintBadge">ONLINE · 实时联机竞技</div>
-          <div class="mode-visual-stage multi-stage-bg">
-            <svg viewBox="0 0 260 110" class="mode-hero-svg" xmlns="http://www.w3.org/2000/svg">
-              <!-- 迷宫战术墙示意 -->
-              <line x1="130" y1="14" x2="130" y2="52" stroke="#1E1E1E" stroke-width="5" stroke-linecap="square"/>
-              <line x1="95" y1="82" x2="165" y2="82" stroke="#1E1E1E" stroke-width="5" stroke-linecap="square"/>
-              <!-- 反弹轨迹虚线 -->
-              <polyline points="82,46 130,28 178,48" fill="none" stroke="#229A29" stroke-width="2.2" stroke-dasharray="5 4"/>
-              <circle cx="156" cy="38" r="4" fill="#141414"/>
-              <!-- 左侧绿队战车 -->
-              <g transform="translate(56, 52)">
-                <rect x="-22" y="-18" width="42" height="8" rx="3" fill="#3CAE1A" stroke="#181818" stroke-width="2.4"/>
-                <rect x="-22" y="10" width="42" height="8" rx="3" fill="#3CAE1A" stroke="#181818" stroke-width="2.4"/>
-                <rect x="-19" y="-12" width="36" height="24" rx="5" fill="#4BD323" stroke="#181818" stroke-width="2.4"/>
-                <rect x="4" y="-3.5" width="26" height="7" rx="2" fill="#42BE1D" stroke="#181818" stroke-width="2.4"/>
-                <rect x="-10" y="-8.5" width="20" height="17" rx="6" fill="#57DF2E" stroke="#181818" stroke-width="2.4"/>
-              </g>
-              <!-- 右侧灰队与蓝队战车 -->
-              <g transform="translate(204, 38) rotate(180)">
-                <rect x="-20" y="-16" width="38" height="7" rx="3" fill="#494D50" stroke="#181818" stroke-width="2.2"/>
-                <rect x="-20" y="9" width="38" height="7" rx="3" fill="#494D50" stroke="#181818" stroke-width="2.2"/>
-                <rect x="-17" y="-11" width="33" height="22" rx="5" fill="#5E6265" stroke="#181818" stroke-width="2.2"/>
-                <rect x="3" y="-3" width="23" height="6" rx="2" fill="#53575A" stroke="#181818" stroke-width="2.2"/>
-                <rect x="-9" y="-7.5" width="18" height="15" rx="5" fill="#6C7073" stroke="#181818" stroke-width="2.2"/>
-              </g>
-              <g transform="translate(198, 82) rotate(165)">
-                <rect x="-18" y="-14" width="34" height="6.5" rx="3" fill="#207AB0" stroke="#181818" stroke-width="2"/>
-                <rect x="-18" y="7.5" width="34" height="6.5" rx="3" fill="#207AB0" stroke="#181818" stroke-width="2"/>
-                <rect x="-15" y="-9.5" width="29" height="19" rx="4.5" fill="#2D9CDB" stroke="#181818" stroke-width="2"/>
-                <rect x="3" y="-2.8" width="20" height="5.6" rx="1.8" fill="#2589C4" stroke="#181818" stroke-width="2"/>
-                <rect x="-8" y="-6.5" width="16" height="13" rx="4.5" fill="#44AEEC" stroke="#181818" stroke-width="2"/>
-              </g>
-            </svg>
-          </div>
-
-          <h2 class="mode-card-title">多人联机模式</h2>
-          <p class="mode-card-desc">
-            支持最多 <strong>5 人同房实时对战</strong>，分享 4 位房间号即可与好友跨网同台竞技，支持组队对抗、各自混战与 AI 补位。
-          </p>
-          <div class="mode-feature-tags">
-            <span class="feature-tag">组队对抗 1v1~3v2</span>
-            <span class="feature-tag">2~5人各自混战</span>
-            <span class="feature-tag">4位房间号直连</span>
-            <span class="feature-tag">随机地形与技能</span>
-          </div>
-          <div class="mode-card-actions">
-            <button id="enterMultiBtn" class="mode-primary-btn multi-btn">进入多人对战</button>
-          </div>
-        </div>
-
-        <!-- 模式二：单人闯关模式 -->
-        <div class="mode-select-card campaign-card" id="selectCampaignCard">
-          <div class="mode-card-badge boss-badge">CAMPAIGN · 20关战役 + 装备进化</div>
-          <div class="mode-visual-stage boss-stage-bg">
-            <div class="boss-vs-showcase">
-              <div class="showcase-player-side">
-                <canvas id="startPreviewCanvas" width="110" height="96"></canvas>
-                <span class="showcase-caption" id="startTankRankText">进化战车</span>
-              </div>
-              <div class="showcase-vs-mark">VS</div>
-              <div class="showcase-boss-side">
-                <div class="boss-composite-preview">
-                  <img src="/bosses/boss_emperor_hull.svg" alt="Boss底盘" class="boss-preview-hull" />
-                  <img src="/bosses/boss_emperor_turret.svg" alt="Boss炮塔" class="boss-preview-turret" />
-                </div>
-                <span class="showcase-caption boss-caption">威慑级首领 Boss</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mode-title-row">
-            <h2 class="mode-card-title">单人闯关模式</h2>
-            <span class="campaign-save-pill" id="startCampaignProgressPill">进度 1/20 关 · 💰 0</span>
-          </div>
-          <p class="mode-card-desc">
-            共设 <strong>20 个递进战役关卡</strong>，每 3 关迎战巨型威慑 Boss；击毁敌军赢取战功币，升级<strong>武器、装甲模型与战术核心</strong>并实时进化外观！
-          </p>
-          <div class="mode-feature-tags">
-            <span class="feature-tag warn">每3关威慑Boss战</span>
-            <span class="feature-tag">武器多管轨道进化</span>
-            <span class="feature-tag">重装攻城底盘变形</span>
-            <span class="feature-tag">护盾/雷达/浮游僚机</span>
-          </div>
-          <div class="mode-card-actions split-actions">
-            <button id="enterCampaignBtn" class="mode-primary-btn campaign-btn">开始闯关</button>
-            <button id="openStartArmoryBtn" class="mode-secondary-btn">关卡 &amp; 改装厂</button>
-          </div>
-        </div>
+    <div class="start-menu-box">
+      <h1 class="start-title">坦克大战</h1>
+      <div class="start-menu-options">
+        <button id="enterMultiBtn" class="start-menu-btn">多人联机模式</button>
+        <button id="enterCampaignBtn" class="start-menu-btn">单人闯关模式</button>
       </div>
     </div>
   </div>
