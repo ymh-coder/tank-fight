@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-坦克大战 (Tank Fight) — 跨平台实时联机权威服务端
-支持 Windows / macOS，零第三方依赖（基于 Python 3 标准库 asyncio 实现 HTTP + RFC6455 WebSocket）
-支持最多 5 人同房实时对战（组队对抗 1v1/2v1/2v2/3v2 & 混战模式 FFA & 智能 AI 陪练）
+坦克大战 (Tank Fight) — 跨平台实时联机权威服务端（宽屏多地形战术版）
+支持 Windows / macOS / Web 云部署，零第三方依赖（Python 3 标准库 asyncio 实现 HTTP + RFC6455 WebSocket）
+支持最多 5 人同房实时对战（22×10 宽屏战场、木箱掩体、连锁油桶、河流浅滩、隐蔽草丛、4种战术道具）
 """
 
 import asyncio
@@ -29,93 +29,63 @@ from mqtt_bridge import (
     room_state_topic,
 )
 
-# ==================== 游戏核心常量 ====================
-GRID_SIZE = 10          # 10x10 迷宫网格（与参考图拓扑完全一致）
-CELL_SIZE = 72.0        # 单格像素尺寸
-ARENA_SIZE = GRID_SIZE * CELL_SIZE  # 720x720 正方形竞技场
+# ==================== 宽屏竞技场与核心物理常量 ====================
+GRID_COLS = 22                  # 水平方向扩展至 22 格（贴近网页左右边界）
+GRID_ROWS = 10                  # 纵向高度保持 10 格不变
+CELL_SIZE = 72.0                # 单格逻辑尺寸
+ARENA_W = GRID_COLS * CELL_SIZE # 1584.0
+ARENA_H = GRID_ROWS * CELL_SIZE # 720.0
 
-MAX_PLAYERS = 5         # 单房间最多支持 5 名玩家（含 AI）
-TICK_RATE = 60          # 服务端物理帧率 60Hz
-BROADCAST_RATE = 30     # 状态同步广播频率 30Hz（客户端插值渲染 60~144Hz）
+MAX_PLAYERS = 5                 # 单房间最多支持 5 名玩家（含 AI）
+TICK_RATE = 60                  # 服务端物理帧率 60Hz
+BROADCAST_RATE = 30             # 状态同步频率 30Hz（事件当帧即时广播）
 
-TANK_RADIUS = 15.5      # 坦克碰撞圆半径
-WALL_THICKNESS = 2.5    # 墙体碰撞半厚度
-TANK_SPEED = 175.0      # 坦克移动速度 (px/s)
-TANK_TURN_SPEED = 11.0  # 车体平滑转向角速度 (rad/s)
+TANK_RADIUS = 15.5
+WALL_THICKNESS = 2.5
+TANK_SPEED = 178.0
+SPEED_BOOST_MULT = 1.38         # 涡轮加速道具倍率
+TANK_TURN_SPEED = 11.0
 
-BULLET_RADIUS = 4.2     # 炮弹半径
-BULLET_SPEED = 315.0    # 炮弹速度 (px/s)
-BULLET_MAX_AGE = 6.5    # 炮弹最大存活秒数
-BULLET_MAX_BOUNCES = 6  # 炮弹最大墙壁反弹次数
+CRATE_HALF = 22.0               # 可破坏木箱半边长 (44x44)
+BARREL_RADIUS = 13.5            # 爆炸油桶半径
+BARREL_BLAST_RADIUS = 118.0     # 油桶爆炸伤害半径
+POWERUP_RADIUS = 14.0           # 战场道具拾取半径
+
+BULLET_RADIUS = 4.2
+BULLET_SPEED = 325.0
+BULLET_MAX_AGE = 6.5
+BULLET_MAX_BOUNCES = 6
 MAX_BULLETS_PER_TANK = 5
-FIRE_COOLDOWN = 0.24    # 射击冷却秒数
+FIRE_COOLDOWN = 0.24
 
-ROUND_END_DELAY = 1.6   # 小局分出胜负后的残局等待秒数（支持同归于尽判定）
+ROUND_END_DELAY = 1.6
 
 FFA_COLORS = ["green", "gray", "blue", "orange", "purple"]
+POWERUP_TYPES = ["shield", "speed", "spread", "laser"]
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 
-# ==================== 迷宫生成与参考图经典地图 ====================
-def get_classic_reference_walls():
+# ==================== 宽屏连通迷宫与多元素地形生成 ====================
+def generate_widescreen_maze(cols=GRID_COLS, rows=GRID_ROWS):
     """
-    1:1 复刻用户参考图中的 10x10 迷宫墙体布局（归一化网格坐标 0..10）
-    返回合并后的线段列表 [(x1, y1, x2, y2), ...]（像素坐标）
+    生成 100% 全连通、开阔带环路的 22×10 宽屏迷宫，并合并共线墙体为平滑长线段
+    返回: (segments, h_walls, v_walls)
     """
-    grid_segments = [
-        # 外框四边
-        (0, 0, 10, 0), (10, 0, 10, 10), (0, 10, 10, 10), (0, 0, 0, 10),
-        # 顶部中央隔断
-        (5, 0, 5, 2),
-        # 左上区域
-        (1, 1, 3, 1), (3, 1, 3, 2),
-        (1, 2, 1, 4),
-        (2, 3, 4, 3), (4, 2, 4, 3),
-        # 中上与右上区域
-        (4, 2, 7, 2), (7, 2, 7, 4), (6, 4, 7, 4), (6, 4, 6, 5),
-        (6, 1, 8, 1), (8, 1, 8, 3), (8, 3, 9, 3),
-        (9, 2, 10, 2),
-        # 中部左右结构
-        (0, 5, 2, 5), (2, 4, 2, 5), (2, 4, 4, 4),
-        (5, 3, 5, 5), (4, 5, 5, 5),
-        (5, 6, 7, 6), (7, 5, 7, 6), (7, 5, 10, 5),
-        # 左下区域
-        (1, 6, 3, 6), (1, 6, 1, 7),
-        (3, 5, 3, 9),
-        # 中下 H 形掩体
-        (4, 6, 4, 9), (4, 7, 6, 7), (6, 7, 6, 9),
-        # 右下出生区掩体
-        (7, 7, 7, 10), (7, 7, 9, 7), (9, 6, 9, 7),
-    ]
-    return [
-        (x1 * CELL_SIZE, y1 * CELL_SIZE, x2 * CELL_SIZE, y2 * CELL_SIZE)
-        for (x1, y1, x2, y2) in grid_segments
-    ]
-
-
-def generate_random_maze():
-    """
-    生成连通、开阔、带战术环路的 10x10 迷宫，并将共线墙体合并为平滑长线段
-    """
-    n = GRID_SIZE
-    # h_walls[r][c]: 水平墙 (c, r) -> (c+1, r), r in 0..n, c in 0..n-1
-    # v_walls[r][c]: 垂直墙 (c, r) -> (c, r+1), r in 0..n-1, c in 0..n
-    h_walls = [[True] * n for _ in range(n + 1)]
-    v_walls = [[True] * (n + 1) for _ in range(n)]
-
-    visited = [[False] * n for _ in range(n)]
+    h_walls = [[True] * cols for _ in range(rows + 1)]
+    v_walls = [[True] * (cols + 1) for _ in range(rows)]
+    visited = [[False] * cols for _ in range(rows)]
 
     def neighbors(r, c):
         res = []
         if r > 0:
             res.append((r - 1, c, "U"))
-        if r < n - 1:
+        if r < rows - 1:
             res.append((r + 1, c, "D"))
         if c > 0:
             res.append((r, c - 1, "L"))
-        if c < n - 1:
+        if c < cols - 1:
             res.append((r, c + 1, "R"))
         return res
 
@@ -129,8 +99,8 @@ def generate_random_maze():
         elif d == "R":
             v_walls[r][c + 1] = False
 
-    # 1. 随机 DFS 生成连通生成树
-    stack = [(random.randrange(n), random.randrange(n))]
+    # 1. 随机 DFS 生成全连通生成树
+    stack = [(random.randrange(rows), random.randrange(cols))]
     visited[stack[0][0]][stack[0][1]] = True
     while stack:
         cr, cc = stack[-1]
@@ -143,63 +113,54 @@ def generate_random_maze():
         else:
             stack.pop()
 
-    # 2. 消除大部分死胡同并随机打通约 48% 内部墙体，形成参考图同款开阔几何走廊
-    for r in range(n):
-        for c in range(n):
+    # 2. 消除死胡同并打通约 48% 内部墙体，形成开阔机动走廊
+    for r in range(rows):
+        for c in range(cols):
             closed_dirs = []
             if r > 0 and h_walls[r][c]:
                 closed_dirs.append("U")
-            if r < n - 1 and h_walls[r + 1][c]:
+            if r < rows - 1 and h_walls[r + 1][c]:
                 closed_dirs.append("D")
             if c > 0 and v_walls[r][c]:
                 closed_dirs.append("L")
-            if c < n - 1 and v_walls[r][c + 1]:
+            if c < cols - 1 and v_walls[r][c + 1]:
                 closed_dirs.append("R")
-            if len(closed_dirs) >= 3 and random.random() < 0.85:
+            if len(closed_dirs) >= 3 and random.random() < 0.88:
                 remove_wall(r, c, random.choice(closed_dirs))
 
-    for r in range(1, n):
-        for c in range(n):
-            if h_walls[r][c] and random.random() < 0.42:
+    for r in range(1, rows):
+        for c in range(cols):
+            if h_walls[r][c] and random.random() < 0.46:
                 h_walls[r][c] = False
-    for r in range(n):
-        for c in range(1, n):
-            if v_walls[r][c] and random.random() < 0.42:
+    for r in range(rows):
+        for c in range(1, cols):
+            if v_walls[r][c] and random.random() < 0.46:
                 v_walls[r][c] = False
 
-    # 避免出现内部孤立十字完全无墙的空旷区域：确保留有适度掩体
     segments = []
-    # 合并水平共线墙体
-    for r in range(n + 1):
+    for r in range(rows + 1):
         c = 0
-        while c < n:
+        while c < cols:
             if h_walls[r][c]:
-                start_c = c
-                while c < n and h_walls[r][c]:
+                sc = c
+                while c < cols and h_walls[r][c]:
                     c += 1
-                segments.append((
-                    start_c * CELL_SIZE, r * CELL_SIZE,
-                    c * CELL_SIZE, r * CELL_SIZE
-                ))
+                segments.append((sc * CELL_SIZE, r * CELL_SIZE, c * CELL_SIZE, r * CELL_SIZE))
             else:
                 c += 1
 
-    # 合并垂直共线墙体
-    for c in range(n + 1):
+    for c in range(cols + 1):
         r = 0
-        while r < n:
+        while r < rows:
             if v_walls[r][c]:
-                start_r = r
-                while r < n and v_walls[r][c]:
+                sr = r
+                while r < rows and v_walls[r][c]:
                     r += 1
-                segments.append((
-                    c * CELL_SIZE, start_r * CELL_SIZE,
-                    c * CELL_SIZE, r * CELL_SIZE
-                ))
+                segments.append((c * CELL_SIZE, sr * CELL_SIZE, c * CELL_SIZE, r * CELL_SIZE))
             else:
                 r += 1
 
-    return segments
+    return segments, h_walls, v_walls
 
 
 # ==================== 几何与碰撞辅助函数 ====================
@@ -214,13 +175,39 @@ def closest_point_on_segment(px, py, x1, y1, x2, y2):
     return x1 + t * dx, y1 + t * dy
 
 
+def resolve_circle_aabb(px, py, radius, min_x, min_y, max_x, max_y):
+    """圆与轴对齐矩形碰撞检测，返回 (hit, new_px, new_py, nx, ny)"""
+    cx = max(min_x, min(max_x, px))
+    cy = max(min_y, min(max_y, py))
+    dx = px - cx
+    dy = py - cy
+    dist_sq = dx * dx + dy * dy
+    if dist_sq >= radius * radius:
+        return False, px, py, 0.0, 0.0
+    dist = math.sqrt(dist_sq)
+    if dist > 1e-6:
+        nx, ny = dx / dist, dy / dist
+        return True, cx + nx * radius, cy + ny * radius, nx, ny
+    # 圆心已陷入矩形内部时，按最近边推出
+    left = px - min_x
+    right = max_x - px
+    top = py - min_y
+    bottom = max_y - py
+    m = min(left, right, top, bottom)
+    if m == left:
+        return True, min_x - radius, py, -1.0, 0.0
+    if m == right:
+        return True, max_x + radius, py, 1.0, 0.0
+    if m == top:
+        return True, px, min_y - radius, 0.0, -1.0
+    return True, px, max_y + radius, 0.0, 1.0
+
+
 def shortest_angle_diff(a, b):
-    diff = (b - a + math.pi) % (2.0 * math.pi) - math.pi
-    return diff
+    return (b - a + math.pi) % (2.0 * math.pi) - math.pi
 
 
 def segment_intersects_segment(ax, ay, bx, by, cx, cy, dx, dy):
-    """用于检测炮管穿墙与 AI 视线遮挡"""
     def ccw(p1x, p1y, p2x, p2y, p3x, p3y):
         return (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x)
 
@@ -243,13 +230,12 @@ class PlayerTank:
         self.id = pid
         self.name = name
         self.is_bot = is_bot
-        self.writer = writer  # WebSocket StreamWriter (AI 为 None)
-        self.team = "green"   # "green" | "gray"（组队模式下使用）
-        self.color = "green"  # 实际渲染颜色
-        self.score = 0        # 混战模式个人得分 / 个人击杀统计
+        self.writer = writer
+        self.team = "green"
+        self.color = "green"
+        self.score = 0
         self.kills = 0
 
-        # 物理状态
         self.x = 100.0
         self.y = 100.0
         self.vx = 0.0
@@ -259,6 +245,12 @@ class PlayerTank:
         self.alive = True
         self.last_fire_time = -999.0
 
+        # 战术道具 Buff 状态
+        self.shield = False
+        self.speed_until = 0.0
+        self.laser_until = 0.0
+        self.spread_shots = 0
+
         # 客户端输入与预测对齐序列号
         self.move_x = 0.0
         self.move_y = 0.0
@@ -267,15 +259,20 @@ class PlayerTank:
         self.fire_requested = False
         self.fire_held = False
 
-        # 公网远程中继玩家标记
         self.is_remote_cloud = False
         self.last_remote_seen = time.monotonic()
 
-        # AI 思考状态
+        # AI 状态
         self.ai_waypoint = None
         self.ai_repath_at = 0.0
         self.ai_strafe_dir = 1.0
         self.ai_next_fire_delay = 0.0
+
+    def reset_buffs(self):
+        self.shield = False
+        self.speed_until = 0.0
+        self.laser_until = 0.0
+        self.spread_shots = 0
 
 
 class Bullet:
@@ -299,44 +296,225 @@ class Bullet:
 class GameRoom:
     def __init__(self, code):
         self.code = code
-        self.mode = "team"  # "team" (绿灰对抗，如参考图 2v2/3v2) | "ffa" (最多5人混战)
-        self.self_damage = True  # 炮弹经墙壁反弹后是否可误伤自己
-        self.players = {}   # pid -> PlayerTank (保持插入顺序，最多 5 个)
+        self.mode = "team"
+        self.self_damage = True
+        self.players = {}
         self.bullets = []
-        self.events = []    # 瞬时特效事件（开火、反弹火花、爆炸）随下一广播包下发
+        self.events = []
 
         self.team_scores = {"green": 0, "gray": 0}
         self.round_num = 1
-        self.walls = get_classic_reference_walls()
-        self.wall_boxes = self._build_wall_boxes()
-        self.cell_graph = self._build_cell_graph()
+
+        # 地图与丰富战场元素
+        self.walls = []
+        self.wall_boxes = []
+        self.water_cells = []   # [(col, row), ...] 浅滩水域（挡车不挡弹）
+        self.bush_cells = []    # [(col, row), ...] 隐蔽草丛（遮蔽视野）
+        self.crates = {}        # id -> {"id", "x", "y", "hp"} 可破坏木箱
+        self.barrels = {}       # id -> {"id", "x", "y"} 连锁爆炸红油桶
+        self.powerups = {}      # id -> {"id", "x", "y", "kind"} 战场补给道具
+        self._entity_seq = 1
+        self.next_powerup_at = time.monotonic() + 5.5
+
+        self._generate_battlefield()
 
         self.round_ending_at = None
         self.last_activity = time.monotonic()
         self.bot_seq = 1
 
+    def _next_eid(self):
+        eid = self._entity_seq
+        self._entity_seq += 1
+        return eid
+
     def _build_wall_boxes(self):
-        """预计算墙体 AABB 包围盒，减少 90% 碰撞检测 CPU 开销（避免免费云 0.1 CPU 限流抖动）"""
         return [
             (x1, y1, x2, y2, min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
             for (x1, y1, x2, y2) in self.walls
         ]
 
-    def _build_cell_graph(self):
-        """根据当前像素墙体构建 10x10 寻路邻接表（供 AI 导航使用）"""
-        graph = {(r, c): [] for r in range(GRID_SIZE) for c in range(GRID_SIZE)}
-        for r in range(GRID_SIZE):
-            for c in range(GRID_SIZE):
-                cx = (c + 0.5) * CELL_SIZE
-                cy = (r + 0.5) * CELL_SIZE
-                for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                    nr, nc = r + dr, c + dc
-                    if 0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE:
-                        nx = (nc + 0.5) * CELL_SIZE
-                        ny = (nr + 0.5) * CELL_SIZE
-                        if has_line_of_sight(cx, cy, nx, ny, self.walls):
-                            graph[(r, c)].append((nr, nc))
-        return graph
+    def _is_graph_connected(self, blocked_cells, h_walls, v_walls):
+        """确保加入水域后全图陆地格子依然 100% 互相连通"""
+        free_cells = [
+            (r, c)
+            for r in range(GRID_ROWS)
+            for c in range(GRID_COLS)
+            if (c, r) not in blocked_cells
+        ]
+        if not free_cells:
+            return False
+        visited = {free_cells[0]}
+        q = deque([free_cells[0]])
+        while q:
+            r, c = q.popleft()
+            # U, D, L, R
+            if r > 0 and not h_walls[r][c] and (c, r - 1) not in blocked_cells and (r - 1, c) not in visited:
+                visited.add((r - 1, c))
+                q.append((r - 1, c))
+            if r < GRID_ROWS - 1 and not h_walls[r + 1][c] and (c, r + 1) not in blocked_cells and (r + 1, c) not in visited:
+                visited.add((r + 1, c))
+                q.append((r + 1, c))
+            if c > 0 and not v_walls[r][c] and (c - 1, r) not in blocked_cells and (r, c - 1) not in visited:
+                visited.add((r, c - 1))
+                q.append((r, c - 1))
+            if c < GRID_COLS - 1 and not v_walls[r][c + 1] and (c + 1, r) not in blocked_cells and (r, c + 1) not in visited:
+                visited.add((r, c + 1))
+                q.append((r, c + 1))
+        return len(visited) == len(free_cells)
+
+    def _generate_battlefield(self):
+        """生成宽屏迷宫 + 隔河浅滩 + 伏击草丛 + 木箱掩体 + 爆炸油桶 + 初始道具"""
+        self.walls, h_walls, v_walls = generate_widescreen_maze()
+        self.wall_boxes = self._build_wall_boxes()
+        self.water_cells = []
+        self.bush_cells = []
+        self.crates.clear()
+        self.barrels.clear()
+        self.powerups.clear()
+
+        # 预留左右两侧出生安全区 (左 3 列与右 3 列不放水域和油桶)
+        mid_cells = [
+            (c, r)
+            for r in range(1, GRID_ROWS - 1)
+            for c in range(4, GRID_COLS - 4)
+        ]
+        random.shuffle(mid_cells)
+
+        # 1. 放置 5~7 格浅滩水域（保证陆地 100% 连通，形成隔河对射地形）
+        water_set = set()
+        target_water = random.randint(5, 7)
+        for c, r in mid_cells:
+            if len(water_set) >= target_water:
+                break
+            cand_set = water_set | {(c, r)}
+            if self._is_graph_connected(cand_set, h_walls, v_walls):
+                water_set.add((c, r))
+        self.water_cells = sorted(list(water_set))
+
+        # 构建陆地寻路图（供 AI 绕开水域）
+        self.cell_graph = {(r, c): [] for r in range(GRID_ROWS) for c in range(GRID_COLS)}
+        for r in range(GRID_ROWS):
+            for c in range(GRID_COLS):
+                if (c, r) in water_set:
+                    continue
+                if r > 0 and not h_walls[r][c] and (c, r - 1) not in water_set:
+                    self.cell_graph[(r, c)].append((r - 1, c))
+                if r < GRID_ROWS - 1 and not h_walls[r + 1][c] and (c, r + 1) not in water_set:
+                    self.cell_graph[(r, c)].append((r + 1, c))
+                if c > 0 and not v_walls[r][c] and (c - 1, r) not in water_set:
+                    self.cell_graph[(r, c)].append((r, c - 1))
+                if c < GRID_COLS - 1 and not v_walls[r][c + 1] and (c + 1, r) not in water_set:
+                    self.cell_graph[(r, c)].append((r, c + 1))
+
+        occupied = set(water_set)
+
+        # 2. 放置 12~16 格翠绿伏击草丛（倾向成片分布，增强战术隐蔽性）
+        bush_candidates = [
+            (c, r)
+            for r in range(GRID_ROWS)
+            for c in range(2, GRID_COLS - 2)
+            if (c, r) not in occupied
+        ]
+        random.shuffle(bush_candidates)
+        bush_set = set()
+        for bc, br in bush_candidates[:6]:
+            bush_set.add((bc, br))
+            for dc, dr in [(1, 0), (0, 1), (-1, 0)]:
+                nc, nr = bc + dc, br + dr
+                if 2 <= nc < GRID_COLS - 2 and 0 <= nr < GRID_ROWS and (nc, nr) not in occupied and random.random() < 0.55:
+                    bush_set.add((nc, nr))
+        self.bush_cells = sorted(list(bush_set))
+
+        # 3. 放置 10~14 个可破坏木箱（放在宽敞格中心，不堵死唯一通道）
+        crate_pool = [
+            (c, r)
+            for r in range(GRID_ROWS)
+            for c in range(3, GRID_COLS - 3)
+            if (c, r) not in occupied and (c, r) not in bush_set and len(self.cell_graph[(r, c)]) >= 2
+        ]
+        random.shuffle(crate_pool)
+        for c, r in crate_pool[: random.randint(10, 13)]:
+            occupied.add((c, r))
+            cid = self._next_eid()
+            self.crates[cid] = {
+                "id": cid,
+                "x": round((c + 0.5) * CELL_SIZE, 1),
+                "y": round((r + 0.5) * CELL_SIZE, 1),
+                "hp": 2,
+            }
+
+        # 4. 放置 5~7 个高危连锁爆炸红油桶
+        barrel_pool = [
+            (c, r)
+            for r in range(1, GRID_ROWS - 1)
+            for c in range(4, GRID_COLS - 4)
+            if (c, r) not in occupied and len(self.cell_graph[(r, c)]) >= 2
+        ]
+        random.shuffle(barrel_pool)
+        for c, r in barrel_pool[: random.randint(5, 7)]:
+            occupied.add((c, r))
+            bid = self._next_eid()
+            self.barrels[bid] = {
+                "id": bid,
+                "x": round((c + 0.5) * CELL_SIZE, 1),
+                "y": round((r + 0.5) * CELL_SIZE, 1),
+            }
+
+        # 5. 初始生成 3 个随机战术道具
+        for _ in range(3):
+            self._spawn_random_powerup()
+        self.next_powerup_at = time.monotonic() + 6.0
+
+    def _is_cell_free_for_spawn(self, c, r):
+        if (c, r) in self.water_cells:
+            return False
+        cx = (c + 0.5) * CELL_SIZE
+        cy = (r + 0.5) * CELL_SIZE
+        for cr in self.crates.values():
+            if math.hypot(cr["x"] - cx, cr["y"] - cy) < 42:
+                return False
+        for br in self.barrels.values():
+            if math.hypot(br["x"] - cx, br["y"] - cy) < 55:
+                return False
+        return True
+
+    def _spawn_random_powerup(self, x=None, y=None):
+        if len(self.powerups) >= 5:
+            return
+        if x is None or y is None:
+            cells = [
+                (c, r)
+                for r in range(GRID_ROWS)
+                for c in range(2, GRID_COLS - 2)
+                if self._is_cell_free_for_spawn(c, r)
+            ]
+            if not cells:
+                return
+            c, r = random.choice(cells)
+            x = round((c + 0.5) * CELL_SIZE, 1)
+            y = round((r + 0.5) * CELL_SIZE, 1)
+        # 避免道具重叠
+        for pu in self.powerups.values():
+            if math.hypot(pu["x"] - x, pu["y"] - y) < 45:
+                return
+        pid = self._next_eid()
+        self.powerups[pid] = {
+            "id": pid,
+            "x": round(x, 1),
+            "y": round(y, 1),
+            "kind": random.choice(POWERUP_TYPES),
+        }
+
+    def get_map_payload(self):
+        return {
+            "type": "map",
+            "round": self.round_num,
+            "arenaW": ARENA_W,
+            "arenaH": ARENA_H,
+            "walls": self.walls,
+            "water": self.water_cells,
+            "bushes": self.bush_cells,
+        }
 
     def human_count(self):
         return sum(1 for p in self.players.values() if not p.is_bot)
@@ -356,7 +534,7 @@ class GameRoom:
                             p.color = c
                             break
                 used.add(p.color)
-                p.team = p.id  # FFA 模式下每人独立阵营
+                p.team = p.id
 
     def pick_balanced_team(self):
         greens = sum(1 for p in self.players.values() if p.team == "green")
@@ -364,7 +542,6 @@ class GameRoom:
         return "green" if greens <= grays else "gray"
 
     def add_player(self, pid, name, writer):
-        # 如果房间满 5 人但里面有 AI 陪练，自动移除一个 AI 给真人让位
         if len(self.players) >= MAX_PLAYERS:
             bot_ids = [b.id for b in self.players.values() if b.is_bot]
             if bot_ids:
@@ -393,8 +570,6 @@ class GameRoom:
         return bot
 
     def fill_preset_bots(self, preset):
-        """一键配置 AI 陪练（如 1v1 或参考图同款 2v2 或 5人混战）"""
-        # 先清理现有 AI
         for bid in [p.id for p in self.players.values() if p.is_bot]:
             del self.players[bid]
 
@@ -404,7 +579,6 @@ class GameRoom:
 
         if preset == "2v2":
             self.mode = "team"
-            # 确保绿队 2 人、灰队 2 人（受限于最多 5 人上限）
             self.assign_colors_and_teams()
             while len(self.players) < 4:
                 greens = sum(1 for p in self.players.values() if p.team == "green")
@@ -429,7 +603,7 @@ class GameRoom:
             while len(self.players) < 5:
                 self.add_bot()
 
-        self.start_new_round(keep_first_map=(self.round_num == 1 and len(self.bullets) == 0))
+        self.start_new_round(keep_first_map=False)
 
     def remove_player(self, pid):
         if pid in self.players:
@@ -438,12 +612,29 @@ class GameRoom:
             self.last_activity = time.monotonic()
 
     def spawn_single_player(self, player):
-        """为新加入玩家寻找远离敌人和子弹的安全格子中心出生"""
-        candidates = [(r, c) for r in range(GRID_SIZE) for c in range(GRID_SIZE)]
+        player.reset_buffs()
+        candidates = [
+            (r, c)
+            for r in range(GRID_ROWS)
+            for c in range(GRID_COLS)
+            if self._is_cell_free_for_spawn(c, r)
+        ]
+        if not candidates:
+            candidates = [(0, 0)]
         random.shuffle(candidates)
+
+        # 组队模式下绿队倾向左侧，灰队倾向右侧
+        if self.mode == "team":
+            preferred = [
+                (r, c)
+                for (r, c) in candidates
+                if (c < 5 if player.team == "green" else c >= GRID_COLS - 5)
+            ]
+            if preferred:
+                candidates = preferred
+
         best_cell = candidates[0]
         best_min_dist = -1.0
-
         others = [p for p in self.players.values() if p.id != player.id and p.alive]
         for r, c in candidates:
             px = (c + 0.5) * CELL_SIZE
@@ -458,7 +649,7 @@ class GameRoom:
 
         player.x = (best_cell[1] + 0.5) * CELL_SIZE
         player.y = (best_cell[0] + 0.5) * CELL_SIZE
-        angle = random.choice([0.0, math.pi / 2, math.pi, -math.pi / 2])
+        angle = 0.0 if player.team == "green" else math.pi
         player.body_angle = angle
         player.turret_angle = angle
         player.alive = True
@@ -468,78 +659,18 @@ class GameRoom:
         self.round_ending_at = None
         if not keep_first_map:
             self.round_num += 1
-            self.walls = generate_random_maze()
-            self.wall_boxes = self._build_wall_boxes()
-            self.cell_graph = self._build_cell_graph()
+            self._generate_battlefield()
 
         self.assign_colors_and_teams()
         players_list = list(self.players.values())
         if not players_list:
             return
 
-        # 如果是第一局经典地图且为 2v2，优先使用参考图四角经典站位，视觉体验拉满
-        if keep_first_map and self.mode == "team":
-            greens = [p for p in players_list if p.team == "green"]
-            grays = [p for p in players_list if p.team == "gray"]
-            green_spots = [
-                (8.5 * CELL_SIZE, 9.1 * CELL_SIZE, -2.45),  # 右下（对应参考图“你”）
-                (1.8 * CELL_SIZE, 2.4 * CELL_SIZE, 0.0),    # 左上绿坦克
-                (1.5 * CELL_SIZE, 4.5 * CELL_SIZE, 0.0),
-            ]
-            gray_spots = [
-                (1.2 * CELL_SIZE, 8.6 * CELL_SIZE, 0.0),    # 左下灰坦克
-                (9.0 * CELL_SIZE, 1.2 * CELL_SIZE, math.pi / 2),  # 右上灰坦克
-                (8.5 * CELL_SIZE, 4.5 * CELL_SIZE, math.pi),
-            ]
-            # 让真人优先出生在右下角经典位置
-            greens.sort(key=lambda p: 1 if p.is_bot else 0)
-            for idx, p in enumerate(greens):
-                sx, sy, sa = green_spots[idx % len(green_spots)]
-                p.x, p.y, p.body_angle, p.turret_angle, p.alive = sx, sy, sa, sa, True
-            for idx, p in enumerate(grays):
-                sx, sy, sa = gray_spots[idx % len(gray_spots)]
-                p.x, p.y, p.body_angle, p.turret_angle, p.alive = sx, sy, sa, sa, True
-            return
-
-        # 通用安全分散出生算法（最大化敌对玩家间的最小距离）
-        all_cells = [(r, c) for r in range(GRID_SIZE) for c in range(GRID_SIZE)]
-        random.shuffle(all_cells)
-        chosen = []
         for p in players_list:
-            best_c = all_cells[0]
-            best_score = -1.0
-            for rc in all_cells:
-                if rc in chosen:
-                    continue
-                px = (rc[1] + 0.5) * CELL_SIZE
-                py = (rc[0] + 0.5) * CELL_SIZE
-                enemies = [
-                    other for other in players_list
-                    if other.id != p.id and (self.mode == "ffa" or other.team != p.team)
-                    and any(
-                        abs(other.x - (c2[1] + 0.5) * CELL_SIZE) < 1 and abs(other.y - (c2[0] + 0.5) * CELL_SIZE) < 1
-                        for c2 in chosen
-                    )
-                ]
-                if enemies:
-                    d = min(math.hypot(px - e.x, py - e.y) for e in enemies)
-                elif chosen:
-                    d = min(
-                        math.hypot(px - (c2[1] + 0.5) * CELL_SIZE, py - (c2[0] + 0.5) * CELL_SIZE)
-                        for c2 in chosen
-                    )
-                else:
-                    d = 9999.0
-                if d > best_score:
-                    best_score = d
-                    best_c = rc
-            chosen.append(best_c)
-            p.x = (best_c[1] + 0.5) * CELL_SIZE
-            p.y = (best_c[0] + 0.5) * CELL_SIZE
-            ang = random.uniform(-math.pi, math.pi)
-            p.body_angle = ang
-            p.turret_angle = ang
-            p.alive = True
+            p.alive = False
+
+        for p in players_list:
+            self.spawn_single_player(p)
             p.move_x = 0.0
             p.move_y = 0.0
             p.fire_requested = False
@@ -575,90 +706,148 @@ class GameRoom:
             bot.move_y = 0.0
             return
 
-        # 选择最近敌方目标
         target = min(enemies, key=lambda e: math.hypot(e.x - bot.x, e.y - bot.y))
         dist_to_target = math.hypot(target.x - bot.x, target.y - bot.y)
 
-        # 1. 紧急躲避飞向自己的炮弹
+        # 紧急闪避来袭炮弹
         dodge_x, dodge_y = 0.0, 0.0
         for b in self.bullets:
             dx = bot.x - b.x
             dy = bot.y - b.y
             d = math.hypot(dx, dy)
-            if d < 150.0:
-                # 判断炮弹是否朝向自己飞行
-                dot = dx * b.vx + dy * b.vy
-                if dot > 0:
-                    # 垂直于弹道方向横移闪避
-                    perp_x, perp_y = -b.vy, b.vx
-                    if perp_x * dx + perp_y * dy < 0:
-                        perp_x, perp_y = -perp_x, -perp_y
-                    norm = math.hypot(perp_x, perp_y) or 1.0
-                    dodge_x += (perp_x / norm) * (160.0 - d)
-                    dodge_y += (perp_y / norm) * (160.0 - d)
+            if d < 155.0 and (dx * b.vx + dy * b.vy) > 0:
+                perp_x, perp_y = -b.vy, b.vx
+                if perp_x * dx + perp_y * dy < 0:
+                    perp_x, perp_y = -perp_x, -perp_y
+                norm = math.hypot(perp_x, perp_y) or 1.0
+                dodge_x += (perp_x / norm) * (165.0 - d)
+                dodge_y += (perp_y / norm) * (165.0 - d)
 
         if math.hypot(dodge_x, dodge_y) > 25.0:
             dn = math.hypot(dodge_x, dodge_y)
             bot.move_x = dodge_x / dn
             bot.move_y = dodge_y / dn
         else:
-            # 2. 迷宫网格寻路靠近或战术走位
-            my_rc = (
-                max(0, min(GRID_SIZE - 1, int(bot.y // CELL_SIZE))),
-                max(0, min(GRID_SIZE - 1, int(bot.x // CELL_SIZE))),
-            )
-            tg_rc = (
-                max(0, min(GRID_SIZE - 1, int(target.y // CELL_SIZE))),
-                max(0, min(GRID_SIZE - 1, int(target.x // CELL_SIZE))),
-            )
-            can_see = has_line_of_sight(bot.x, bot.y, target.x, target.y, self.walls)
+            # 若附近有道具则顺路拾取
+            near_pu = None
+            for pu in self.powerups.values():
+                if math.hypot(pu["x"] - bot.x, pu["y"] - bot.y) < 150.0 and has_line_of_sight(bot.x, bot.y, pu["x"], pu["y"], self.walls):
+                    near_pu = pu
+                    break
 
-            if can_see and dist_to_target < 210.0:
-                # 保持安全距离横向走位
-                if now > bot.ai_repath_at:
-                    bot.ai_strafe_dir = random.choice([-1.0, 1.0])
-                    bot.ai_repath_at = now + random.uniform(0.6, 1.4)
-                ang = math.atan2(target.y - bot.y, target.x - bot.x) + bot.ai_strafe_dir * (math.pi / 2.2)
-                bot.move_x = math.cos(ang)
-                bot.move_y = math.sin(ang)
+            if near_pu:
+                dx, dy = near_pu["x"] - bot.x, near_pu["y"] - bot.y
+                dn = math.hypot(dx, dy) or 1.0
+                bot.move_x, bot.move_y = dx / dn, dy / dn
             else:
-                if bot.ai_waypoint is None or now > bot.ai_repath_at:
-                    nxt_rc = self._bfs_next_cell(my_rc, tg_rc)
-                    bot.ai_waypoint = ((nxt_rc[1] + 0.5) * CELL_SIZE, (nxt_rc[0] + 0.5) * CELL_SIZE)
-                    bot.ai_repath_at = now + 0.35
-                wx, wy = bot.ai_waypoint
-                wdx, wdy = wx - bot.x, wy - bot.y
-                wd = math.hypot(wdx, wdy)
-                if wd > 8.0:
-                    bot.move_x = wdx / wd
-                    bot.move_y = wdy / wd
-                else:
-                    bot.ai_repath_at = 0.0
+                my_rc = (
+                    max(0, min(GRID_ROWS - 1, int(bot.y // CELL_SIZE))),
+                    max(0, min(GRID_COLS - 1, int(bot.x // CELL_SIZE))),
+                )
+                tg_rc = (
+                    max(0, min(GRID_ROWS - 1, int(target.y // CELL_SIZE))),
+                    max(0, min(GRID_COLS - 1, int(target.x // CELL_SIZE))),
+                )
+                can_see = has_line_of_sight(bot.x, bot.y, target.x, target.y, self.walls)
 
-        # 3. 瞄准与射击（直瞄或单次反弹盲射）
+                if can_see and dist_to_target < 240.0:
+                    if now > bot.ai_repath_at:
+                        bot.ai_strafe_dir = random.choice([-1.0, 1.0])
+                        bot.ai_repath_at = now + random.uniform(0.6, 1.4)
+                    ang = math.atan2(target.y - bot.y, target.x - bot.x) + bot.ai_strafe_dir * (math.pi / 2.2)
+                    bot.move_x = math.cos(ang)
+                    bot.move_y = math.sin(ang)
+                else:
+                    if bot.ai_waypoint is None or now > bot.ai_repath_at:
+                        nxt_rc = self._bfs_next_cell(my_rc, tg_rc)
+                        bot.ai_waypoint = ((nxt_rc[1] + 0.5) * CELL_SIZE, (nxt_rc[0] + 0.5) * CELL_SIZE)
+                        bot.ai_repath_at = now + 0.35
+                    wx, wy = bot.ai_waypoint
+                    wdx, wdy = wx - bot.x, wy - bot.y
+                    wd = math.hypot(wdx, wdy)
+                    if wd > 10.0:
+                        bot.move_x = wdx / wd
+                        bot.move_y = wdy / wd
+                    else:
+                        bot.ai_repath_at = 0.0
+
         desired_aim = math.atan2(target.y - bot.y, target.x - bot.x)
         can_shoot = has_line_of_sight(bot.x, bot.y, target.x, target.y, self.walls)
-
         diff = shortest_angle_diff(bot.turret_angle, desired_aim)
-        bot.turret_angle += max(-6.5 * dt, min(6.5 * dt, diff))
+        bot.turret_angle += max(-6.8 * dt, min(6.8 * dt, diff))
 
         if can_shoot and abs(diff) < 0.22 and now >= bot.ai_next_fire_delay:
-            # 避免对着过近墙壁直接自杀
-            muzzle_d = has_line_of_sight(
+            muzzle_ok = has_line_of_sight(
                 bot.x, bot.y,
-                bot.x + math.cos(bot.turret_angle) * 48.0,
-                bot.y + math.sin(bot.turret_angle) * 48.0,
-                self.walls
+                bot.x + math.cos(bot.turret_angle) * 52.0,
+                bot.y + math.sin(bot.turret_angle) * 52.0,
+                self.walls,
             )
-            if muzzle_d:
+            if muzzle_ok:
                 bot.fire_requested = True
-                bot.ai_next_fire_delay = now + random.uniform(0.45, 0.95)
+                bot.ai_next_fire_delay = now + random.uniform(0.45, 0.9)
+
+    # ==================== 伤害与连锁爆炸结算 ====================
+    def _damage_tank(self, target, attacker_id):
+        """处理护盾抵挡或击毁坦克"""
+        if not target.alive:
+            return
+        if target.shield:
+            target.shield = False
+            self.events.append({
+                "type": "shield_break",
+                "x": round(target.x, 1),
+                "y": round(target.y, 1),
+            })
+            return
+
+        target.alive = False
+        if attacker_id and attacker_id in self.players and attacker_id != target.id:
+            self.players[attacker_id].kills += 1
+        self.events.append({
+            "type": "explode",
+            "x": round(target.x, 1),
+            "y": round(target.y, 1),
+            "color": target.color,
+        })
+
+    def _trigger_barrel_explosion(self, barrel_id, attacker_id):
+        if barrel_id not in self.barrels:
+            return
+        barrel = self.barrels.pop(barrel_id)
+        bx, by = barrel["x"], barrel["y"]
+        self.events.append({
+            "type": "barrel_explode",
+            "x": bx,
+            "y": by,
+            "r": BARREL_BLAST_RADIUS,
+        })
+
+        # 1. 摧毁爆炸半径内的木箱
+        for cid, cr in list(self.crates.items()):
+            if math.hypot(cr["x"] - bx, cr["y"] - by) <= BARREL_BLAST_RADIUS + 14.0:
+                self.crates.pop(cid, None)
+                self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
+
+        # 2. 伤害爆炸半径内的所有坦克
+        for p in list(self.players.values()):
+            if p.alive and math.hypot(p.x - bx, p.y - by) <= BARREL_BLAST_RADIUS:
+                self._damage_tank(p, attacker_id)
+
+        # 3. 连锁引爆相邻油桶
+        for other_id, ob in list(self.barrels.items()):
+            if math.hypot(ob["x"] - bx, ob["y"] - by) <= BARREL_BLAST_RADIUS + 12.0:
+                self._trigger_barrel_explosion(other_id, attacker_id)
 
     # ==================== 物理帧步进 ====================
     def step(self, dt):
         now = time.monotonic()
 
-        # 更新所有坦克移动与旋转
+        # 定时刷新战场道具
+        if now >= self.next_powerup_at:
+            self._spawn_random_powerup()
+            self.next_powerup_at = now + random.uniform(6.0, 9.0)
+
         alive_tanks = [p for p in self.players.values() if p.alive]
 
         for p in alive_tanks:
@@ -668,13 +857,15 @@ class GameRoom:
             prev_x, prev_y = p.x, p.y
             mx, my = p.move_x, p.move_y
             mag = math.hypot(mx, my)
+            cur_speed = TANK_SPEED * (SPEED_BOOST_MULT if now < p.speed_until else 1.0)
+
             if mag > 1e-4:
                 nx, ny = mx / mag, my / mag
                 speed_scale = min(1.0, mag)
                 for _ in range(2):
-                    p.x += nx * TANK_SPEED * speed_scale * (dt * 0.5)
-                    p.y += ny * TANK_SPEED * speed_scale * (dt * 0.5)
-                    self._resolve_tank_walls(p)
+                    p.x += nx * cur_speed * speed_scale * (dt * 0.5)
+                    p.y += ny * cur_speed * speed_scale * (dt * 0.5)
+                    self._resolve_tank_obstacles(p)
 
                 target_body = math.atan2(ny, nx)
                 adiff = shortest_angle_diff(p.body_angle, target_body)
@@ -683,6 +874,7 @@ class GameRoom:
                     p.body_angle = target_body
                 else:
                     p.body_angle += math.copysign(max_step, adiff)
+
             if dt > 1e-5:
                 p.vx = (p.x - prev_x) / dt
                 p.vy = (p.y - prev_y) / dt
@@ -690,7 +882,28 @@ class GameRoom:
                 p.vx = 0.0
                 p.vy = 0.0
 
-        # 坦克与坦克之间的圆体弹性分离
+            # 检查拾取道具
+            for pid_pu, pu in list(self.powerups.items()):
+                if math.hypot(p.x - pu["x"], p.y - pu["y"]) <= TANK_RADIUS + POWERUP_RADIUS:
+                    kind = pu["kind"]
+                    self.powerups.pop(pid_pu, None)
+                    if kind == "shield":
+                        p.shield = True
+                    elif kind == "speed":
+                        p.speed_until = now + 7.5
+                    elif kind == "spread":
+                        p.spread_shots = 3
+                    elif kind == "laser":
+                        p.laser_until = now + 9.0
+                    self.events.append({
+                        "type": "pickup",
+                        "x": pu["x"],
+                        "y": pu["y"],
+                        "kind": kind,
+                        "owner": p.id,
+                    })
+
+        # 坦克间碰撞分离
         n_alive = len(alive_tanks)
         for i in range(n_alive):
             for j in range(i + 1, n_alive):
@@ -708,23 +921,22 @@ class GameRoom:
                     a.y -= uy * overlap
                     b.x += ux * overlap
                     b.y += uy * overlap
-                    self._resolve_tank_walls(a)
-                    self._resolve_tank_walls(b)
+                    self._resolve_tank_obstacles(a)
+                    self._resolve_tank_obstacles(b)
 
-        # 处理开火请求
+        # 开火处理
         for p in alive_tanks:
             if p.fire_requested or p.fire_held:
                 p.fire_requested = False
                 self._try_fire(p, now)
 
-        # 更新炮弹运动、墙壁反弹与击中判定
+        # 炮弹步进、反弹与多元素交互
         sub_steps = 3
         sub_dt = dt / sub_steps
         for b in self.bullets:
             if not b.alive:
                 continue
-            age = now - b.created_at
-            if age > BULLET_MAX_AGE:
+            if now - b.created_at > BULLET_MAX_AGE:
                 b.alive = False
                 continue
 
@@ -734,7 +946,7 @@ class GameRoom:
                 b.x += b.vx * sub_dt
                 b.y += b.vy * sub_dt
 
-                # 墙壁镜面反弹检测 (带包围盒快速剪枝)
+                # 1. 墙壁镜面反弹
                 bounced_this_sub = False
                 min_r = BULLET_RADIUS + WALL_THICKNESS
                 bx_cur, by_cur = b.x, b.y
@@ -747,7 +959,6 @@ class GameRoom:
                     dist = math.hypot(dx, dy)
                     if dist < min_r:
                         if dist < 1e-6:
-                            # 正中墙线中心时根据墙体方向取法线
                             wdx, wdy = wx2 - wx1, wy2 - wy1
                             wlen = math.hypot(wdx, wdy) or 1.0
                             nx, ny = -wdy / wlen, wdx / wlen
@@ -756,11 +967,8 @@ class GameRoom:
                         else:
                             nx, ny = dx / dist, dy / dist
 
-                        # 推离墙体表面
                         b.x = cx + nx * (min_r + 0.4)
                         b.y = cy + ny * (min_r + 0.4)
-
-                        # 仅当速度朝向墙面时反射速度分量
                         vn = b.vx * nx + b.vy * ny
                         if vn < 0 and not bounced_this_sub:
                             b.vx -= 2.0 * vn * nx
@@ -775,37 +983,91 @@ class GameRoom:
                 if not b.alive:
                     break
 
-                # 坦克命中检测
+                # 2. 击中可破坏木箱
+                for cid, cr in list(self.crates.items()):
+                    hit_c, _, _, _, _ = resolve_circle_aabb(
+                        b.x, b.y, BULLET_RADIUS,
+                        cr["x"] - CRATE_HALF, cr["y"] - CRATE_HALF,
+                        cr["x"] + CRATE_HALF, cr["y"] + CRATE_HALF,
+                    )
+                    if hit_c:
+                        b.alive = False
+                        cr["hp"] -= 1
+                        if cr["hp"] <= 0:
+                            self.crates.pop(cid, None)
+                            self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
+                            if random.random() < 0.38:
+                                self._spawn_random_powerup(cr["x"], cr["y"])
+                        else:
+                            self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
+                        break
+
+                if not b.alive:
+                    break
+
+                # 3. 击中爆炸红油桶
+                for bid_bar, bar in list(self.barrels.items()):
+                    if math.hypot(b.x - bar["x"], b.y - bar["y"]) <= BULLET_RADIUS + BARREL_RADIUS:
+                        b.alive = False
+                        self._trigger_barrel_explosion(bid_bar, b.owner_id)
+                        break
+
+                if not b.alive:
+                    break
+
+                # 4. 击中坦克
                 for target in self.players.values():
                     if not target.alive:
                         continue
-                    # 刚发射前 0.35s 或尚未反弹时不判定打中发射者自己，防止贴墙开火秒自爆
                     if target.id == b.owner_id:
                         if b.bounces == 0 or not self.self_damage or (now - b.created_at) < 0.35:
                             continue
                     elif self.mode == "team" and target.team == b.owner_team:
-                        # 组队模式下关闭队友误伤，体验更友好
                         continue
 
                     if math.hypot(target.x - b.x, target.y - b.y) <= (TANK_RADIUS + BULLET_RADIUS - 1.0):
-                        target.alive = False
                         b.alive = False
-                        if b.owner_id in self.players and b.owner_id != target.id:
-                            self.players[b.owner_id].kills += 1
-                        self.events.append({
-                            "type": "explode",
-                            "x": round(target.x, 1),
-                            "y": round(target.y, 1),
-                            "color": target.color,
-                        })
+                        self._damage_tank(target, b.owner_id)
                         break
 
         self.bullets = [b for b in self.bullets if b.alive]
-
-        # 检查回合胜负与计分（需至少有 2 个参战阵营）
         self._check_round_end(now)
 
-    def _resolve_tank_walls(self, tank):
+    def _resolve_tank_obstacles(self, tank):
+        # 1. 水域阻挡坦克（但允许炮弹飞跃）
+        for wc, wr in self.water_cells:
+            wx, wy = wc * CELL_SIZE, wr * CELL_SIZE
+            hit, nx_p, ny_p, _, _ = resolve_circle_aabb(
+                tank.x, tank.y, TANK_RADIUS, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE
+            )
+            if hit:
+                tank.x, tank.y = nx_p, ny_p
+
+        # 2. 木箱阻挡坦克
+        for cr in self.crates.values():
+            hit, nx_p, ny_p, _, _ = resolve_circle_aabb(
+                tank.x, tank.y, TANK_RADIUS,
+                cr["x"] - CRATE_HALF, cr["y"] - CRATE_HALF,
+                cr["x"] + CRATE_HALF, cr["y"] + CRATE_HALF,
+            )
+            if hit:
+                tank.x, tank.y = nx_p, ny_p
+
+        # 3. 油桶阻挡坦克
+        min_bar_d = TANK_RADIUS + BARREL_RADIUS
+        for bar in self.barrels.values():
+            dx = tank.x - bar["x"]
+            dy = tank.y - bar["y"]
+            d = math.hypot(dx, dy)
+            if d < min_bar_d:
+                if d < 1e-5:
+                    tank.x += min_bar_d
+                else:
+                    push = min_bar_d - d
+                    tank.x += (dx / d) * push
+                    tank.y += (dy / d) * push
+
+        # 4. 迷宫墙体阻挡坦克
         min_r = TANK_RADIUS + WALL_THICKNESS
         tx, ty = tank.x, tank.y
         for wx1, wy1, wx2, wy2, minx, miny, maxx, maxy in self.wall_boxes:
@@ -827,32 +1089,41 @@ class GameRoom:
     def _try_fire(self, tank, now):
         if now - tank.last_fire_time < FIRE_COOLDOWN:
             return
+        max_allowed = MAX_BULLETS_PER_TANK + (4 if tank.spread_shots > 0 else 0)
         active_count = sum(1 for b in self.bullets if b.owner_id == tank.id and b.alive)
-        if active_count >= MAX_BULLETS_PER_TANK:
+        if active_count >= max_allowed:
             return
 
         tank.last_fire_time = now
         fid = tank.pending_fid
         tank.pending_fid = 0
-        ang = tank.turret_angle
-        muzzle_dist = TANK_RADIUS + 8.5
-        bx = tank.x + math.cos(ang) * muzzle_dist
-        by = tank.y + math.sin(ang) * muzzle_dist
+        base_ang = tank.turret_angle
 
-        if not has_line_of_sight(tank.x, tank.y, bx, by, self.walls):
-            bx = tank.x + math.cos(ang) * 4.0
-            by = tank.y + math.sin(ang) * 4.0
-            bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=fid)
-            bullet.bounces = 1
+        if tank.spread_shots > 0:
+            tank.spread_shots -= 1
+            angles = [base_ang, base_ang - 0.19, base_ang + 0.19]
         else:
-            bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=fid)
+            angles = [base_ang]
 
-        self.bullets.append(bullet)
+        muzzle_dist = TANK_RADIUS + 8.5
+        for idx, ang in enumerate(angles):
+            cur_fid = fid if idx == 0 else 0
+            bx = tank.x + math.cos(ang) * muzzle_dist
+            by = tank.y + math.sin(ang) * muzzle_dist
+            if not has_line_of_sight(tank.x, tank.y, bx, by, self.walls):
+                bx = tank.x + math.cos(ang) * 4.0
+                by = tank.y + math.sin(ang) * 4.0
+                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid)
+                bullet.bounces = 1
+            else:
+                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid)
+            self.bullets.append(bullet)
+
         self.events.append({
             "type": "fire",
-            "x": round(bx, 1),
-            "y": round(by, 1),
-            "angle": round(ang, 3),
+            "x": round(tank.x + math.cos(base_ang) * muzzle_dist, 1),
+            "y": round(tank.y + math.sin(base_ang) * muzzle_dist, 1),
+            "angle": round(base_ang, 3),
             "owner": tank.id,
             "fid": fid,
         })
@@ -900,6 +1171,7 @@ class GameRoom:
                     self.start_new_round(keep_first_map=False)
 
     def serialize_state(self, include_walls=False):
+        now = time.monotonic()
         greens = sum(1 for p in self.players.values() if p.team == "green")
         grays = sum(1 for p in self.players.values() if p.team == "gray")
         mode_label = f"{greens}v{grays}" if self.mode == "team" else f"{len(self.players)}人混战"
@@ -929,6 +1201,10 @@ class GameRoom:
                     "ta": round(p.turret_angle, 3),
                     "ack": p.last_seq,
                     "alive": p.alive,
+                    "shield": p.shield,
+                    "speed": now < p.speed_until,
+                    "laser": now < p.laser_until,
+                    "spread": p.spread_shots,
                 }
                 for p in self.players.values()
             ],
@@ -944,17 +1220,24 @@ class GameRoom:
                 }
                 for b in self.bullets
             ],
+            "crates": list(self.crates.values()),
+            "barrels": list(self.barrels.values()),
+            "powerups": list(self.powerups.values()),
             "events": self.events,
         }
         if include_walls:
+            payload["arenaW"] = ARENA_W
+            payload["arenaH"] = ARENA_H
             payload["walls"] = self.walls
+            payload["water"] = self.water_cells
+            payload["bushes"] = self.bush_cells
         return payload
 
 
-# ==================== 全局房间与免费公网云服务器桥接 ====================
-ROOMS = {}  # room_code -> GameRoom
+# ==================== 全局房间与公网管理 ====================
+ROOMS = {}
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
-CLOUD_BRIDGE = None  # PublicCloudBridge 实例
+CLOUD_BRIDGE = None
 
 
 def get_cloud_status_dict():
@@ -968,15 +1251,11 @@ def get_cloud_status_dict():
 
 
 def set_public_url(url):
-    """设置公网访问地址并实时广播给所有在线客户端，方便房主直接复制公网邀请链接"""
     global PUBLIC_URL
     PUBLIC_URL = (url or "").strip().rstrip("/")
     if not PUBLIC_URL:
         return
-    encoded = encode_ws_text(json.dumps({
-        "type": "public_url",
-        "publicUrl": PUBLIC_URL,
-    }, ensure_ascii=False))
+    encoded = encode_ws_text(json.dumps({"type": "public_url", "publicUrl": PUBLIC_URL}, ensure_ascii=False))
     for room in list(ROOMS.values()):
         for p in list(room.players.values()):
             if not p.is_bot and p.writer and not p.writer.is_closing():
@@ -987,7 +1266,6 @@ def set_public_url(url):
 
 
 async def apply_player_command(room, player, msg):
-    """统一处理本机玩家与公网中继远程玩家的操作指令"""
     mtype = msg.get("type")
     if mtype == "input":
         if "seq" in msg:
@@ -1048,7 +1326,6 @@ async def apply_player_command(room, player, msg):
 
 
 async def ensure_room_cloud_hosted(room):
-    """将本机创建的房间注册到免费公网云服务器，允许异地玩家凭 4 位房间号直连加入"""
     if CLOUD_BRIDGE is None or getattr(room, "_cloud_cb", None) is not None:
         return
 
@@ -1081,7 +1358,11 @@ async def ensure_room_cloud_hosted(room):
                 "publicUrl": PUBLIC_URL,
                 **get_cloud_status_dict(),
                 "port": 8765,
+                "arenaW": ARENA_W,
+                "arenaH": ARENA_H,
                 "walls": room.walls,
+                "water": room.water_cells,
+                "bushes": room.bush_cells,
                 "state": room.serialize_state(include_walls=True),
             })
             await broadcast_room_walls(room)
@@ -1186,7 +1467,6 @@ def encode_ws_pong(payload=b""):
 
 
 async def read_ws_frame(reader):
-    """读取完整 WebSocket 帧，返回 (opcode, bytes_payload)，断开返回 (None, None)"""
     try:
         head = await reader.readexactly(2)
     except (asyncio.IncompleteReadError, ConnectionError):
@@ -1205,7 +1485,7 @@ async def read_ws_frame(reader):
             ext = await reader.readexactly(8)
             length = struct.unpack(">Q", ext)[0]
 
-        if length > 262144:  # 防护超大异常包
+        if length > 262144:
             return 0x08, b""
 
         mask_key = await reader.readexactly(4) if masked else None
@@ -1226,7 +1506,7 @@ async def ws_send_json(writer, obj):
     if writer is None or writer.is_closing():
         return
     try:
-        writer.write(encode_ws_text(json.dumps(obj, ensure_ascii=False)))
+        writer.write(encode_ws_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":"))))
         await writer.drain()
     except Exception:
         pass
@@ -1277,7 +1557,6 @@ async def handle_http_request(method, path, writer, server_port):
     if req_path == "/" or req_path == "":
         req_path = "/index.html"
 
-    # 防止目录穿越
     safe_rel = os.path.normpath(req_path.lstrip("/"))
     if safe_rel.startswith(".."):
         writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
@@ -1312,7 +1591,6 @@ async def handle_http_request(method, path, writer, server_port):
 
 
 async def handle_websocket_session(reader, writer, query_params, server_port):
-    # 启用 TCP_NODELAY 降低实时输入与同步延迟
     sock = writer.get_extra_info("socket")
     if sock is not None:
         try:
@@ -1402,14 +1680,12 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
             session_name = player_name.strip()[:12]
         await cleanup_membership()
 
-        # 若指定了 4 位房间号且不在本机内存中，优先通过免费公网服务器寻址远端好友创建的房间
         if room_code and len(room_code) == 4 and room_code.isdigit() and room_code not in ROOMS:
             probe_name = session_name or "玩家"
             remote_res = await try_join_remote_cloud_room(room_code, probe_name)
             if remote_res == "joined":
                 return True
             if remote_res == "rejected":
-                # 远端房间已满 5 人，为当前玩家分配一个新本地房间以免黑屏
                 room_code = None
 
         room = get_or_create_room(room_code)
@@ -1422,8 +1698,6 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
 
         current_room = room
         player = p
-        if len(room.players) == 1 and room.round_num == 1:
-            room.start_new_round(keep_first_map=True)
 
         await ws_send_json(writer, {
             "type": "joined",
@@ -1433,7 +1707,11 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
             "publicUrl": PUBLIC_URL,
             **get_cloud_status_dict(),
             "port": server_port,
+            "arenaW": ARENA_W,
+            "arenaH": ARENA_H,
             "walls": room.walls,
+            "water": room.water_cells,
+            "bushes": room.bush_cells,
             "state": room.serialize_state(include_walls=True),
         })
         await broadcast_room_walls(room)
@@ -1471,7 +1749,6 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
                 if cluster in PUBLIC_CLUSTERS:
                     await CLOUD_BRIDGE.switch_cluster(cluster)
                     await CLOUD_BRIDGE.wait_connected(timeout=2.5)
-                    # 切换节点后如果当前在本机房间，确保重新订阅公网主题
                     if current_room:
                         await ensure_room_cloud_hosted(current_room)
                     await ws_send_json(writer, {
@@ -1506,12 +1783,8 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
 
 
 async def broadcast_room_walls(room):
-    map_obj = {
-        "type": "map",
-        "round": room.round_num,
-        "walls": room.walls,
-    }
-    msg_bytes = encode_ws_text(json.dumps(map_obj, ensure_ascii=False))
+    map_obj = room.get_map_payload()
+    msg_bytes = encode_ws_text(json.dumps(map_obj, ensure_ascii=False, separators=(",", ":")))
     has_remote = False
     for p in list(room.players.values()):
         if p.is_remote_cloud:
@@ -1595,7 +1868,6 @@ async def game_loop():
 
         empty_codes = []
         for code, room in list(ROOMS.items()):
-            # 清理掉线超过 12 秒的公网远程玩家
             for rp in [p for p in room.players.values() if p.is_remote_cloud]:
                 if now - rp.last_remote_seen > 12.0:
                     room.remove_player(rp.id)
@@ -1653,7 +1925,7 @@ async def run_server(host="0.0.0.0", port=8765, enable_cloud_bridge=None):
         print("  公网跨网中继  : 已自动启用免费公共云中继 (EMQX Global/CN)")
     else:
         print("  运行模式      : 云端 Web 独立服务器模式 (支持 HTTPS / WSS 直连)")
-    print("  人数与模式    : 最多支持 5 人对战（组队 1v1~3v2 / 5人混战 / AI 补位）")
+    print("  人数与模式    : 最多支持 5 人对战（22×10 宽屏多地形战场）")
     print("=" * 62)
     sys.stdout.flush()
 

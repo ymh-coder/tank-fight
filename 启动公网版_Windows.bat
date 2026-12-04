@@ -14,6 +14,6 @@ if %errorlevel%==0 (
     goto :end
 )
 
-start msedge --app=https://tank-fight-online.onrender.com --window-size=860,920 2>nul || start https://tank-fight-online.onrender.com
+start msedge --app=https://tank-fight-online.onrender.com --window-size=1480,840 2>nul || start https://tank-fight-online.onrender.com
 
 :end

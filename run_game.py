@@ -64,7 +64,7 @@ def open_standalone_window(url):
         if os.path.isfile(exe):
             try:
                 subprocess.Popen(
-                    [exe, f"--app={url}", "--window-size=860,920"],
+                    [exe, f"--app={url}", "--window-size=1480,840"],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )

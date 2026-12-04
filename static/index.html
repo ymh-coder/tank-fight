@@ -8,10 +8,23 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- 顶部栏：严格对齐竞技场左右边缘 -->
+    <!-- 顶部栏：与宽屏竞技场左右边缘严格对齐 -->
     <header class="top-bar">
-      <h1 class="game-title">坦克大战</h1>
+      <div class="top-left-group">
+        <h1 class="game-title">坦克大战</h1>
+        <div class="Map-legend-pills">
+          <span class="legend-chip" title="可击碎木箱（概率掉落道具）">📦 木箱</span>
+          <span class="legend-chip" title="射击引爆范围伤害">🛢️ 炸药桶</span>
+          <span class="legend-chip" title="阻挡坦克但炮弹可飞跃">🌊 浅滩</span>
+          <span class="legend-chip" title="进入草丛隐蔽车身">🌿 草丛</span>
+        </div>
+      </div>
+
       <div class="room-controls">
+        <div class="telemetry-bar" title="实时渲染帧率与服务器网络延迟">
+          <span class="telemetry-pill">FPS <strong id="fpsValue">60</strong></span>
+          <span class="telemetry-pill">Ping <strong id="topPingValue">--</strong> ms</span>
+        </div>
         <button id="roomCodeBtn" class="room-code-btn" title="点击切换房间或联机设置">
           房间 <span id="roomCodeText">----</span>
         </button>
@@ -19,11 +32,11 @@
       </div>
     </header>
 
-    <!-- 正方形竞技场容器 -->
+    <!-- 22:10 宽屏竞技场容器（纵向高度不变，水平扩展至接近网页边界） -->
     <main class="arena-wrapper" id="arenaWrapper">
-      <canvas id="gameCanvas" width="720" height="720"></canvas>
+      <canvas id="gameCanvas" width="1584" height="720"></canvas>
 
-      <!-- 单人进入时的轻量级快捷引导条（满2辆坦克后自动隐藏，保持画面纯净） -->
+      <!-- 单人进入时的轻量级快捷引导条 -->
       <div id="soloBanner" class="solo-banner hidden">
         <span>等待好友加入（最多 5 人）</span>
         <button id="quick2v2Btn" class="banner-action-btn primary">开启 2v2 对战 (AI补位)</button>
@@ -57,20 +70,20 @@
           <div class="section-label">邀请 Windows / Mac 好友同房对战</div>
           <div class="invite-copy-row">
             <input id="inviteLinkInput" type="text" readonly class="text-input readonly" />
-            <button id="copyInviteBtn" class="solid-green-btn">复制邀请信息</button>
+            <button id="copyInviteBtn" class="solid-green-btn">复制邀请链接</button>
           </div>
           <div class="hint-subtext" id="networkHintText">
-            异地好友启动游戏后输入上方 4 位房间号即可跨网加入；同局域网好友也可直接用浏览器打开链接
+            好友在浏览器直接打开上方链接，或输入 4 位房间号即可同房对战
           </div>
         </div>
 
         <!-- 加入其他房间或远程主机 -->
         <div class="modal-section">
-          <div class="section-label">加入公网房间 / 连接指定主机</div>
+          <div class="section-label">加入房间 / 修改昵称</div>
           <div class="join-row">
             <input id="nicknameInput" type="text" maxlength="10" placeholder="你的昵称" class="text-input small-input" />
             <input id="targetRoomInput" type="text" maxlength="4" placeholder="4位房间号" class="text-input small-input" />
-            <input id="targetServerInput" type="text" placeholder="可选: 直连域名或IP (公网房间号联机留空)" class="text-input flex-input" />
+            <input id="targetServerInput" type="text" placeholder="可选: 指定服务器地址" class="text-input flex-input" />
             <button id="joinRoomBtn" class="outline-btn">加入</button>
           </div>
         </div>
@@ -112,7 +125,7 @@
         <!-- 当前房间成员列表 -->
         <div class="modal-section">
           <div class="section-label">
-            当前房间成员 (<span id="playerCountText">1</span>/5)
+            <span>当前房间成员 (<span id="playerCountText">1</span>/5)</span>
             <span id="pingText" class="ping-badge">延迟 -- ms</span>
           </div>
           <ul id="playerList" class="player-list"></ul>
@@ -123,7 +136,9 @@
     <!-- 底部计分板与操作提示 -->
     <footer class="bottom-bar">
       <div id="scoreboard" class="scoreboard"></div>
-      <div class="controls-hint">WASD 移动 · 鼠标瞄准 · 左键开火</div>
+      <div class="controls-hint">
+        WASD 移动 · 鼠标瞄准 · 左键开火 · 道具：🛡️护盾 ⚡加速 🔥三连发 🎯激光瞄准
+      </div>
     </footer>
   </div>
 
