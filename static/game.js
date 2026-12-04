@@ -3,7 +3,17 @@
 
   const ARENA_SIZE = 720;
 
-  // 严格还原参考图色彩体系 + 5人混战高辨识度配色
+  // 与服务端严格一致的物理常量（用于 0ms 客户端预测与弹道航位推算）
+  const TANK_RADIUS = 15.5;
+  const WALL_THICKNESS = 2.5;
+  const TANK_SPEED = 175.0;
+  const TANK_TURN_SPEED = 11.0;
+  const BULLET_RADIUS = 4.2;
+  const BULLET_SPEED = 315.0;
+  const BULLET_MAX_BOUNCES = 6;
+  const FIRE_COOLDOWN_MS = 240;
+  const MAX_BULLETS_PER_TANK = 5;
+
   const PALETTES = {
     green: {
       body: "#4BD323",
@@ -156,7 +166,7 @@
     noise.start(now);
   }
 
-  // ==================== 客户端运行状态 ====================
+  // ==================== 客户端运行与预测状态 ====================
   const initParams = new URLSearchParams(window.location.search);
   let desiredRoomCode = (initParams.get("room") || "").replace(/\D/g, "").slice(0, 4);
   let playerName = "";
@@ -165,6 +175,7 @@
   let reconnectTimer = null;
   let myId = null;
   let roomCode = "----";
+  let currentRound = 1;
   let lanIps = [];
   let publicUrl = "";
   let cloudConnected = false;
@@ -172,15 +183,28 @@
   let serverPort = window.location.port || "8765";
 
   let walls = [];
+  let wallBoxes = [];
   let gameMode = "team";
   let modeLabel = "1v0";
   let teamScores = { green: 0, gray: 0 };
 
   const renderTanks = new Map();
   const renderBullets = new Map();
+  const predictedBullets = new Map(); // fid -> 本地乐观预测炮弹
   const particles = [];
   let screenShake = 0;
   let lastScoreSignature = "";
+
+  // 客户端移动预测历史队列与序列号
+  let inputSeq = 0;
+  const pendingInputs = []; // { seq, mx, my, dt }
+  let stopTailFrames = 0;
+  let lastSentTa = -999;
+
+  // 本地 0ms 射击冷却跟踪
+  let fireSeq = 0;
+  let lastLocalFireAt = 0;
+  let pendingFireFid = 0;
 
   // 输入控制状态
   const keys = new Set();
@@ -190,6 +214,137 @@
   let mouseDown = false;
   let pendingFireClick = false;
   let myAimAngle = -Math.PI / 2;
+
+  function rebuildWallBoxes() {
+    wallBoxes = walls.map(([x1, y1, x2, y2]) => [
+      x1,
+      y1,
+      x2,
+      y2,
+      Math.min(x1, x2),
+      Math.min(y1, y2),
+      Math.max(x1, x2),
+      Math.max(y1, y2),
+    ]);
+  }
+
+  // ==================== 客户端与服务端同构物理引擎 ====================
+  function closestPointOnSeg(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq <= 1e-9) return [x1, y1];
+    let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    return [x1 + t * dx, y1 + t * dy];
+  }
+
+  function shortestAngleDiff(a, b) {
+    return ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  }
+
+  function resolveTankWallsClient(st) {
+    const minR = TANK_RADIUS + WALL_THICKNESS;
+    for (let i = 0; i < wallBoxes.length; i++) {
+      const [wx1, wy1, wx2, wy2, minx, miny, maxx, maxy] = wallBoxes[i];
+      if (
+        st.x < minx - minR ||
+        st.x > maxx + minR ||
+        st.y < miny - minR ||
+        st.y > maxy + minR
+      ) {
+        continue;
+      }
+      const [cx, cy] = closestPointOnSeg(st.x, st.y, wx1, wy1, wx2, wy2);
+      const dx = st.x - cx;
+      const dy = st.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minR) {
+        if (dist < 1e-6) {
+          st.x += minR;
+        } else {
+          const push = minR - dist;
+          st.x += (dx / dist) * push;
+          st.y += (dy / dist) * push;
+        }
+      }
+    }
+  }
+
+  function stepTankPhysicsClient(st, mx, my, dt) {
+    const mag = Math.hypot(mx, my);
+    if (mag > 1e-4) {
+      const nx = mx / mag;
+      const ny = my / mag;
+      const scale = Math.min(1.0, mag);
+      for (let sub = 0; sub < 2; sub++) {
+        st.x += nx * TANK_SPEED * scale * (dt * 0.5);
+        st.y += ny * TANK_SPEED * scale * (dt * 0.5);
+        resolveTankWallsClient(st);
+      }
+      const targetBa = Math.atan2(ny, nx);
+      const adiff = shortestAngleDiff(st.ba, targetBa);
+      const maxStep = TANK_TURN_SPEED * dt;
+      if (Math.abs(adiff) <= maxStep) {
+        st.ba = targetBa;
+      } else {
+        st.ba += Math.sign(adiff) * maxStep;
+      }
+    }
+  }
+
+  function stepBulletPhysicsClient(b, dt) {
+    const subSteps = 2;
+    const subDt = dt / subSteps;
+    const minR = BULLET_RADIUS + WALL_THICKNESS;
+    for (let s = 0; s < subSteps; s++) {
+      b.x += b.vx * subDt;
+      b.y += b.vy * subDt;
+      let bounced = false;
+      for (let i = 0; i < wallBoxes.length; i++) {
+        const [wx1, wy1, wx2, wy2, minx, miny, maxx, maxy] = wallBoxes[i];
+        if (
+          b.x < minx - minR ||
+          b.x > maxx + minR ||
+          b.y < miny - minR ||
+          b.y > maxy + minR
+        ) {
+          continue;
+        }
+        const [cx, cy] = closestPointOnSeg(b.x, b.y, wx1, wy1, wx2, wy2);
+        const dx = b.x - cx;
+        const dy = b.y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minR) {
+          let nx, ny;
+          if (dist < 1e-6) {
+            const wdx = wx2 - wx1;
+            const wdy = wy2 - wy1;
+            const wlen = Math.hypot(wdx, wdy) || 1;
+            nx = -wdy / wlen;
+            ny = wdx / wlen;
+            if (nx * b.vx + ny * b.vy > 0) {
+              nx = -nx;
+              ny = -ny;
+            }
+          } else {
+            nx = dx / dist;
+            ny = dy / dist;
+          }
+          b.x = cx + nx * (minR + 0.4);
+          b.y = cy + ny * (minR + 0.4);
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn < 0 && !bounced) {
+            b.vx -= 2 * vn * nx;
+            b.vy -= 2 * vn * ny;
+            b.bounces = (b.bounces || 0) + 1;
+            bounced = true;
+          }
+        }
+      }
+    }
+  }
 
   // ==================== 画布高分屏自适应 ====================
   function resizeCanvas() {
@@ -223,7 +378,11 @@
 
   function isPublicWebDomain() {
     const h = window.location.hostname;
-    return h !== "localhost" && h !== "127.0.0.1" && !/^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h);
+    return (
+      h !== "localhost" &&
+      h !== "127.0.0.1" &&
+      !/^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h)
+    );
   }
 
   function updateCloudUI(msg) {
@@ -254,14 +413,14 @@
       return `${publicUrl}/?room=${roomCode}`;
     }
     const curHost = window.location.host;
-    const isLocal =
-      curHost.startsWith("localhost") || curHost.startsWith("127.0.0.1");
-    if (!isLocal) {
+    if (isPublicWebDomain()) {
       return `${window.location.protocol}//${curHost}/?room=${roomCode}`;
     }
     const clusterDesc = cloudCluster === "cn" ? "国内加速公网服" : "全球互通公网服";
     const lanUrl =
-      lanIps.length > 0 ? `http://${lanIps[0]}:${serverPort}/?room=${roomCode}` : `http://${curHost}/?room=${roomCode}`;
+      lanIps.length > 0
+        ? `http://${lanIps[0]}:${serverPort}/?room=${roomCode}`
+        : `http://${curHost}/?room=${roomCode}`;
     if (cloudConnected) {
       return `房间号 ${roomCode}（公网线路: ${clusterDesc} | 局域网直连: ${lanUrl}）`;
     }
@@ -271,7 +430,7 @@
   function updateInviteDisplay() {
     if (roomCode && roomCode !== "----") {
       inviteLinkInput.value = getInviteText();
-      if (publicUrl || (!window.location.host.startsWith("localhost") && !window.location.host.startsWith("127.0.0.1"))) {
+      if (publicUrl || isPublicWebDomain()) {
         networkHintText.textContent = `云端 Web 公网房间号: ${roomCode}（全国/异地好友直接用浏览器打开上方链接即可对战）`;
       } else if (cloudConnected) {
         networkHintText.textContent = `免费公网联机已就绪！异地 Win/Mac 好友启动游戏后选择相同公网线路并输入房间号 ${roomCode} 即可跨网同房对战`;
@@ -286,16 +445,16 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
         await navigator.clipboard.writeText(text);
-        showCopyToast(`已复制房间 ${roomCode} 公网/局域网邀请信息！`);
+        showCopyToast(`已复制房间 ${roomCode} 邀请链接！发给好友即可加入`);
         return;
       } catch (_) {}
     }
     inviteLinkInput.focus();
     inviteLinkInput.select();
-    showCopyToast(`请按 Ctrl+C / Cmd+C 复制邀请信息`);
+    showCopyToast("请按 Ctrl+C / Cmd+C 复制邀请信息");
   }
 
-  // ==================== 侧面轮廓小坦克图标（还原参考图底部计分板） ====================
+  // ==================== 侧面轮廓小坦克图标 ====================
   function createSideTankSVG(colorKey) {
     const p = PALETTES[colorKey] || PALETTES.green;
     return `
@@ -439,6 +598,43 @@
     }
   }
 
+  // ==================== 本地 0ms 乐观开火预测 ====================
+  function tryPredictLocalFire() {
+    const me = renderTanks.get(myId);
+    if (!me || !me.alive) return 0;
+
+    const nowMs = performance.now();
+    if (nowMs - lastLocalFireAt < FIRE_COOLDOWN_MS) return 0;
+
+    let myBullets = predictedBullets.size;
+    for (const b of renderBullets.values()) {
+      if (b.owner === myId) myBullets++;
+    }
+    if (myBullets >= MAX_BULLETS_PER_TANK) return 0;
+
+    lastLocalFireAt = nowMs;
+    const fid = ++fireSeq;
+    const ang = myAimAngle;
+    const muzzleDist = TANK_RADIUS + 8.5;
+    const bx = me.x + Math.cos(ang) * muzzleDist;
+    const by = me.y + Math.sin(ang) * muzzleDist;
+
+    predictedBullets.set(fid, {
+      fid,
+      x: bx,
+      y: by,
+      vx: Math.cos(ang) * BULLET_SPEED,
+      vy: Math.sin(ang) * BULLET_SPEED,
+      createdAt: nowMs,
+      bounces: 0,
+    });
+
+    me.recoil = 4.5;
+    spawnMuzzleFlash(bx, by, ang);
+    playFireSound();
+    return fid;
+  }
+
   // ==================== 同源 WebSocket 联机通信 ====================
   function connectWebSocket() {
     if (ws) {
@@ -458,6 +654,9 @@
 
     ws.onopen = () => {
       clearTimeout(reconnectTimer);
+      pendingInputs.length = 0;
+      predictedBullets.clear();
+      sendWs({ type: "ping", t: performance.now() });
     };
 
     ws.onmessage = (ev) => {
@@ -477,6 +676,9 @@
         updateCloudUI(msg);
         serverPort = String(msg.port || serverPort);
         walls = msg.walls || [];
+        rebuildWallBoxes();
+        pendingInputs.length = 0;
+        predictedBullets.clear();
         roomCodeText.textContent = roomCode;
         targetRoomInput.value = roomCode;
 
@@ -494,7 +696,10 @@
         updateInviteDisplay();
       } else if (msg.type === "map") {
         walls = msg.walls || [];
+        rebuildWallBoxes();
         renderBullets.clear();
+        predictedBullets.clear();
+        pendingInputs.length = 0;
       } else if (msg.type === "state") {
         handleServerState(msg);
       } else if (msg.type === "error") {
@@ -509,7 +714,7 @@
 
     ws.onclose = () => {
       clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(connectWebSocket, 1200);
+      reconnectTimer = setTimeout(connectWebSocket, 1000);
     };
   }
 
@@ -520,7 +725,18 @@
   }
 
   function handleServerState(st) {
-    if (st.walls) walls = st.walls;
+    const roundChanged = st.round && st.round !== currentRound;
+    if (st.round) currentRound = st.round;
+
+    if (st.walls) {
+      walls = st.walls;
+      rebuildWallBoxes();
+    }
+    if (roundChanged) {
+      pendingInputs.length = 0;
+      predictedBullets.clear();
+    }
+
     if (st.room && st.room !== roomCode) {
       roomCode = st.room;
       roomCodeText.textContent = roomCode;
@@ -530,43 +746,124 @@
     modeLabel = st.modeLabel || "1v1";
     teamScores = st.teamScores || { green: 0, gray: 0 };
 
+    // 同步坦克：本地玩家采用序列号重放对齐(Client-Side Prediction Reconciliation)，远端玩家采用速度航位推算
     const seenIds = new Set();
     for (const t of st.tanks || []) {
       seenIds.add(t.id);
       const existing = renderTanks.get(t.id);
-      if (!existing || Math.hypot(t.x - existing.x, t.y - existing.y) > 95) {
-        renderTanks.set(t.id, {
-          ...t,
-          tx: t.x,
-          ty: t.y,
-          tba: t.ba,
-          tta: t.ta,
-          recoil: 0,
-        });
+
+      if (t.id === myId) {
+        const ack = Number(t.ack) || 0;
+        while (pendingInputs.length > 0 && pendingInputs[0].seq <= ack) {
+          pendingInputs.shift();
+        }
+        // 从服务端权威坐标出发，重放尚未确认的本地输入帧
+        const recon = { x: t.x, y: t.y, ba: t.ba };
+        if (t.alive) {
+          for (let i = 0; i < pendingInputs.length; i++) {
+            const inp = pendingInputs[i];
+            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt);
+          }
+        }
+
+        if (
+          !existing ||
+          roundChanged ||
+          !existing.alive !== !t.alive ||
+          Math.hypot(recon.x - existing.x, recon.y - existing.y) > 80
+        ) {
+          renderTanks.set(t.id, {
+            ...t,
+            x: recon.x,
+            y: recon.y,
+            ba: recon.ba,
+            tx: recon.x,
+            ty: recon.y,
+            tba: recon.ba,
+            tta: t.ta,
+            errX: 0,
+            errY: 0,
+            recoil: existing ? existing.recoil : 0,
+          });
+        } else {
+          existing.name = t.name;
+          existing.isBot = t.isBot;
+          existing.team = t.team;
+          existing.color = t.color;
+          existing.score = t.score;
+          existing.kills = t.kills;
+          existing.alive = t.alive;
+          // 将微小浮点误差存入平滑修正项，彻底消除高延迟拉扯感
+          existing.errX = recon.x - existing.x;
+          existing.errY = recon.y - existing.y;
+          existing.tba = recon.ba;
+        }
       } else {
-        existing.name = t.name;
-        existing.isBot = t.isBot;
-        existing.team = t.team;
-        existing.color = t.color;
-        existing.score = t.score;
-        existing.kills = t.kills;
-        existing.alive = t.alive;
-        existing.tx = t.x;
-        existing.ty = t.y;
-        existing.tba = t.ba;
-        existing.tta = t.ta;
+        if (
+          !existing ||
+          roundChanged ||
+          Math.hypot(t.x - existing.x, t.y - existing.y) > 95
+        ) {
+          renderTanks.set(t.id, {
+            ...t,
+            vx: t.vx || 0,
+            vy: t.vy || 0,
+            tx: t.x,
+            ty: t.y,
+            tba: t.ba,
+            tta: t.ta,
+            recoil: 0,
+          });
+        } else {
+          existing.name = t.name;
+          existing.isBot = t.isBot;
+          existing.team = t.team;
+          existing.color = t.color;
+          existing.score = t.score;
+          existing.kills = t.kills;
+          existing.alive = t.alive;
+          existing.tx = t.x;
+          existing.ty = t.y;
+          existing.vx = t.vx || 0;
+          existing.vy = t.vy || 0;
+          existing.tba = t.ba;
+          existing.tta = t.ta;
+        }
       }
     }
     for (const id of Array.from(renderTanks.keys())) {
       if (!seenIds.has(id)) renderTanks.delete(id);
     }
 
+    // 同步炮弹，并将已获服务端确认的本地乐观预测炮弹无缝交接
     const seenBullets = new Set();
     for (const b of st.bullets || []) {
       seenBullets.add(b.id);
+      if (b.owner === myId && b.fid && predictedBullets.has(b.fid)) {
+        const pb = predictedBullets.get(b.fid);
+        predictedBullets.delete(b.fid);
+        renderBullets.set(b.id, {
+          x: pb.x,
+          y: pb.y,
+          tx: b.x,
+          ty: b.y,
+          vx: b.vx,
+          vy: b.vy,
+          owner: b.owner,
+        });
+        continue;
+      }
       const eb = renderBullets.get(b.id);
-      if (!eb || Math.hypot(b.x - eb.x, b.y - eb.y) > 65) {
-        renderBullets.set(b.id, { x: b.x, y: b.y, tx: b.x, ty: b.y, vx: b.vx, vy: b.vy });
+      if (!eb || Math.hypot(b.x - eb.x, b.y - eb.y) > 85) {
+        renderBullets.set(b.id, {
+          x: b.x,
+          y: b.y,
+          tx: b.x,
+          ty: b.y,
+          vx: b.vx,
+          vy: b.vy,
+          owner: b.owner,
+        });
       } else {
         eb.tx = b.x;
         eb.ty = b.y;
@@ -580,6 +877,8 @@
 
     for (const ev of st.events || []) {
       if (ev.type === "fire") {
+        // 本地玩家的开火音效/后坐力已在点击瞬间 0ms 播放过，避免重复播放
+        if (ev.owner === myId && ev.fid) continue;
         spawnMuzzleFlash(ev.x, ev.y, ev.angle);
         playFireSound();
         const shooter = renderTanks.get(ev.owner);
@@ -602,7 +901,65 @@
     updateRoomModalUI(st.tanks || []);
   }
 
-  // ==================== 输入事件监听 ====================
+  // ==================== 事件驱动零延迟输入派发 ====================
+  function getMoveVector() {
+    let mx = 0;
+    let my = 0;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
+    return [mx, my];
+  }
+
+  function dispatchInputNow(forceSend = false) {
+    if (!ws || ws.readyState !== WebSocket.OPEN || !myId) return;
+    const [mx, my] = getMoveVector();
+    const me = renderTanks.get(myId);
+    if (me && mouseInside) {
+      myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
+    }
+
+    const isMoving = mx !== 0 || my !== 0;
+    if (isMoving) {
+      stopTailFrames = 6; // 松手后延续少量确认包，确保预测队列干净排空
+    }
+
+    const aimChanged = Math.abs(shortestAngleDiff(lastSentTa, myAimAngle)) > 0.02;
+    const shouldFire = pendingFireClick || mouseDown;
+
+    if (!forceSend && !isMoving && stopTailFrames <= 0 && !shouldFire && !aimChanged) {
+      return; // 静止且未操作时零发包，彻底释放免费云服务器 CPU
+    }
+
+    if (!isMoving && stopTailFrames > 0) {
+      stopTailFrames--;
+    }
+
+    let fid = 0;
+    if (shouldFire) {
+      fid = pendingFireFid || tryPredictLocalFire();
+      pendingFireFid = 0;
+    }
+
+    const seq = ++inputSeq;
+    lastSentTa = myAimAngle;
+
+    const pkt = {
+      type: "input",
+      seq,
+      mx,
+      my,
+      ta: Number(myAimAngle.toFixed(4)),
+      fire: pendingFireClick || fid > 0,
+      fireHeld: mouseDown,
+    };
+    if (fid > 0) pkt.fid = fid;
+
+    sendWs(pkt);
+    pendingFireClick = false;
+  }
+
   function isTypingInInput() {
     const el = document.activeElement;
     return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
@@ -621,23 +978,34 @@
       code === "ArrowLeft" ||
       code === "ArrowRight"
     ) {
+      const had = keys.has(code);
       keys.add(code);
       e.preventDefault();
+      if (!had) dispatchInputNow(true); // 按键瞬间 0ms 立即发包
     } else if (code === "Space") {
-      pendingFireClick = true;
       e.preventDefault();
+      if (!e.repeat) {
+        pendingFireClick = true;
+        pendingFireFid = tryPredictLocalFire();
+        dispatchInputNow(true);
+      }
     } else if (code === "Escape") {
       roomModal.classList.add("hidden");
     }
   });
 
   window.addEventListener("keyup", (e) => {
-    keys.delete(e.code);
+    if (keys.delete(e.code)) {
+      dispatchInputNow(true); // 松键瞬间 0ms 立即同步停止状态
+    }
   });
 
   window.addEventListener("blur", () => {
-    keys.clear();
-    mouseDown = false;
+    if (keys.size > 0 || mouseDown) {
+      keys.clear();
+      mouseDown = false;
+      dispatchInputNow(true);
+    }
   });
 
   function updateMouseCoords(e) {
@@ -658,49 +1026,34 @@
         return;
       }
       updateMouseCoords(e);
+      const me = renderTanks.get(myId);
+      if (me) {
+        myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
+      }
       mouseDown = true;
       pendingFireClick = true;
+      pendingFireFid = tryPredictLocalFire(); // 点击瞬间 0ms 本地开火
+      dispatchInputNow(true);
     }
   });
 
   window.addEventListener("mouseup", (e) => {
-    if (e.button === 0) {
+    if (e.button === 0 && mouseDown) {
       mouseDown = false;
+      dispatchInputNow(true);
     }
   });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  setInterval(() => {
-    if (!ws || ws.readyState !== WebSocket.OPEN || !myId) return;
-    let mx = 0;
-    let my = 0;
-    if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
-    if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
-    if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
-    if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
-
-    const me = renderTanks.get(myId);
-    if (me && mouseInside) {
-      myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
-    }
-
-    sendWs({
-      type: "input",
-      mx,
-      my,
-      ta: Number(myAimAngle.toFixed(4)),
-      fire: pendingFireClick,
-      fireHeld: mouseDown,
-    });
-    pendingFireClick = false;
-  }, 1000 / 60);
+  // 30Hz 智能增量同步（静止时自动休眠零发包）
+  setInterval(() => dispatchInputNow(false), 1000 / 30);
 
   setInterval(() => {
     sendWs({ type: "ping", t: performance.now() });
   }, 2500);
 
-  // Render 免费实例每 15 分钟检测 HTTP 入站请求，页面打开期间每 4 分钟保活一次防止对局中休眠
+  // Render 免费实例防休眠保活
   setInterval(() => {
     fetch("/healthz", { cache: "no-store" }).catch(() => {});
   }, 240000);
@@ -750,10 +1103,15 @@
       return;
     }
 
-    if (rawHost && /^[a-zA-Z0-9.-]+(:\d{2,5})?$/.test(rawHost) && rawHost !== window.location.host) {
+    if (
+      rawHost &&
+      /^[a-zA-Z0-9.-]+(:\d{2,5})?$/.test(rawHost) &&
+      rawHost !== window.location.host
+    ) {
       const isDomain = /[a-zA-Z]/.test(rawHost) && !rawHost.startsWith("localhost");
       const scheme = isDomain && !rawHost.includes(":") ? "https" : "http";
-      const targetHost = rawHost.includes(":") || isDomain ? rawHost : `${rawHost}:8765`;
+      const targetHost =
+        rawHost.includes(":") || isDomain ? rawHost : `${rawHost}:8765`;
       const roomSuffix = code ? `?room=${code}` : "";
       window.location.assign(`${scheme}://${targetHost}/${roomSuffix}`);
       return;
@@ -802,7 +1160,7 @@
     });
   });
 
-  // ==================== Canvas 绘制逻辑（严格还原参考图） ====================
+  // ==================== Canvas 绘制与 60~144Hz 预测/外推渲染循环 ====================
   function lerpAngle(a, b, t) {
     const diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     return a + diff * t;
@@ -825,7 +1183,6 @@
     c.save();
     c.translate(tank.x, tank.y);
 
-    // 1. 绘制车体与双侧履带（跟随 bodyAngle）
     c.save();
     c.rotate(tank.ba);
 
@@ -861,7 +1218,6 @@
 
     c.restore();
 
-    // 2. 绘制独立瞄准炮塔与炮管（本地玩家零延迟响应鼠标角度）
     const aim = isMe && mouseInside ? myAimAngle : tank.ta;
     const recoilOffset = tank.recoil || 0;
 
@@ -882,15 +1238,16 @@
 
     c.restore();
 
-    // 3. 绘制正上方水平文字标识（严格还原参考图右下角坦克正上方的“你”）
     if (isMe) {
-      c.font = '600 17px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      c.font =
+        '600 17px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
       c.textAlign = "center";
       c.textBaseline = "bottom";
       c.fillStyle = "#161616";
       c.fillText("你", 0, -22);
     } else if (!tank.isBot && humanCount > 1) {
-      c.font = '600 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      c.font =
+        '600 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
       c.textAlign = "center";
       c.textBaseline = "bottom";
       c.fillStyle = "#555555";
@@ -903,8 +1260,51 @@
   let lastFrameTime = performance.now();
 
   function renderLoop(now) {
-    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
+
+    // 1. 本地玩家 0ms 客户端实时物理预测与平滑误差收敛
+    const me = renderTanks.get(myId);
+    if (me && me.alive) {
+      const [mx, my] = getMoveVector();
+      stepTankPhysicsClient(me, mx, my, dt);
+
+      // 与周围其他存活坦克做本地圆体碰撞预测，避免穿透
+      for (const other of renderTanks.values()) {
+        if (other.id === myId || !other.alive) continue;
+        const dx = me.x - other.x;
+        const dy = me.y - other.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = TANK_RADIUS * 2.0;
+        if (dist > 1e-4 && dist < minDist) {
+          const push = minDist - dist;
+          me.x += (dx / dist) * push;
+          me.y += (dy / dist) * push;
+          resolveTankWallsClient(me);
+        }
+      }
+
+      // 记录进预测队列供服务端快照到达时对齐重放
+      if (mx !== 0 || my !== 0 || pendingInputs.length > 0) {
+        pendingInputs.push({ seq: inputSeq + 1, mx, my, dt });
+        if (pendingInputs.length > 90) pendingInputs.shift();
+      }
+
+      // 丝滑消除微小网络浮点残差
+      if (me.errX || me.errY) {
+        const corr = 1 - Math.pow(0.0005, dt);
+        me.x += me.errX * corr;
+        me.y += me.errY * corr;
+        me.errX *= 1 - corr;
+        me.errY *= 1 - corr;
+        if (Math.abs(me.errX) < 0.05) me.errX = 0;
+        if (Math.abs(me.errY) < 0.05) me.errY = 0;
+      }
+
+      if (mouseInside) {
+        myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
+      }
+    }
 
     const scale = canvas.width / ARENA_SIZE;
     ctx.save();
@@ -919,11 +1319,10 @@
       screenShake = 0;
     }
 
-    // 1. 竞技场浅灰背景（#EFEFEF）
+    // 2. 竞技场背景与迷宫墙体
     ctx.fillStyle = "#EFEFEF";
     ctx.fillRect(0, 0, ARENA_SIZE, ARENA_SIZE);
 
-    // 2. 绘制迷宫墙体与外框
     ctx.strokeStyle = "#1E1E1E";
     ctx.lineCap = "square";
     ctx.lineJoin = "miter";
@@ -945,30 +1344,60 @@
     ctx.lineWidth = 5.0;
     ctx.strokeRect(1.5, 1.5, ARENA_SIZE - 3.0, ARENA_SIZE - 3.0);
 
-    // 3. 插值并绘制所有炮弹
-    const bulletSmooth = 1 - Math.pow(0.0008, dt);
+    // 3. 航位推算 + 墙壁反弹模拟渲染所有炮弹（彻底消除炮弹卡顿感）
+    const bulletBlend = 1 - Math.pow(0.001, dt);
     ctx.fillStyle = "#141414";
+
     for (const b of renderBullets.values()) {
-      b.x += (b.tx - b.x) * bulletSmooth;
-      b.y += (b.ty - b.y) * bulletSmooth;
+      const targetRef = { x: b.tx, y: b.ty, vx: b.vx, vy: b.vy, bounces: 0 };
+      stepBulletPhysicsClient(b, dt);
+      stepBulletPhysicsClient(targetRef, dt);
+      b.tx = targetRef.x;
+      b.ty = targetRef.y;
+      b.x += (b.tx - b.x) * bulletBlend;
+      b.y += (b.ty - b.y) * bulletBlend;
       ctx.beginPath();
       ctx.arc(b.x, b.y, 4.3, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 4. 插值并绘制存活坦克
-    const posSmooth = 1 - Math.pow(0.0005, dt);
-    const angSmooth = 1 - Math.pow(0.0006, dt);
+    // 绘制尚未收到服务端回执的本地 0ms 乐观预测炮弹
+    for (const [fid, pb] of Array.from(predictedBullets.entries())) {
+      if (now - pb.createdAt > 750 || pb.bounces > BULLET_MAX_BOUNCES) {
+        predictedBullets.delete(fid);
+        continue;
+      }
+      stepBulletPhysicsClient(pb, dt);
+      ctx.beginPath();
+      ctx.arc(pb.x, pb.y, 4.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. 更新远端玩家速度航位推算并绘制全体存活坦克
+    const remoteSmooth = 1 - Math.pow(0.0002, dt);
+    const angSmooth = 1 - Math.pow(0.0004, dt);
     let humanCount = 0;
     for (const t of renderTanks.values()) {
       if (!t.isBot) humanCount++;
     }
 
     for (const t of renderTanks.values()) {
-      t.x += (t.tx - t.x) * posSmooth;
-      t.y += (t.ty - t.y) * posSmooth;
-      t.ba = lerpAngle(t.ba, t.tba, angSmooth);
-      t.ta = lerpAngle(t.ta, t.tta, angSmooth);
+      if (t.id !== myId) {
+        if (t.alive && (t.vx || t.vy)) {
+          t.tx += t.vx * dt;
+          t.ty += t.vy * dt;
+          resolveTankWallsClient({
+            get x() { return t.tx; },
+            set x(v) { t.tx = v; },
+            get y() { return t.ty; },
+            set y(v) { t.ty = v; },
+          });
+        }
+        t.x += (t.tx - t.x) * remoteSmooth;
+        t.y += (t.ty - t.y) * remoteSmooth;
+        t.ba = lerpAngle(t.ba, t.tba, angSmooth);
+        t.ta = lerpAngle(t.ta, t.tta, angSmooth);
+      }
       if (t.recoil > 0) {
         t.recoil = Math.max(0, t.recoil - 24 * dt);
       }
@@ -977,7 +1406,7 @@
       }
     }
 
-    // 5. 更新并绘制粒子特效
+    // 5. 绘制粒子特效
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;

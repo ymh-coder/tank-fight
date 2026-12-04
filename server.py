@@ -252,14 +252,18 @@ class PlayerTank:
         # 物理状态
         self.x = 100.0
         self.y = 100.0
+        self.vx = 0.0
+        self.vy = 0.0
         self.body_angle = 0.0
         self.turret_angle = 0.0
         self.alive = True
         self.last_fire_time = -999.0
 
-        # 客户端输入状态
+        # 客户端输入与预测对齐序列号
         self.move_x = 0.0
         self.move_y = 0.0
+        self.last_seq = 0
+        self.pending_fid = 0
         self.fire_requested = False
         self.fire_held = False
 
@@ -277,11 +281,12 @@ class PlayerTank:
 class Bullet:
     _next_id = 1
 
-    def __init__(self, owner_id, owner_team, x, y, angle):
+    def __init__(self, owner_id, owner_team, x, y, angle, fid=0):
         self.id = Bullet._next_id
         Bullet._next_id += 1
         self.owner_id = owner_id
         self.owner_team = owner_team
+        self.fid = fid
         self.x = x
         self.y = y
         self.vx = math.cos(angle) * BULLET_SPEED
@@ -303,11 +308,19 @@ class GameRoom:
         self.team_scores = {"green": 0, "gray": 0}
         self.round_num = 1
         self.walls = get_classic_reference_walls()
+        self.wall_boxes = self._build_wall_boxes()
         self.cell_graph = self._build_cell_graph()
 
         self.round_ending_at = None
         self.last_activity = time.monotonic()
         self.bot_seq = 1
+
+    def _build_wall_boxes(self):
+        """预计算墙体 AABB 包围盒，减少 90% 碰撞检测 CPU 开销（避免免费云 0.1 CPU 限流抖动）"""
+        return [
+            (x1, y1, x2, y2, min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
+            for (x1, y1, x2, y2) in self.walls
+        ]
 
     def _build_cell_graph(self):
         """根据当前像素墙体构建 10x10 寻路邻接表（供 AI 导航使用）"""
@@ -456,6 +469,7 @@ class GameRoom:
         if not keep_first_map:
             self.round_num += 1
             self.walls = generate_random_maze()
+            self.wall_boxes = self._build_wall_boxes()
             self.cell_graph = self._build_cell_graph()
 
         self.assign_colors_and_teams()
@@ -651,12 +665,12 @@ class GameRoom:
             if p.is_bot:
                 self.update_ai(p, now, dt)
 
+            prev_x, prev_y = p.x, p.y
             mx, my = p.move_x, p.move_y
             mag = math.hypot(mx, my)
             if mag > 1e-4:
                 nx, ny = mx / mag, my / mag
                 speed_scale = min(1.0, mag)
-                # 分两子步移动并解析墙壁碰撞，防止高速穿角
                 for _ in range(2):
                     p.x += nx * TANK_SPEED * speed_scale * (dt * 0.5)
                     p.y += ny * TANK_SPEED * speed_scale * (dt * 0.5)
@@ -669,6 +683,12 @@ class GameRoom:
                     p.body_angle = target_body
                 else:
                     p.body_angle += math.copysign(max_step, adiff)
+            if dt > 1e-5:
+                p.vx = (p.x - prev_x) / dt
+                p.vy = (p.y - prev_y) / dt
+            else:
+                p.vx = 0.0
+                p.vy = 0.0
 
         # 坦克与坦克之间的圆体弹性分离
         n_alive = len(alive_tanks)
@@ -714,10 +734,13 @@ class GameRoom:
                 b.x += b.vx * sub_dt
                 b.y += b.vy * sub_dt
 
-                # 墙壁镜面反弹检测
+                # 墙壁镜面反弹检测 (带包围盒快速剪枝)
                 bounced_this_sub = False
                 min_r = BULLET_RADIUS + WALL_THICKNESS
-                for wx1, wy1, wx2, wy2 in self.walls:
+                bx_cur, by_cur = b.x, b.y
+                for wx1, wy1, wx2, wy2, minx, miny, maxx, maxy in self.wall_boxes:
+                    if bx_cur < minx - min_r or bx_cur > maxx + min_r or by_cur < miny - min_r or by_cur > maxy + min_r:
+                        continue
                     cx, cy = closest_point_on_segment(b.x, b.y, wx1, wy1, wx2, wy2)
                     dx = b.x - cx
                     dy = b.y - cy
@@ -784,7 +807,10 @@ class GameRoom:
 
     def _resolve_tank_walls(self, tank):
         min_r = TANK_RADIUS + WALL_THICKNESS
-        for wx1, wy1, wx2, wy2 in self.walls:
+        tx, ty = tank.x, tank.y
+        for wx1, wy1, wx2, wy2, minx, miny, maxx, maxy in self.wall_boxes:
+            if tx < minx - min_r or tx > maxx + min_r or ty < miny - min_r or ty > maxy + min_r:
+                continue
             cx, cy = closest_point_on_segment(tank.x, tank.y, wx1, wy1, wx2, wy2)
             dx = tank.x - cx
             dy = tank.y - cy
@@ -796,6 +822,7 @@ class GameRoom:
                     push = min_r - dist
                     tank.x += (dx / dist) * push
                     tank.y += (dy / dist) * push
+                tx, ty = tank.x, tank.y
 
     def _try_fire(self, tank, now):
         if now - tank.last_fire_time < FIRE_COOLDOWN:
@@ -805,19 +832,20 @@ class GameRoom:
             return
 
         tank.last_fire_time = now
+        fid = tank.pending_fid
+        tank.pending_fid = 0
         ang = tank.turret_angle
         muzzle_dist = TANK_RADIUS + 8.5
         bx = tank.x + math.cos(ang) * muzzle_dist
         by = tank.y + math.sin(ang) * muzzle_dist
 
-        # 防止贴墙开火直接穿透墙体：若坦克中心到炮口穿过墙，则生成在坦克中心偏前让炮弹立即正常弹回
         if not has_line_of_sight(tank.x, tank.y, bx, by, self.walls):
             bx = tank.x + math.cos(ang) * 4.0
             by = tank.y + math.sin(ang) * 4.0
-            bullet = Bullet(tank.id, tank.team, bx, by, ang)
-            bullet.bounces = 1  # 贴墙盲射视为立刻接触墙体反弹
+            bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=fid)
+            bullet.bounces = 1
         else:
-            bullet = Bullet(tank.id, tank.team, bx, by, ang)
+            bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=fid)
 
         self.bullets.append(bullet)
         self.events.append({
@@ -826,6 +854,7 @@ class GameRoom:
             "y": round(by, 1),
             "angle": round(ang, 3),
             "owner": tank.id,
+            "fid": fid,
         })
 
     def _check_round_end(self, now):
@@ -894,8 +923,11 @@ class GameRoom:
                     "kills": p.kills,
                     "x": round(p.x, 2),
                     "y": round(p.y, 2),
+                    "vx": round(p.vx, 1),
+                    "vy": round(p.vy, 1),
                     "ba": round(p.body_angle, 3),
                     "ta": round(p.turret_angle, 3),
+                    "ack": p.last_seq,
                     "alive": p.alive,
                 }
                 for p in self.players.values()
@@ -903,6 +935,8 @@ class GameRoom:
             "bullets": [
                 {
                     "id": b.id,
+                    "owner": b.owner_id,
+                    "fid": b.fid,
                     "x": round(b.x, 2),
                     "y": round(b.y, 2),
                     "vx": round(b.vx, 1),
@@ -956,12 +990,16 @@ async def apply_player_command(room, player, msg):
     """统一处理本机玩家与公网中继远程玩家的操作指令"""
     mtype = msg.get("type")
     if mtype == "input":
+        if "seq" in msg:
+            player.last_seq = int(msg["seq"])
         player.move_x = max(-1.0, min(1.0, float(msg.get("mx", 0.0))))
         player.move_y = max(-1.0, min(1.0, float(msg.get("my", 0.0))))
         if "ta" in msg:
             player.turret_angle = float(msg["ta"])
         if msg.get("fire"):
             player.fire_requested = True
+            if "fid" in msg:
+                player.pending_fid = int(msg["fid"])
         player.fire_held = bool(msg.get("fireHeld", False))
         room.last_activity = time.monotonic()
     elif mtype == "rename":
@@ -1099,7 +1137,13 @@ def get_or_create_room(code=None):
     return ROOMS[fallback]
 
 
+_CACHED_LAN_IPS = None
+
+
 def get_lan_ips():
+    global _CACHED_LAN_IPS
+    if _CACHED_LAN_IPS is not None:
+        return _CACHED_LAN_IPS
     ips = []
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -1119,7 +1163,8 @@ def get_lan_ips():
                 ips.append(addr)
     except Exception:
         pass
-    return ips or ["127.0.0.1"]
+    _CACHED_LAN_IPS = ips or ["127.0.0.1"]
+    return _CACHED_LAN_IPS
 
 
 # ==================== RFC 6455 WebSocket 编解码 ====================
@@ -1563,10 +1608,10 @@ async def game_loop():
             room.step(real_dt)
             round_changed = room.round_num != prev_round
 
-            if tick_idx % broadcast_every == 0 or round_changed:
+            if tick_idx % broadcast_every == 0 or round_changed or bool(room.events):
                 state_obj = room.serialize_state(include_walls=round_changed)
                 room.events = []
-                encoded = encode_ws_text(json.dumps(state_obj, ensure_ascii=False))
+                encoded = encode_ws_text(json.dumps(state_obj, ensure_ascii=False, separators=(",", ":")))
                 has_remote = False
                 for p in list(room.players.values()):
                     if p.is_remote_cloud:

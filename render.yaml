@@ -2,6 +2,7 @@ services:
   - type: web
     name: tank-fight-online
     runtime: python
+    region: singapore
     plan: free
     buildCommand: "pip install -r requirements.txt"
     startCommand: "python3 server.py"
