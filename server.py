@@ -58,7 +58,7 @@ BULLET_MAX_BOUNCES = 6
 MAX_BULLETS_PER_TANK = 5
 FIRE_COOLDOWN = 0.24
 
-ROUND_END_DELAY = 1.6
+ROUND_END_DELAY = 0.85
 
 FFA_COLORS = ["green", "gray", "blue", "orange", "purple"]
 POWERUP_TYPES = ["shield", "speed", "spread", "laser"]
@@ -320,6 +320,7 @@ class GameRoom:
         self._generate_battlefield()
 
         self.round_ending_at = None
+        self.settlement = None
         self.last_activity = time.monotonic()
         self.bot_seq = 1
 
@@ -665,6 +666,7 @@ class GameRoom:
     def start_new_round(self, keep_first_map=False):
         self.bullets.clear()
         self.round_ending_at = None
+        self.settlement = None
         if not keep_first_map:
             self.round_num += 1
             self._generate_battlefield()
@@ -849,6 +851,12 @@ class GameRoom:
 
     # ==================== 物理帧步进 ====================
     def step(self, dt):
+        if self.settlement is not None:
+            for p in self.players.values():
+                p.vx = 0.0
+                p.vy = 0.0
+            return
+
         now = time.monotonic()
 
         # 定时刷新战场道具
@@ -1155,28 +1163,54 @@ class GameRoom:
                 if self.round_ending_at is None:
                     self.round_ending_at = now + ROUND_END_DELAY
                 elif now >= self.round_ending_at:
+                    self.round_ending_at = None
+                    self.bullets.clear()
                     if alive_green and not alive_gray:
                         self.team_scores["green"] += 1
-                        self.events.append({"type": "round_win", "winner": "绿队得分！"})
+                        self.settlement = {
+                            "mode": "team",
+                            "winnerTeam": "green",
+                            "subtitle": "绿队全歼敌方阵营，赢得本局胜利！",
+                        }
                     elif alive_gray and not alive_green:
                         self.team_scores["gray"] += 1
-                        self.events.append({"type": "round_win", "winner": "灰队得分！"})
+                        self.settlement = {
+                            "mode": "team",
+                            "winnerTeam": "gray",
+                            "subtitle": "灰队全歼敌方阵营，赢得本局胜利！",
+                        }
                     else:
-                        self.events.append({"type": "round_win", "winner": "平局！同归于尽"})
-                    self.start_new_round(keep_first_map=False)
+                        self.settlement = {
+                            "mode": "team",
+                            "winnerTeam": "draw",
+                            "subtitle": "双方同归于尽，本局战平！",
+                        }
+                    self.events.append({"type": "settled"})
         else:
             alive_players = [p for p in self.players.values() if p.alive]
             if len(alive_players) <= 1:
                 if self.round_ending_at is None:
                     self.round_ending_at = now + ROUND_END_DELAY
                 elif now >= self.round_ending_at:
+                    self.round_ending_at = None
+                    self.bullets.clear()
                     if len(alive_players) == 1:
                         winner = alive_players[0]
                         winner.score += 1
-                        self.events.append({"type": "round_win", "winner": f"{winner.name} 获胜！"})
+                        self.settlement = {
+                            "mode": "ffa",
+                            "winnerId": winner.id,
+                            "winnerName": winner.name,
+                            "subtitle": f"{winner.name} 存活到最后，夺得本局冠军！",
+                        }
                     else:
-                        self.events.append({"type": "round_win", "winner": "平局！同归于尽"})
-                    self.start_new_round(keep_first_map=False)
+                        self.settlement = {
+                            "mode": "ffa",
+                            "winnerId": None,
+                            "winnerName": "",
+                            "subtitle": "全员同归于尽，本局战平！",
+                        }
+                    self.events.append({"type": "settled"})
 
     def serialize_state(self, include_walls=False):
         now = time.monotonic()
@@ -1193,6 +1227,7 @@ class GameRoom:
             "selfDamage": self.self_damage,
             "round": self.round_num,
             "teamScores": self.team_scores,
+            "settlement": self.settlement,
             "tanks": [
                 {
                     "id": p.id,
@@ -1321,6 +1356,10 @@ async def apply_player_command(room, player, msg):
                 room.remove_player(bot_ids[-1])
         elif action in ("1v1", "2v2", "3v2", "ffa5", "clear"):
             room.fill_preset_bots(action)
+            await broadcast_room_walls(room)
+    elif mtype == "next_round":
+        if player.id == room.host_id or room.human_count() <= 1:
+            room.start_new_round(keep_first_map=False)
             await broadcast_room_walls(room)
     elif mtype == "new_map":
         room.start_new_round(keep_first_map=False)
@@ -1591,9 +1630,12 @@ async def handle_http_request(method, path, writer, server_port):
     with open(full_path, "rb") as f:
         content = f.read()
 
-    ctype, _ = mimetypes.guess_type(full_path)
-    if not ctype:
-        ctype = "application/octet-stream"
+    if full_path.endswith(".svg"):
+        ctype = "image/svg+xml"
+    else:
+        ctype, _ = mimetypes.guess_type(full_path)
+        if not ctype:
+            ctype = "application/octet-stream"
     if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
         ctype += "; charset=utf-8"
 

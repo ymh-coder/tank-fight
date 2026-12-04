@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bgSpeed" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="55%" stop-color="#F59F00"/>
+      <stop offset="100%" stop-color="#C96A00"/>
+    </radialGradient>
+    <linearGradient id="boltFill" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#FFF3BF"/>
+      <stop offset="100%" stop-color="#FFD43B"/>
+    </linearGradient>
+  </defs>
+  <!-- 战术徽章外框 -->
+  <circle cx="32" cy="32" r="29" fill="url(#bgSpeed)" stroke="#181818" stroke-width="3.2"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.6"/>
+  <!-- 两侧气流推进线 -->
+  <path d="M13 26 H20 M11 33 H18 M46 31 H53 M44 38 H51"
+        stroke="rgba(255,255,255,0.65)" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- 核心闪电矢量轮廓 (基于开源 Lucide Zap 几何路径放大居中) -->
+  <g transform="translate(10, 9) scale(1.85)">
+    <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+          fill="url(#boltFill)" stroke="#2B1700" stroke-width="1.45" stroke-linejoin="round"/>
+  </g>
+</svg>

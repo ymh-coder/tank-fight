@@ -13,7 +13,7 @@
       <div class="top-left-group">
         <h1 class="game-title">坦克大战</h1>
         <div class="Map-legend-pills">
-          <span class="legend-chip" title="可击碎木箱（概率掉落道具）">📦 木箱</span>
+          <span class="legend-chip" title="可击碎木箱（概率掉落技能）">📦 木箱</span>
           <span class="legend-chip" title="射击引爆范围伤害">🛢️ 炸药桶</span>
           <span class="legend-chip" title="阻挡坦克但炮弹可飞跃">🌊 浅滩</span>
           <span class="legend-chip" title="进入草丛隐蔽车身">🌿 草丛</span>
@@ -33,7 +33,7 @@
       </div>
     </header>
 
-    <!-- 22:10 宽屏竞技场容器（纵向高度不变，水平扩展至接近网页边界） -->
+    <!-- 22:10 宽屏竞技场容器 -->
     <main class="arena-wrapper" id="arenaWrapper">
       <canvas id="gameCanvas" width="1584" height="720"></canvas>
 
@@ -44,8 +44,30 @@
         <button id="quickFfaBtn" class="banner-action-btn">5人混战 (AI补位)</button>
       </div>
 
-      <!-- 回合胜负轻量提示 -->
+      <!-- 全局轻提示 -->
       <div id="roundToast" class="round-toast hidden"></div>
+
+      <!-- 对局结束：胜利 / 失败 / 平局 结算面板 -->
+      <div id="settlementOverlay" class="settlement-overlay hidden">
+        <div id="settlementCard" class="settlement-card victory">
+          <div id="settlementBadge" class="settlement-badge">ROUND CLEAR</div>
+          <h2 id="settlementTitle" class="settlement-title">胜 利！</h2>
+          <p id="settlementSubtitle" class="settlement-subtitle">绿队全歼敌方阵营，赢得本局胜利！</p>
+
+          <div id="settlementScoreSummary" class="settlement-score-summary"></div>
+          <ul id="settlementPlayerList" class="settlement-player-list"></ul>
+
+          <div class="settlement-actions">
+            <div id="hostSettlementBtns" class="settlement-btn-row">
+              <button id="nextRoundBtn" class="settlement-primary-btn">下一局 (Enter)</button>
+              <button id="settlementRestartBtn" class="settlement-secondary-btn">重新开始 (清零比分)</button>
+            </div>
+            <div id="guestSettlementWait" class="settlement-wait-hint hidden">
+              正在等待房主开启下一局...
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- 邀请好友 & 房间联机设置浮层 -->
       <div id="roomModal" class="room-modal hidden">
@@ -134,11 +156,16 @@
       </div>
     </main>
 
-    <!-- 底部计分板与操作提示 -->
+    <!-- 底部计分板与技能图标说明 -->
     <footer class="bottom-bar">
       <div id="scoreboard" class="scoreboard"></div>
       <div class="controls-hint">
-        WASD 移动 · 鼠标瞄准 · 左键开火 · 道具：🛡️护盾 ⚡加速 🔥三连发 🎯激光瞄准
+        <span>WASD 移动 · 鼠标瞄准 · 左键开火</span>
+        <span class="hint-sep">|</span>
+        <span class="skill-hint-item"><img src="/icons/shield.svg" alt="" class="inline-skill-icon" />护盾</span>
+        <span class="skill-hint-item"><img src="/icons/speed.svg" alt="" class="inline-skill-icon" />涡轮加速</span>
+        <span class="skill-hint-item"><img src="/icons/spread.svg" alt="" class="inline-skill-icon" />三连散射</span>
+        <span class="skill-hint-item"><img src="/icons/laser.svg" alt="" class="inline-skill-icon" />激光瞄准</span>
       </div>
     </footer>
   </div>

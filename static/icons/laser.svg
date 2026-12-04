@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bgLaser" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#F783AC"/>
+      <stop offset="55%" stop-color="#D62976"/>
+      <stop offset="100%" stop-color="#7A0E40"/>
+    </radialGradient>
+  </defs>
+  <!-- 战术徽章底座 -->
+  <circle cx="32" cy="32" r="29" fill="url(#bgLaser)" stroke="#181818" stroke-width="3.2"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.6"/>
+  <!-- 光学瞄准镜十字准星环 (基于开源 Lucide Crosshair + Target 几何坐标) -->
+  <g transform="translate(10, 10) scale(1.833)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9.2" stroke="#181818" stroke-width="3.4"/>
+    <circle cx="12" cy="12" r="9.2" stroke="#FFFFFF" stroke-width="2.0"/>
+    <path d="M22 12h-4.2M6.2 12H2m10-5.8V2m0 20v-4.2" stroke="#181818" stroke-width="3.4"/>
+    <path d="M22 12h-4.2M6.2 12H2m10-5.8V2m0 20v-4.2" stroke="#FFFFFF" stroke-width="2.0"/>
+  </g>
+  <!-- 内部激光反射红点核心 -->
+  <circle cx="32" cy="32" r="5.5" fill="#FF2A55" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="32" cy="32" r="2.1" fill="#FFFFFF"/>
+</svg>

@@ -5,7 +5,7 @@
   let ARENA_H = 720;
   const CELL_SIZE = 72;
 
-  // 与服务端严格一致的物理常量（用于 0ms 客户端预测与弹道推算）
+  // 与服务端严格一致的物理常量（用于 0ms 客户端移动与道具拾取预测）
   const TANK_RADIUS = 15.5;
   const WALL_THICKNESS = 2.5;
   const TANK_SPEED = 178.0;
@@ -13,6 +13,7 @@
   const TANK_TURN_SPEED = 11.0;
   const CRATE_HALF = 22.0;
   const BARREL_RADIUS = 13.5;
+  const POWERUP_RADIUS = 14.0;
   const BULLET_RADIUS = 4.2;
   const BULLET_SPEED = 325.0;
   const BULLET_MAX_BOUNCES = 6;
@@ -57,12 +58,40 @@
     },
   };
 
-  const POWERUP_STYLES = {
-    shield: { bg: "#E0F4FF", border: "#1B88E5", color: "#0D65B8", label: "盾" },
-    speed: { bg: "#FFF8DB", border: "#E59A0B", color: "#B87400", label: "速" },
-    spread: { bg: "#FFE8E2", border: "#E54D2E", color: "#B82C10", label: "散" },
-    laser: { bg: "#FCE7F3", border: "#D62976", color: "#A31652", label: "瞄" },
+  const POWERUP_META = {
+    shield: {
+      aura: "rgba(29, 122, 226, 0.36)",
+      spark: "#38BDF8",
+      toast: "获得圣盾护甲！可抵挡一次致命伤害",
+      src: "/icons/shield.svg",
+    },
+    speed: {
+      aura: "rgba(245, 159, 0, 0.38)",
+      spark: "#FBBF24",
+      toast: "获得氮气涡轮！移动速度大幅提升",
+      src: "/icons/speed.svg",
+    },
+    spread: {
+      aura: "rgba(238, 75, 43, 0.36)",
+      spark: "#FB7185",
+      toast: "获得三联散射炮 (3次齐射)！",
+      src: "/icons/spread.svg",
+    },
+    laser: {
+      aura: "rgba(214, 41, 118, 0.36)",
+      spark: "#F472B6",
+      toast: "获得光学激光瞄准镜！",
+      src: "/icons/laser.svg",
+    },
   };
+
+  // 预加载精细矢量技能图标精灵
+  const SKILL_IMAGES = {};
+  for (const [kind, info] of Object.entries(POWERUP_META)) {
+    const img = new Image();
+    img.src = info.src;
+    SKILL_IMAGES[kind] = img;
+  }
 
   // ==================== DOM 引用 ====================
   const canvas = document.getElementById("gameCanvas");
@@ -79,6 +108,19 @@
   const quickFfaBtn = document.getElementById("quickFfaBtn");
   const roundToast = document.getElementById("roundToast");
   const copyToast = document.getElementById("copyToast");
+
+  // 结算面板 DOM
+  const settlementOverlay = document.getElementById("settlementOverlay");
+  const settlementCard = document.getElementById("settlementCard");
+  const settlementBadge = document.getElementById("settlementBadge");
+  const settlementTitle = document.getElementById("settlementTitle");
+  const settlementSubtitle = document.getElementById("settlementSubtitle");
+  const settlementScoreSummary = document.getElementById("settlementScoreSummary");
+  const settlementPlayerList = document.getElementById("settlementPlayerList");
+  const hostSettlementBtns = document.getElementById("hostSettlementBtns");
+  const guestSettlementWait = document.getElementById("guestSettlementWait");
+  const nextRoundBtn = document.getElementById("nextRoundBtn");
+  const settlementRestartBtn = document.getElementById("settlementRestartBtn");
 
   const roomModal = document.getElementById("roomModal");
   const closeModalBtn = document.getElementById("closeModalBtn");
@@ -164,14 +206,39 @@
     const osc = ac.createOscillator();
     const gain = ac.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(480, now);
-    osc.frequency.exponentialRampToValueAtTime(920, now + 0.12);
-    gain.gain.setValueAtTime(0.11, now);
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.12);
+    gain.gain.setValueAtTime(0.12, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
     osc.connect(gain);
     gain.connect(ac.destination);
     osc.start(now);
     osc.stop(now + 0.14);
+  }
+
+  function playResultFanfare(outcome) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const notes =
+      outcome === "victory"
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : outcome === "draw"
+        ? [440, 440, 523.25]
+        : [392.0, 349.23, 293.66];
+    notes.forEach((freq, idx) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "triangle";
+      const start = now + idx * 0.09;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.12, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
   }
 
   function playExplosionSound(heavy = false) {
@@ -224,6 +291,18 @@
   let barrels = [];
   let powerups = [];
 
+  // 本地 0ms 乐观拾取记录表：触碰瞬间立即隐藏技能并激活本地预览，彻底消除消失延迟
+  const consumedPowerupIds = new Map(); // powerupId -> timestampMs
+  const optimisticBuffUntil = {
+    shield: 0,
+    speed: 0,
+    spread: 0,
+    laser: 0,
+  };
+
+  let settlementState = null;
+  let lastRenderedSettlementKey = "";
+
   let gameMode = "team";
   let modeLabel = "1v0";
   let teamScores = { green: 0, gray: 0 };
@@ -236,22 +315,18 @@
   let screenShake = 0;
   let lastScoreSignature = "";
 
-  // FPS 统计状态
   let fpsFrameCount = 0;
   let fpsLastSample = performance.now();
 
-  // 客户端移动预测队列
   let inputSeq = 0;
   const pendingInputs = [];
   let stopTailFrames = 0;
   let lastSentTa = -999;
 
-  // 本地 0ms 射击冷却
   let fireSeq = 0;
   let lastLocalFireAt = 0;
   let pendingFireFid = 0;
 
-  // 输入控制状态
   const keys = new Set();
   let mouseArenaX = ARENA_W * 0.5;
   let mouseArenaY = ARENA_H * 0.5;
@@ -271,6 +346,12 @@
       Math.max(x1, x2),
       Math.max(y1, y2),
     ]);
+  }
+
+  function hasEffectiveBuff(tank, isMe, kind, nowMs) {
+    if (tank[kind]) return true;
+    if (isMe && optimisticBuffUntil[kind] > nowMs) return true;
+    return false;
   }
 
   // ==================== 客户端与服务端同构物理引擎 ====================
@@ -312,7 +393,6 @@
   }
 
   function resolveTankObstaclesClient(st) {
-    // 1. 浅滩水域阻挡坦克
     for (let i = 0; i < waterCells.length; i++) {
       const [wc, wr] = waterCells[i];
       const wx = wc * CELL_SIZE;
@@ -324,7 +404,6 @@
       }
     }
 
-    // 2. 木箱阻挡坦克
     for (let i = 0; i < crates.length; i++) {
       const cr = crates[i];
       const pushed = resolveCircleAABB(
@@ -342,7 +421,6 @@
       }
     }
 
-    // 3. 炸药桶阻挡坦克
     const minBarD = TANK_RADIUS + BARREL_RADIUS;
     for (let i = 0; i < barrels.length; i++) {
       const bar = barrels[i];
@@ -360,7 +438,6 @@
       }
     }
 
-    // 4. 迷宫墙体阻挡坦克
     const minR = TANK_RADIUS + WALL_THICKNESS;
     for (let i = 0; i < wallBoxes.length; i++) {
       const [wx1, wy1, wx2, wy2, minx, miny, maxx, maxy] = wallBoxes[i];
@@ -540,7 +617,7 @@
     return pts;
   }
 
-  // ==================== 画布高分屏宽屏自适应 ====================
+  // ==================== 画布高分屏自适应 ====================
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2.25);
     const rect = canvas.getBoundingClientRect();
@@ -554,13 +631,13 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
 
-  // ==================== 辅助 UI 函数 ====================
+  // ==================== 辅助 UI 与结算画面渲染 ====================
   let toastTimeout = null;
   function showCopyToast(text) {
     copyToast.textContent = text;
     copyToast.classList.remove("hidden");
     clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => copyToast.classList.add("hidden"), 2300);
+    toastTimeout = setTimeout(() => copyToast.classList.add("hidden"), 2200);
   }
 
   let roundToastTimeout = null;
@@ -581,6 +658,99 @@
     if (pingText) {
       pingText.textContent = `延迟 ${ms} ms`;
     }
+  }
+
+  function updateSettlementOverlay(settlement, tanksList) {
+    settlementState = settlement || null;
+    if (!settlement) {
+      settlementOverlay.classList.add("hidden");
+      lastRenderedSettlementKey = "";
+      return;
+    }
+
+    settlementOverlay.classList.remove("hidden");
+    const me = tanksList.find((t) => t.id === myId);
+
+    // 判定对于本地玩家是 胜利 / 失败 / 平局
+    let outcome = "draw";
+    if (settlement.mode === "team") {
+      if (settlement.winnerTeam === "draw") {
+        outcome = "draw";
+      } else if (me && me.team === settlement.winnerTeam) {
+        outcome = "victory";
+      } else {
+        outcome = "defeat";
+      }
+    } else {
+      if (!settlement.winnerId) {
+        outcome = "draw";
+      } else if (settlement.winnerId === myId) {
+        outcome = "victory";
+      } else {
+        outcome = "defeat";
+      }
+    }
+
+    const renderKey = `${currentRound}:${outcome}:${hostId}:${tanksList.map((t) => `${t.id}:${t.kills}:${t.score}:${t.alive}`).join(",")}`;
+    if (renderKey === lastRenderedSettlementKey) return;
+    const isFirstPopup = lastRenderedSettlementKey === "";
+    lastRenderedSettlementKey = renderKey;
+
+    if (isFirstPopup) {
+      playResultFanfare(outcome);
+    }
+
+    settlementCard.classList.remove("victory", "defeat", "draw");
+    settlementCard.classList.add(outcome);
+
+    if (outcome === "victory") {
+      settlementBadge.textContent = "VICTORY · 本局获胜";
+      settlementTitle.textContent = "胜 利！";
+    } else if (outcome === "defeat") {
+      settlementBadge.textContent = "DEFEAT · 本局惜败";
+      settlementTitle.textContent = "失 败";
+    } else {
+      settlementBadge.textContent = "DRAW · 势均力敌";
+      settlementTitle.textContent = "平 局";
+    }
+
+    settlementSubtitle.textContent = settlement.subtitle || "";
+
+    if (gameMode === "team") {
+      settlementScoreSummary.textContent = `当前总比分 — 绿队 ${Number(teamScores.green) || 0}  :  ${Number(teamScores.gray) || 0} 灰队`;
+    } else {
+      settlementScoreSummary.textContent = `第 ${currentRound} 局混战战绩排行`;
+    }
+
+    const sorted = [...tanksList].sort((a, b) => (b.score - a.score) || (b.kills - a.kills));
+    settlementPlayerList.innerHTML = sorted
+      .map((t) => {
+        const pal = PALETTES[t.color] || PALETTES.green;
+        const meTag = t.id === myId ? " (你)" : "";
+        const hostTag = t.id === hostId ? " [房主]" : "";
+        const botTag = t.isBot ? " [AI]" : "";
+        const statusHtml = t.alive
+          ? '<span class="status-alive">存活</span>'
+          : '<span class="status-dead">阵亡</span>';
+        const statText =
+          gameMode === "team"
+            ? `击毁 ${Number(t.kills) || 0}`
+            : `得分 ${Number(t.score) || 0} · 击毁 ${Number(t.kills) || 0}`;
+        return `
+          <li class="settlement-player-row">
+            <div class="player-badge-left">
+              <span class="color-dot" style="background:${pal.body}"></span>
+              <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}</span>
+            </div>
+            <div>${statText} · ${statusHtml}</div>
+          </li>
+        `;
+      })
+      .join("");
+
+    const canControlNext = Boolean(myId && (hostId === myId || tanksList.filter((t) => !t.isBot).length <= 1));
+    hostSettlementBtns.classList.toggle("hidden", !canControlNext);
+    guestSettlementWait.classList.toggle("hidden", canControlNext);
   }
 
   function isPublicWebDomain() {
@@ -789,6 +959,25 @@
     }
   }
 
+  function spawnPickupBurst(x, y, kind) {
+    const meta = POWERUP_META[kind] || POWERUP_META.shield;
+    shockwaves.push({ x, y, r: 10, maxR: 36, alpha: 0.9, color: meta.spark });
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+      const spd = 45 + Math.random() * 75;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 2.6,
+        alpha: 0.95,
+        decay: 2.8,
+        color: i % 2 === 0 ? meta.spark : "#FFFFFF",
+      });
+    }
+  }
+
   function spawnCrateBreak(x, y) {
     for (let i = 0; i < 14; i++) {
       const ang = Math.random() * Math.PI * 2;
@@ -866,6 +1055,7 @@
 
   // ==================== 本地 0ms 乐观开火预测 ====================
   function tryPredictLocalFire() {
+    if (settlementState) return 0;
     const me = renderTanks.get(myId);
     if (!me || !me.alive) return 0;
 
@@ -876,7 +1066,7 @@
     for (const b of renderBullets.values()) {
       if (b.owner === myId) myBullets++;
     }
-    const maxAllowed = MAX_BULLETS_PER_TANK + (me.spread > 0 ? 4 : 0);
+    const maxAllowed = MAX_BULLETS_PER_TANK + (me.spread > 0 || optimisticBuffUntil.spread > nowMs ? 4 : 0);
     if (myBullets >= maxAllowed) return 0;
 
     lastLocalFireAt = nowMs;
@@ -914,6 +1104,16 @@
     if (msg.bushes) bushCells = msg.bushes;
   }
 
+  function resetRoundPredictionCaches() {
+    pendingInputs.length = 0;
+    predictedBullets.clear();
+    consumedPowerupIds.clear();
+    optimisticBuffUntil.shield = 0;
+    optimisticBuffUntil.speed = 0;
+    optimisticBuffUntil.spread = 0;
+    optimisticBuffUntil.laser = 0;
+  }
+
   function connectWebSocket() {
     if (ws) {
       try {
@@ -932,8 +1132,7 @@
 
     ws.onopen = () => {
       clearTimeout(reconnectTimer);
-      pendingInputs.length = 0;
-      predictedBullets.clear();
+      resetRoundPredictionCaches();
       sendWs({ type: "ping", t: performance.now() });
     };
 
@@ -954,8 +1153,7 @@
         updateCloudUI(msg);
         serverPort = String(msg.port || serverPort);
         applyMapGeometry(msg);
-        pendingInputs.length = 0;
-        predictedBullets.clear();
+        resetRoundPredictionCaches();
         roomCodeText.textContent = roomCode;
         targetRoomInput.value = roomCode;
 
@@ -975,8 +1173,7 @@
       } else if (msg.type === "map") {
         applyMapGeometry(msg);
         renderBullets.clear();
-        predictedBullets.clear();
-        pendingInputs.length = 0;
+        resetRoundPredictionCaches();
       } else if (msg.type === "state") {
         handleServerState(msg);
       } else if (msg.type === "error") {
@@ -1002,22 +1199,29 @@
   }
 
   function handleServerState(st) {
+    const nowMs = performance.now();
     const roundChanged = st.round && st.round !== currentRound;
     if (st.round) currentRound = st.round;
 
     applyMapGeometry(st);
     if (roundChanged) {
-      pendingInputs.length = 0;
-      predictedBullets.clear();
+      resetRoundPredictionCaches();
     }
-
-    if (st.crates) crates = st.crates;
-    if (st.barrels) barrels = st.barrels;
-    if (st.powerups) powerups = st.powerups;
 
     if (st.hostId !== undefined) {
       hostId = st.hostId;
     }
+    if (st.crates) crates = st.crates;
+    if (st.barrels) barrels = st.barrels;
+
+    // 清理过期的本地已拾取 ID 缓存，并过滤掉本地已经 0ms 乐观拾取过的技能图标
+    for (const [cid, ts] of Array.from(consumedPowerupIds.entries())) {
+      if (nowMs - ts > 4000) consumedPowerupIds.delete(cid);
+    }
+    if (st.powerups) {
+      powerups = st.powerups.filter((pu) => !consumedPowerupIds.has(pu.id));
+    }
+
     if (st.room && st.room !== roomCode) {
       roomCode = st.room;
       roomCodeText.textContent = roomCode;
@@ -1038,10 +1242,11 @@
           pendingInputs.shift();
         }
         const recon = { x: t.x, y: t.y, ba: t.ba };
-        if (t.alive) {
+        if (t.alive && !st.settlement) {
+          const speedActive = Boolean(t.speed) || optimisticBuffUntil.speed > nowMs;
           for (let i = 0; i < pendingInputs.length; i++) {
             const inp = pendingInputs[i];
-            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt, Boolean(t.speed));
+            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt, speedActive);
           }
         }
 
@@ -1175,20 +1380,16 @@
         playBounceSound();
       } else if (ev.type === "shield_break") {
         spawnShieldBreak(ev.x, ev.y);
+        optimisticBuffUntil.shield = 0;
         playBounceSound();
       } else if (ev.type === "barrel_explode") {
         spawnBarrelExplosion(ev.x, ev.y, ev.r);
         playExplosionSound(true);
       } else if (ev.type === "pickup") {
-        playPickupSound();
-        if (ev.owner === myId) {
-          const names = {
-            shield: "获得能量护盾！可抵挡一次致命伤害",
-            speed: "获得涡轮加速！移速提升",
-            spread: "获得三连散射炮 (3发)！",
-            laser: "获得几何反射激光瞄准镜！",
-          };
-          if (names[ev.kind]) showCopyToast(names[ev.kind]);
+        // 若本地尚未通过 0ms 预测触发过该次拾取特效（例如其他玩家拾取），则正常播放
+        if (ev.owner !== myId) {
+          spawnPickupBurst(ev.x, ev.y, ev.kind);
+          playPickupSound();
         }
       } else if (ev.type === "explode") {
         spawnTankExplosion(ev.x, ev.y, ev.color);
@@ -1199,14 +1400,16 @@
     }
 
     const totalTanks = (st.tanks || []).length;
-    soloBanner.classList.toggle("hidden", totalTanks >= 2);
+    soloBanner.classList.toggle("hidden", totalTanks >= 2 || Boolean(st.settlement));
 
+    updateSettlementOverlay(st.settlement, st.tanks || []);
     renderScoreboard(st.tanks || []);
     updateRoomModalUI(st.tanks || []);
   }
 
   // ==================== 事件驱动零延迟输入派发 ====================
   function getMoveVector() {
+    if (settlementState) return [0, 0];
     let mx = 0;
     let my = 0;
     if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
@@ -1217,7 +1420,7 @@
   }
 
   function dispatchInputNow(forceSend = false) {
-    if (!ws || ws.readyState !== WebSocket.OPEN || !myId) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !myId || settlementState) return;
     const [mx, my] = getMoveVector();
     const me = renderTanks.get(myId);
     if (me && mouseInside) {
@@ -1272,6 +1475,16 @@
   window.addEventListener("keydown", (e) => {
     if (isTypingInInput()) return;
     const code = e.code;
+
+    // 结算界面下房主按 Enter 键快捷开启下一局
+    if (code === "Enter" && settlementState) {
+      if (myId && (hostId === myId || Array.from(renderTanks.values()).filter((t) => !t.isBot).length <= 1)) {
+        e.preventDefault();
+        sendWs({ type: "next_round" });
+      }
+      return;
+    }
+
     if (
       code === "KeyW" ||
       code === "KeyA" ||
@@ -1288,7 +1501,7 @@
       if (!had) dispatchInputNow(true);
     } else if (code === "Space") {
       e.preventDefault();
-      if (!e.repeat) {
+      if (!e.repeat && !settlementState) {
         pendingFireClick = true;
         pendingFireFid = tryPredictLocalFire();
         dispatchInputNow(true);
@@ -1329,6 +1542,7 @@
         roomModal.classList.add("hidden");
         return;
       }
+      if (settlementState) return;
       updateMouseCoords(e);
       const me = renderTanks.get(myId);
       if (me) {
@@ -1352,7 +1566,6 @@
 
   setInterval(() => dispatchInputNow(false), 1000 / 30);
 
-  // 每 1.5s 实时探测服务器 Ping 值
   setInterval(() => {
     sendWs({ type: "ping", t: performance.now() });
   }, 1500);
@@ -1361,7 +1574,21 @@
     fetch("/healthz", { cache: "no-store" }).catch(() => {});
   }, 240000);
 
-  // ==================== 按钮与房间交互绑定 ====================
+  // ==================== 按钮与结算交互绑定 ====================
+  if (nextRoundBtn) {
+    nextRoundBtn.addEventListener("click", () => {
+      ensureAudio();
+      sendWs({ type: "next_round" });
+    });
+  }
+
+  if (settlementRestartBtn) {
+    settlementRestartBtn.addEventListener("click", () => {
+      ensureAudio();
+      sendWs({ type: "restart_game" });
+    });
+  }
+
   if (restartGameBtn) {
     restartGameBtn.addEventListener("click", () => {
       ensureAudio();
@@ -1470,7 +1697,7 @@
     });
   });
 
-  // ==================== 丰富地图元素与坦克矢量绘制 ====================
+  // ==================== 丰富地图元素与精细 SVG 技能徽章渲染 ====================
   function lerpAngle(a, b, t) {
     const diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     return a + diff * t;
@@ -1501,7 +1728,6 @@
       c.strokeStyle = "#7DC1E6";
       c.stroke();
 
-      // 动态水波纹细节
       c.strokeStyle = "#62AFDA";
       c.lineWidth = 1.5;
       const waveShift = Math.sin(nowSec * 2.2 + wc + wr) * 3.5;
@@ -1529,7 +1755,6 @@
       c.strokeStyle = "#4A2E12";
       c.stroke();
 
-      // 内框与斜向加固木条
       c.strokeStyle = "#8C5823";
       c.lineWidth = 1.6;
       c.strokeRect(x + 5, y + 5, w - 10, w - 10);
@@ -1540,7 +1765,6 @@
       c.lineTo(x + 5, y + w - 5);
       c.stroke();
 
-      // 受创裂纹提示 (hp === 1)
       if (cr.hp <= 1) {
         c.strokeStyle = "#2D1806";
         c.lineWidth = 2.1;
@@ -1561,7 +1785,6 @@
       c.save();
       c.translate(b.x, b.y);
 
-      // 外桶圆盘
       c.beginPath();
       c.arc(0, 0, BARREL_RADIUS, 0, Math.PI * 2);
       c.fillStyle = "#DF3B2A";
@@ -1570,7 +1793,6 @@
       c.strokeStyle = "#1E1E1E";
       c.stroke();
 
-      // 黄色高危警示内圈
       c.beginPath();
       c.arc(0, 0, 7.2, 0, Math.PI * 2);
       c.fillStyle = pulse > 0.5 ? "#FFD43B" : "#F59F00";
@@ -1578,7 +1800,6 @@
       c.lineWidth = 1.3;
       c.stroke();
 
-      // 中心警示点
       c.beginPath();
       c.arc(0, 0, 2.3, 0, Math.PI * 2);
       c.fillStyle = "#1E1E1E";
@@ -1591,26 +1812,40 @@
   function drawPowerups(c, nowSec) {
     for (let i = 0; i < powerups.length; i++) {
       const pu = powerups[i];
-      const st = POWERUP_STYLES[pu.kind] || POWERUP_STYLES.shield;
-      const bob = Math.sin(nowSec * 4.2 + pu.id) * 2.2;
+      if (consumedPowerupIds.has(pu.id)) continue;
+
+      const meta = POWERUP_META[pu.kind] || POWERUP_META.shield;
+      const img = SKILL_IMAGES[pu.kind];
+      const bob = Math.sin(nowSec * 4.0 + pu.id) * 2.6;
+      const pulseScale = 1 + 0.1 * Math.sin(nowSec * 5.2 + pu.id);
 
       c.save();
+      // 地面悬浮软阴影
+      c.fillStyle = "rgba(0, 0, 0, 0.14)";
+      c.beginPath();
+      c.ellipse(pu.x, pu.y + 15.5, 13 - bob * 0.4, 4.5, 0, 0, Math.PI * 2);
+      c.fill();
+
       c.translate(pu.x, pu.y + bob);
 
-      // 柔和呼吸外圈
+      // 呼吸能量光晕圈
       c.beginPath();
-      c.arc(0, 0, 16.5, 0, Math.PI * 2);
-      c.fillStyle = st.bg;
+      c.arc(0, 0, 19.5 * pulseScale, 0, Math.PI * 2);
+      c.fillStyle = meta.aura;
       c.fill();
-      c.lineWidth = 2.0;
-      c.strokeStyle = st.border;
-      c.stroke();
 
-      c.font = '800 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = st.color;
-      c.fillText(st.label, 0, 0.5);
+      // 绘制高精多层 SVG 技能徽章素材
+      if (img && img.complete && img.naturalWidth > 0) {
+        c.drawImage(img, -17, -17, 34, 34);
+      } else {
+        c.beginPath();
+        c.arc(0, 0, 15, 0, Math.PI * 2);
+        c.fillStyle = meta.spark;
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = "#181818";
+        c.stroke();
+      }
 
       c.restore();
     }
@@ -1622,7 +1857,6 @@
       const cx = (bc + 0.5) * CELL_SIZE;
       const cy = (br + 0.5) * CELL_SIZE;
 
-      // 本地玩家驶入草丛时半透明化，方便看清自己的朝向
       let alpha = 0.88;
       if (meTank && meTank.alive && Math.hypot(meTank.x - cx, meTank.y - cy) < 46) {
         alpha = 0.42;
@@ -1652,18 +1886,17 @@
     }
   }
 
-  function drawTopDownTank(c, tank, isMe, humanCount, nowSec) {
+  function drawTopDownTank(c, tank, isMe, humanCount, nowSec, nowMs) {
     const pal = PALETTES[tank.color] || PALETTES.green;
     const aim = isMe && mouseInside ? myAimAngle : tank.ta;
 
-    // 激光瞄准镜辅助反弹线（开启 laser 道具时生效）
-    if (tank.laser) {
+    if (hasEffectiveBuff(tank, isMe, "laser", nowMs)) {
       const muzzleX = tank.x + Math.cos(aim) * (TANK_RADIUS + 8);
       const muzzleY = tank.y + Math.sin(aim) * (TANK_RADIUS + 8);
       const pts = traceLaserSight(muzzleX, muzzleY, aim);
       c.save();
-      c.strokeStyle = isMe ? "rgba(225, 29, 72, 0.72)" : "rgba(225, 29, 72, 0.35)";
-      c.lineWidth = 1.8;
+      c.strokeStyle = isMe ? "rgba(225, 29, 72, 0.75)" : "rgba(225, 29, 72, 0.35)";
+      c.lineWidth = 1.9;
       c.setLineDash([6, 5]);
       c.beginPath();
       c.moveTo(pts[0][0], pts[0][1]);
@@ -1677,16 +1910,14 @@
     c.save();
     c.translate(tank.x, tank.y);
 
-    // 涡轮加速金色光晕环
-    if (tank.speed) {
+    if (hasEffectiveBuff(tank, isMe, "speed", nowMs)) {
       c.beginPath();
       c.arc(0, 0, 21.5, 0, Math.PI * 2);
-      c.strokeStyle = "rgba(245, 158, 11, 0.65)";
+      c.strokeStyle = "rgba(245, 158, 11, 0.7)";
       c.lineWidth = 2.2;
       c.stroke();
     }
 
-    // 1. 车体与履带
     c.save();
     c.rotate(tank.ba);
     c.lineWidth = 1.9;
@@ -1720,7 +1951,6 @@
     c.stroke();
     c.restore();
 
-    // 2. 独立炮塔与炮管
     const recoilOffset = tank.recoil || 0;
     c.save();
     c.rotate(aim);
@@ -1738,13 +1968,12 @@
     c.stroke();
     c.restore();
 
-    // 能量护盾透明罩
-    if (tank.shield) {
+    if (hasEffectiveBuff(tank, isMe, "shield", nowMs)) {
       c.save();
       c.rotate(nowSec * 2.0);
       c.beginPath();
       c.arc(0, 0, 23.5, 0, Math.PI * 2);
-      c.fillStyle = "rgba(56, 189, 248, 0.16)";
+      c.fillStyle = "rgba(56, 189, 248, 0.17)";
       c.fill();
       c.lineWidth = 2.2;
       c.setLineDash([8, 4]);
@@ -1753,7 +1982,6 @@
       c.restore();
     }
 
-    // 3. 顶部文字标识
     if (isMe) {
       c.font =
         '600 17px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -1776,7 +2004,6 @@
   let lastFrameTime = performance.now();
 
   function renderLoop(now) {
-    // 统计实时 FPS
     fpsFrameCount++;
     if (now - fpsLastSample >= 400) {
       const fps = Math.round((fpsFrameCount * 1000) / (now - fpsLastSample));
@@ -1789,11 +2016,12 @@
     lastFrameTime = now;
     const nowSec = now / 1000;
 
-    // 1. 本地玩家 0ms 物理预测
+    // 1. 本地玩家 0ms 物理移动预测 + 0ms 乐观技能拾取预测
     const me = renderTanks.get(myId);
-    if (me && me.alive) {
+    if (me && me.alive && !settlementState) {
       const [mx, my] = getMoveVector();
-      stepTankPhysicsClient(me, mx, my, dt, Boolean(me.speed));
+      const speedActive = hasEffectiveBuff(me, true, "speed", now);
+      stepTankPhysicsClient(me, mx, my, dt, speedActive);
 
       for (const other of renderTanks.values()) {
         if (other.id === myId || !other.alive) continue;
@@ -1806,6 +2034,22 @@
           me.x += (dx / dist) * push;
           me.y += (dy / dist) * push;
           resolveTankObstaclesClient(me);
+        }
+      }
+
+      // 0ms 本地技能拾取判定：坦克触碰瞬间立即隐藏图标并激活光效与音效
+      const pickupRange = TANK_RADIUS + POWERUP_RADIUS;
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const pu = powerups[i];
+        if (consumedPowerupIds.has(pu.id)) continue;
+        if (Math.hypot(me.x - pu.x, me.y - pu.y) <= pickupRange) {
+          consumedPowerupIds.set(pu.id, now);
+          powerups.splice(i, 1);
+          optimisticBuffUntil[pu.kind] = now + 650;
+          spawnPickupBurst(pu.x, pu.y, pu.kind);
+          playPickupSound();
+          const meta = POWERUP_META[pu.kind];
+          if (meta && meta.toast) showCopyToast(meta.toast);
         }
       }
 
@@ -1843,7 +2087,6 @@
       screenShake = 0;
     }
 
-    // 2. 绘制浅灰竞技场底色 + 微网格纹理质感
     ctx.fillStyle = "#EFEFEF";
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
@@ -1860,13 +2103,11 @@
     }
     ctx.stroke();
 
-    // 3. 绘制底层地形：浅滩水域、木箱掩体、爆炸红油桶、战场道具
     drawWaterCells(ctx, nowSec);
     drawCrates(ctx);
     drawBarrels(ctx, nowSec);
     drawPowerups(ctx, nowSec);
 
-    // 4. 绘制迷宫钢墙与外框
     ctx.strokeStyle = "#1E1E1E";
     ctx.lineCap = "square";
     ctx.lineJoin = "miter";
@@ -1888,35 +2129,35 @@
     ctx.lineWidth = 5.0;
     ctx.strokeRect(1.5, 1.5, ARENA_W - 3.0, ARENA_H - 3.0);
 
-    // 5. 航位推算渲染所有炮弹
-    const bulletBlend = 1 - Math.pow(0.001, dt);
-    ctx.fillStyle = "#141414";
+    if (!settlementState) {
+      const bulletBlend = 1 - Math.pow(0.001, dt);
+      ctx.fillStyle = "#141414";
 
-    for (const b of renderBullets.values()) {
-      const targetRef = { x: b.tx, y: b.ty, vx: b.vx, vy: b.vy, bounces: 0 };
-      stepBulletPhysicsClient(b, dt);
-      stepBulletPhysicsClient(targetRef, dt);
-      b.tx = targetRef.x;
-      b.ty = targetRef.y;
-      b.x += (b.tx - b.x) * bulletBlend;
-      b.y += (b.ty - b.y) * bulletBlend;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 4.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    for (const [fid, pb] of Array.from(predictedBullets.entries())) {
-      if (now - pb.createdAt > 750 || pb.bounces > BULLET_MAX_BOUNCES) {
-        predictedBullets.delete(fid);
-        continue;
+      for (const b of renderBullets.values()) {
+        const targetRef = { x: b.tx, y: b.ty, vx: b.vx, vy: b.vy, bounces: 0 };
+        stepBulletPhysicsClient(b, dt);
+        stepBulletPhysicsClient(targetRef, dt);
+        b.tx = targetRef.x;
+        b.ty = targetRef.y;
+        b.x += (b.tx - b.x) * bulletBlend;
+        b.y += (b.ty - b.y) * bulletBlend;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 4.3, 0, Math.PI * 2);
+        ctx.fill();
       }
-      stepBulletPhysicsClient(pb, dt);
-      ctx.beginPath();
-      ctx.arc(pb.x, pb.y, 4.3, 0, Math.PI * 2);
-      ctx.fill();
+
+      for (const [fid, pb] of Array.from(predictedBullets.entries())) {
+        if (now - pb.createdAt > 750 || pb.bounces > BULLET_MAX_BOUNCES) {
+          predictedBullets.delete(fid);
+          continue;
+        }
+        stepBulletPhysicsClient(pb, dt);
+        ctx.beginPath();
+        ctx.arc(pb.x, pb.y, 4.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // 6. 绘制全体存活坦克
     const remoteSmooth = 1 - Math.pow(0.0002, dt);
     const angSmooth = 1 - Math.pow(0.0004, dt);
     let humanCount = 0;
@@ -1926,7 +2167,7 @@
 
     for (const t of renderTanks.values()) {
       if (t.id !== myId) {
-        if (t.alive && (t.vx || t.vy)) {
+        if (t.alive && !settlementState && (t.vx || t.vy)) {
           t.tx += t.vx * dt;
           t.ty += t.vy * dt;
           resolveTankObstaclesClient({
@@ -1945,14 +2186,12 @@
         t.recoil = Math.max(0, t.recoil - 24 * dt);
       }
       if (t.alive) {
-        drawTopDownTank(ctx, t, t.id === myId, humanCount, nowSec);
+        drawTopDownTank(ctx, t, t.id === myId, humanCount, nowSec, now);
       }
     }
 
-    // 7. 绘制顶层遮蔽草丛（覆盖在坦克上方实现隐蔽伏击效果）
     drawBushes(ctx, me);
 
-    // 8. 绘制爆炸冲击波与碎片粒子
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i];
       sw.r += (sw.maxR - sw.r) * (1 - Math.pow(0.0008, dt));
@@ -1968,6 +2207,7 @@
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
       ctx.stroke();
+      cFallbackNoop();
       ctx.restore();
     }
 
@@ -1994,6 +2234,8 @@
     ctx.restore();
     requestAnimationFrame(renderLoop);
   }
+
+  function cFallbackNoop() {}
 
   connectWebSocket();
   requestAnimationFrame(renderLoop);
