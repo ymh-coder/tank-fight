@@ -22,39 +22,69 @@
 
   const PALETTES = {
     green: {
-      body: "#4BD323",
-      track: "#3CAE1A",
-      turret: "#57DF2E",
-      barrel: "#42BE1D",
-      detail: "#256F0F",
+      bodyHi: "#86EFAC",
+      body: "#38C61D",
+      bodyLo: "#166534",
+      track: "#2B332C",
+      fender: "#2EA818",
+      turretHi: "#A7F3D0",
+      turret: "#4ADE33",
+      barrel: "#334155",
+      detail: "#14532D",
+      tracer: "#4ADE80",
+      glow: "rgba(74, 222, 128, 0.42)",
     },
     gray: {
-      body: "#5E6265",
-      track: "#494D50",
-      turret: "#6C7073",
-      barrel: "#53575A",
-      detail: "#2E3133",
+      bodyHi: "#CBD5E1",
+      body: "#64748B",
+      bodyLo: "#334155",
+      track: "#27272A",
+      fender: "#475569",
+      turretHi: "#E2E8F0",
+      turret: "#78879B",
+      barrel: "#334155",
+      detail: "#1E293B",
+      tracer: "#FBBF24",
+      glow: "rgba(251, 191, 36, 0.40)",
     },
     blue: {
-      body: "#2D9CDB",
-      track: "#207AB0",
-      turret: "#44AEEC",
-      barrel: "#2589C4",
-      detail: "#144E70",
+      bodyHi: "#7DD3FC",
+      body: "#0284C7",
+      bodyLo: "#0C4A6E",
+      track: "#1E293B",
+      fender: "#0369A1",
+      turretHi: "#BAE6FD",
+      turret: "#38BDF8",
+      barrel: "#334155",
+      detail: "#082F49",
+      tracer: "#38BDF8",
+      glow: "rgba(56, 189, 248, 0.44)",
     },
     orange: {
-      body: "#F06440",
-      track: "#C64B2C",
-      turret: "#FA7857",
-      barrel: "#DA5432",
-      detail: "#7E2A14",
+      bodyHi: "#FDBA74",
+      body: "#EA580C",
+      bodyLo: "#7C2D12",
+      track: "#292524",
+      fender: "#C2410C",
+      turretHi: "#FED7AA",
+      turret: "#F97316",
+      barrel: "#334155",
+      detail: "#431407",
+      tracer: "#FB923C",
+      glow: "rgba(251, 146, 60, 0.44)",
     },
     purple: {
-      body: "#9B51E0",
-      track: "#7839B5",
-      turret: "#AD68EE",
-      barrel: "#8942CB",
-      detail: "#4B1E78",
+      bodyHi: "#DDD6FE",
+      body: "#7C3AED",
+      bodyLo: "#4C1D95",
+      track: "#272235",
+      fender: "#6D28D9",
+      turretHi: "#EDE9FE",
+      turret: "#8B5CF6",
+      barrel: "#334155",
+      detail: "#2E1065",
+      tracer: "#C084FC",
+      glow: "rgba(192, 132, 252, 0.44)",
     },
   };
 
@@ -1372,17 +1402,28 @@
 
   function createSideTankSVG(colorKey) {
     const p = PALETTES[colorKey] || PALETTES.green;
+    const gid = `sideGrad_${colorKey}`;
     return `
-      <svg class="side-tank-svg" viewBox="0 0 56 30" xmlns="http://www.w3.org/2000/svg">
-        <rect x="33" y="7.5" width="19" height="4.2" rx="1.6" fill="${p.barrel}" stroke="#1A1A1A" stroke-width="2"/>
-        <rect x="15" y="4" width="21" height="10.5" rx="5" fill="${p.turret}" stroke="#1A1A1A" stroke-width="2"/>
-        <rect x="6" y="12" width="38" height="8" rx="3.5" fill="${p.body}" stroke="#1A1A1A" stroke-width="2"/>
-        <rect x="3" y="17.5" width="44" height="9.5" rx="4.75" fill="${p.track}" stroke="#1A1A1A" stroke-width="2"/>
-        <circle cx="10" cy="22.3" r="1.9" fill="${p.detail}"/>
-        <circle cx="18" cy="22.3" r="1.6" fill="${p.detail}"/>
-        <circle cx="25" cy="22.3" r="1.9" fill="${p.detail}"/>
-        <circle cx="32" cy="22.3" r="1.6" fill="${p.detail}"/>
-        <circle cx="40" cy="22.3" r="1.9" fill="${p.detail}"/>
+      <svg class="side-tank-svg" viewBox="0 0 58 32" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${p.bodyHi}"/>
+            <stop offset="55%" stop-color="${p.body}"/>
+            <stop offset="100%" stop-color="${p.bodyLo}"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="26" cy="29" rx="22" ry="2.2" fill="rgba(15,23,42,0.18)"/>
+        <rect x="33" y="7.2" width="19" height="4.2" rx="1.5" fill="#475569" stroke="#0F172A" stroke-width="1.8"/>
+        <rect x="50" y="6.2" width="4.5" height="6.2" rx="1.2" fill="#1E293B" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M14 14 L17 4.2 H33 L36.5 14 Z" fill="url(#${gid})" stroke="#0F172A" stroke-width="1.9" stroke-linejoin="round"/>
+        <circle cx="28" cy="9" r="2" fill="#38BDF8" stroke="#0F172A" stroke-width="1.2"/>
+        <path d="M5 19 L9 12.5 H42 L46 19 Z" fill="url(#${gid})" stroke="#0F172A" stroke-width="1.9" stroke-linejoin="round"/>
+        <rect x="3" y="18" width="45" height="10" rx="5" fill="#27272A" stroke="#0F172A" stroke-width="1.9"/>
+        <circle cx="10" cy="23" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="1.1"/>
+        <circle cx="18" cy="23" r="2.2" fill="#64748B" stroke="#0F172A" stroke-width="1.1"/>
+        <circle cx="25.5" cy="23" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="1.1"/>
+        <circle cx="33" cy="23" r="2.2" fill="#64748B" stroke="#0F172A" stroke-width="1.1"/>
+        <circle cx="41" cy="23" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="1.1"/>
       </svg>
     `;
   }
@@ -1463,136 +1504,254 @@
     );
   }
 
-  // ==================== 特效粒子与冲击波系统 ====================
+  // ==================== 战场持久化贴花与多层影视级粒子特效系统 ====================
+  const scorchMarks = [];
+  const treadMarks = [];
+  const shellCasings = [];
+  const muzzleFlashes = [];
+  const sparkStreaks = [];
+  const tankTrackSampler = new Map();
+
+  function clearBattlefieldDecals() {
+    scorchMarks.length = 0;
+    treadMarks.length = 0;
+    shellCasings.length = 0;
+    muzzleFlashes.length = 0;
+    sparkStreaks.length = 0;
+    tankTrackSampler.clear();
+  }
+
+  function addScorchCrater(x, y, radius) {
+    scorchMarks.push({
+      x,
+      y,
+      r: radius,
+      seed: Math.random() * Math.PI * 2,
+      alpha: 0.72,
+    });
+    if (scorchMarks.length > 28) scorchMarks.shift();
+  }
+
+  function recordTankTread(unitId, x, y, ba, halfSpan = 10.8, cleatW = 4.6) {
+    let st = tankTrackSampler.get(unitId);
+    if (!st) {
+      st = { lx: x, ly: y, phase: 0 };
+      tankTrackSampler.set(unitId, st);
+      return 0;
+    }
+    const dist = Math.hypot(x - st.lx, y - st.ly);
+    if (dist > 60) {
+      st.lx = x;
+      st.ly = y;
+      return st.phase;
+    }
+    st.phase = (st.phase + dist * 0.45) % 1000;
+    if (dist >= 6.8) {
+      st.lx = x;
+      st.ly = y;
+      const px = -Math.sin(ba);
+      const py = Math.cos(ba);
+      const backX = x - Math.cos(ba) * 6;
+      const backY = y - Math.sin(ba) * 6;
+      treadMarks.push({
+        x1: backX + px * halfSpan,
+        y1: backY + py * halfSpan,
+        x2: backX - px * halfSpan,
+        y2: backY - py * halfSpan,
+        angle: ba,
+        w: cleatW,
+        alpha: 0.28,
+      });
+      if (treadMarks.length > 420) treadMarks.shift();
+
+      // 引擎尾气轻烟
+      if (Math.random() < 0.36) {
+        const exX = x - Math.cos(ba) * 15 + (Math.random() - 0.5) * 4;
+        const exY = y - Math.sin(ba) * 15 + (Math.random() - 0.5) * 4;
+        particles.push({
+          x: exX,
+          y: exY,
+          vx: -Math.cos(ba) * (12 + Math.random() * 18) + (Math.random() - 0.5) * 10,
+          vy: -Math.sin(ba) * (12 + Math.random() * 18) + (Math.random() - 0.5) * 10,
+          r: 2.2 + Math.random() * 2.2,
+          grow: 4.5,
+          alpha: 0.22,
+          decay: 0.75,
+          color: "#94A3B8",
+        });
+      }
+    }
+    return st.phase;
+  }
+
   function spawnShockwave(x, y, maxR, color) {
-    shockwaves.push({ x, y, r: 10, maxR: maxR || 48, alpha: 0.9, color: color || "#FF5722" });
+    shockwaves.push({ x, y, r: 8, maxR: maxR || 48, alpha: 0.92, color: color || "#FF5722", width: 3.8 });
   }
 
   function spawnMuzzleFlash(x, y, angle) {
-    for (let i = 0; i < 6; i++) {
-      const spread = angle + (Math.random() - 0.5) * 0.65;
-      const spd = 40 + Math.random() * 75;
+    muzzleFlashes.push({ x, y, angle, life: 0.075, maxLife: 0.075, size: 17 + Math.random() * 5 });
+
+    // 抛射旋转黄铜弹壳
+    const sideAng = angle + Math.PI * 0.58 + (Math.random() - 0.5) * 0.3;
+    const cSpd = 52 + Math.random() * 38;
+    shellCasings.push({
+      x: x - Math.cos(angle) * 10,
+      y: y - Math.sin(angle) * 10,
+      vx: Math.cos(sideAng) * cSpd,
+      vy: Math.sin(sideAng) * cSpd,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 10),
+      alpha: 0.95,
+    });
+    if (shellCasings.length > 48) shellCasings.shift();
+
+    // 膛口火星与硝烟环
+    for (let i = 0; i < 8; i++) {
+      const spread = angle + (Math.random() - 0.5) * 0.72;
+      const spd = i < 4 ? 85 + Math.random() * 95 : 28 + Math.random() * 48;
       particles.push({
         x,
         y,
         vx: Math.cos(spread) * spd,
         vy: Math.sin(spread) * spd,
-        r: 2 + Math.random() * 2.5,
-        alpha: 0.9,
-        decay: 3.4,
-        color: i % 2 === 0 ? "#333333" : "#888888",
+        r: i < 4 ? 1.8 + Math.random() * 1.6 : 3.2 + Math.random() * 2.8,
+        grow: i < 4 ? 0 : 6.0,
+        alpha: i < 4 ? 0.95 : 0.42,
+        decay: i < 4 ? 5.2 : 1.6,
+        color: i < 4 ? (i % 2 === 0 ? "#FEF08A" : "#FB923C") : "#CBD5E1",
       });
     }
   }
 
   function spawnBounceSparks(x, y) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 30 + Math.random() * 60;
-      particles.push({
+      const spd = 70 + Math.random() * 125;
+      sparkStreaks.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 1.8,
-        alpha: 0.85,
-        decay: 4.2,
-        color: "#222222",
+        alpha: 1.0,
+        decay: 5.2,
+        color: i % 2 === 0 ? "#FEF08A" : "#F97316",
       });
     }
   }
 
   function spawnPickupBurst(x, y, kind) {
     const meta = POWERUP_META[kind] || POWERUP_META.shield;
-    shockwaves.push({ x, y, r: 10, maxR: 36, alpha: 0.9, color: meta.spark });
-    for (let i = 0; i < 12; i++) {
-      const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
-      const spd = 45 + Math.random() * 75;
+    shockwaves.push({ x, y, r: 8, maxR: 42, alpha: 0.95, color: meta.spark, width: 3.2 });
+    for (let i = 0; i < 16; i++) {
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+      const spd = 50 + Math.random() * 90;
       particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 2.6,
-        alpha: 0.95,
-        decay: 2.8,
+        r: 2.5 + Math.random() * 1.8,
+        grow: 0,
+        alpha: 1.0,
+        decay: 2.6,
         color: i % 2 === 0 ? meta.spark : "#FFFFFF",
       });
     }
   }
 
   function spawnCrateBreak(x, y) {
-    for (let i = 0; i < 14; i++) {
+    shockwaves.push({ x, y, r: 8, maxR: 34, alpha: 0.55, color: "#D97706", width: 2.4 });
+    for (let i = 0; i < 18; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 35 + Math.random() * 115;
+      const spd = 40 + Math.random() * 135;
       particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 2.5 + Math.random() * 3.5,
-        alpha: 0.95,
-        decay: 2.1,
-        color: i % 2 === 0 ? "#C68642" : "#8D5524",
+        r: 2.6 + Math.random() * 3.8,
+        grow: 0,
+        alpha: 0.98,
+        decay: 2.0,
+        color: i % 3 === 0 ? "#F59E0B" : i % 2 === 0 ? "#B45309" : "#78350F",
       });
     }
   }
 
   function spawnShieldBreak(x, y) {
-    shockwaves.push({ x, y, r: 16, maxR: 44, alpha: 0.9, color: "#1E90FF" });
-    for (let i = 0; i < 12; i++) {
+    shockwaves.push({ x, y, r: 14, maxR: 50, alpha: 0.95, color: "#38BDF8", width: 3.6 });
+    for (let i = 0; i < 14; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 50 + Math.random() * 100;
-      particles.push({
+      const spd = 75 + Math.random() * 130;
+      sparkStreaks.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 2.4,
-        alpha: 0.95,
-        decay: 2.6,
-        color: "#38BDF8",
+        alpha: 1.0,
+        decay: 4.0,
+        color: i % 2 === 0 ? "#E0F2FE" : "#38BDF8",
       });
     }
   }
 
   function spawnBarrelExplosion(x, y, blastR) {
-    screenShake = Math.max(screenShake, 11.0);
-    shockwaves.push({ x, y, r: 14, maxR: blastR || 118, alpha: 0.95, color: "#FF5722" });
-    for (let i = 0; i < 34; i++) {
+    screenShake = Math.max(screenShake, 12.5);
+    addScorchCrater(x, y, 36);
+    shockwaves.push({ x, y, r: 12, maxR: blastR || 118, alpha: 0.98, color: "#FF5722", width: 5.0 });
+    shockwaves.push({ x, y, r: 6, maxR: (blastR || 118) * 0.68, alpha: 0.9, color: "#FEF08A", width: 3.2 });
+    particles.push({ x, y, vx: 0, vy: 0, r: 26, grow: 48, alpha: 0.95, decay: 6.5, color: "#FFFBEB" });
+    for (let i = 0; i < 42; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 230;
-      const colors = ["#FF4500", "#FFA000", "#FFE066", "#2B2B2B"];
+      const isSmoke = i >= 26;
+      const spd = isSmoke ? 25 + Math.random() * 95 : 55 + Math.random() * 245;
+      const colors = ["#FF4500", "#F97316", "#FACC15", "#FEF08A"];
       particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 3 + Math.random() * 5.2,
-        alpha: 1.0,
-        decay: 1.45 + Math.random() * 0.9,
-        color: colors[i % colors.length],
+        r: isSmoke ? 7 + Math.random() * 7 : 3.2 + Math.random() * 5.5,
+        grow: isSmoke ? 12 : 0,
+        alpha: isSmoke ? 0.55 : 1.0,
+        decay: isSmoke ? 0.85 : 1.55 + Math.random() * 0.9,
+        color: isSmoke ? "#1E293B" : colors[i % colors.length],
       });
+    }
+    for (let s = 0; s < 14; s++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 140 + Math.random() * 220;
+      sparkStreaks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, alpha: 1, decay: 3.2, color: "#FEF08A" });
     }
   }
 
   function spawnTankExplosion(x, y, colorKey) {
     const pal = PALETTES[colorKey] || PALETTES.green;
-    screenShake = Math.max(screenShake, 6.5);
-    for (let i = 0; i < 24; i++) {
+    screenShake = Math.max(screenShake, 7.5);
+    addScorchCrater(x, y, 25);
+    shockwaves.push({ x, y, r: 10, maxR: 58, alpha: 0.92, color: "#FB923C", width: 3.8 });
+    particles.push({ x, y, vx: 0, vy: 0, r: 18, grow: 32, alpha: 0.92, decay: 7.0, color: "#FFFBEB" });
+    for (let i = 0; i < 30; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 35 + Math.random() * 165;
-      const colors = [pal.body, pal.track, "#222222", "#FF8A2B"];
+      const isSmoke = i >= 20;
+      const spd = isSmoke ? 20 + Math.random() * 65 : 40 + Math.random() * 175;
+      const colors = [pal.body, pal.bodyHi, "#F97316", "#FACC15", "#334155"];
       particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 2.5 + Math.random() * 4.5,
-        alpha: 1.0,
-        decay: 1.6 + Math.random() * 1.1,
-        color: colors[i % colors.length],
+        r: isSmoke ? 5.5 + Math.random() * 5 : 2.6 + Math.random() * 4.5,
+        grow: isSmoke ? 9 : 0,
+        alpha: isSmoke ? 0.5 : 1.0,
+        decay: isSmoke ? 0.95 : 1.65 + Math.random() * 1.0,
+        color: isSmoke ? "#334155" : colors[i % colors.length],
       });
+    }
+    for (let s = 0; s < 10; s++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 110 + Math.random() * 170;
+      sparkStreaks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, alpha: 1, decay: 3.8, color: "#FDE047" });
     }
   }
 
@@ -1627,9 +1786,10 @@
       vy: Math.sin(ang) * BULLET_SPEED,
       createdAt: nowMs,
       bounces: 0,
+      colorKey: me.color || "green",
     });
 
-    me.recoil = 4.5;
+    me.recoil = 4.8;
     spawnMuzzleFlash(bx, by, ang);
     playFireSound();
     return fid;
@@ -1651,6 +1811,7 @@
     pendingInputs.length = 0;
     predictedBullets.clear();
     consumedPowerupIds.clear();
+    clearBattlefieldDecals();
     optimisticBuffUntil.shield = 0;
     optimisticBuffUntil.speed = 0;
     optimisticBuffUntil.spread = 0;
@@ -2253,14 +2414,14 @@
     });
   });
 
-  // ==================== 丰富地图元素与精细 SVG 技能徽章渲染 ====================
+  // ==================== 高精度材质、离屏缓存地面/装甲墙与实体渲染引擎 ====================
   function lerpAngle(a, b, t) {
     const diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     return a + diff * t;
   }
 
   function roundRectPath(c, x, y, w, h, r) {
-    const rr = Math.min(r, w / 2, h / 2);
+    const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
     c.beginPath();
     c.moveTo(x + rr, y);
     c.arcTo(x + w, y, x + w, y + h, rr);
@@ -2270,30 +2431,360 @@
     c.closePath();
   }
 
+  function detHash(a, b) {
+    const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  }
+
+  // 1. 离屏预渲染：战术石板与混凝土试炼场地砖（0.1ms/帧极速绘制）
+  let groundCacheCanvas = null;
+  let groundCacheW = 0;
+  let groundCacheH = 0;
+
+  function ensureArenaGroundCanvas() {
+    if (groundCacheCanvas && groundCacheW === ARENA_W && groundCacheH === ARENA_H) {
+      return groundCacheCanvas;
+    }
+    groundCacheW = ARENA_W;
+    groundCacheH = ARENA_H;
+    groundCacheCanvas = document.createElement("canvas");
+    groundCacheCanvas.width = ARENA_W;
+    groundCacheCanvas.height = ARENA_H;
+    const g = groundCacheCanvas.getContext("2d");
+
+    g.fillStyle = "#DCE1E8";
+    g.fillRect(0, 0, ARENA_W, ARENA_H);
+
+    const cols = Math.round(ARENA_W / CELL_SIZE);
+    const rows = Math.round(ARENA_H / CELL_SIZE);
+    const tileTones = ["#E4E8EE", "#DFE4EC", "#E8ECF2", "#DCE1EA"];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = c * CELL_SIZE;
+        const y = r * CELL_SIZE;
+        const h = detHash(c + 1, r + 1);
+        g.fillStyle = tileTones[Math.floor(h * tileTones.length)];
+        g.fillRect(x + 1, y + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+
+        // 石板左上受光斜切高光与右下微阴影
+        g.strokeStyle = "rgba(255, 255, 255, 0.58)";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x + 1.5, y + CELL_SIZE - 1.5);
+        g.lineTo(x + 1.5, y + 1.5);
+        g.lineTo(x + CELL_SIZE - 1.5, y + 1.5);
+        g.stroke();
+
+        g.strokeStyle = "rgba(100, 116, 139, 0.22)";
+        g.beginPath();
+        g.moveTo(x + CELL_SIZE - 1.5, y + 1.5);
+        g.lineTo(x + CELL_SIZE - 1.5, y + CELL_SIZE - 1.5);
+        g.lineTo(x + 1.5, y + CELL_SIZE - 1.5);
+        g.stroke();
+
+        // 细微石材颗粒肌理
+        for (let k = 0; k < 4; k++) {
+          const sx = x + 10 + detHash(c * 7 + k, r * 13 + k) * (CELL_SIZE - 20);
+          const sy = y + 10 + detHash(c * 19 + k, r * 5 + k) * (CELL_SIZE - 20);
+          g.fillStyle = k % 2 === 0 ? "rgba(71, 85, 105, 0.08)" : "rgba(255, 255, 255, 0.35)";
+          g.fillRect(sx, sy, 1.8, 1.8);
+        }
+      }
+    }
+
+    // 地面装甲板十字接缝铆钉
+    for (let r = 1; r < rows; r++) {
+      for (let c = 1; c < cols; c++) {
+        const ix = c * CELL_SIZE;
+        const iy = r * CELL_SIZE;
+        g.fillStyle = "rgba(100, 116, 139, 0.34)";
+        g.beginPath();
+        g.arc(ix, iy, 2.1, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // 中央竞技场战术罗盘暗纹
+    g.save();
+    g.translate(ARENA_W * 0.5, ARENA_H * 0.5);
+    g.strokeStyle = "rgba(71, 85, 105, 0.085)";
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.arc(0, 0, 108, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([10, 8]);
+    g.beginPath();
+    g.arc(0, 0, 146, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    g.restore();
+
+    // 四周内边缘立体环境光遮蔽暗角
+    const edgeGradTop = g.createLinearGradient(0, 0, 0, 38);
+    edgeGradTop.addColorStop(0, "rgba(15, 23, 42, 0.14)");
+    edgeGradTop.addColorStop(1, "rgba(15, 23, 42, 0)");
+    g.fillStyle = edgeGradTop;
+    g.fillRect(0, 0, ARENA_W, 38);
+
+    const edgeGradBot = g.createLinearGradient(0, ARENA_H - 38, 0, ARENA_H);
+    edgeGradBot.addColorStop(0, "rgba(15, 23, 42, 0)");
+    edgeGradBot.addColorStop(1, "rgba(15, 23, 42, 0.14)");
+    g.fillStyle = edgeGradBot;
+    g.fillRect(0, ARENA_H - 38, ARENA_W, 38);
+
+    return groundCacheCanvas;
+  }
+
+  // 2. 离屏预渲染：3D 斜切钢甲迷宫墙 + 投射阴影 + 铆钉转角立柱
+  let wallCacheCanvas = null;
+  let wallCacheSig = "";
+
+  function ensureArenaWallCanvas(wallsList) {
+    const sig = `${ARENA_W}x${ARENA_H}:` + wallsList.map((w) => w.join(",")).join("|");
+    if (wallCacheCanvas && wallCacheSig === sig) return wallCacheCanvas;
+    wallCacheSig = sig;
+    wallCacheCanvas = document.createElement("canvas");
+    wallCacheCanvas.width = ARENA_W;
+    wallCacheCanvas.height = ARENA_H;
+    const wc = wallCacheCanvas.getContext("2d");
+
+    // (a) 墙体向右下投射的立体软阴影
+    wc.save();
+    wc.strokeStyle = "rgba(15, 23, 42, 0.22)";
+    wc.lineCap = "round";
+    for (let i = 0; i < wallsList.length; i++) {
+      const [x1, y1, x2, y2] = wallsList[i];
+      wc.lineWidth = 9.5;
+      wc.beginPath();
+      wc.moveTo(x1 + 4.5, y1 + 5.5);
+      wc.lineTo(x2 + 4.5, y2 + 5.5);
+      wc.stroke();
+    }
+    wc.restore();
+
+    // (b) 装甲墙暗钢底座描边
+    wc.lineCap = "square";
+    const nodeMap = new Map();
+    for (let i = 0; i < wallsList.length; i++) {
+      const [x1, y1, x2, y2] = wallsList[i];
+      const isBorder =
+        (x1 === 0 && x2 === 0) ||
+        (y1 === 0 && y2 === 0) ||
+        (x1 === ARENA_W && x2 === ARENA_W) ||
+        (y1 === ARENA_H && y2 === ARENA_H);
+      wc.strokeStyle = "#0F172A";
+      wc.lineWidth = isBorder ? 11.5 : 8.8;
+      wc.beginPath();
+      wc.moveTo(x1, y1);
+      wc.lineTo(x2, y2);
+      wc.stroke();
+
+      if (!isBorder) {
+        nodeMap.set(`${x1},${y1}`, [x1, y1]);
+        nodeMap.set(`${x2},${y2}`, [x2, y2]);
+      }
+    }
+
+    // (c) 墙体顶面拉丝钢灰装甲层与高光棱边
+    for (let i = 0; i < wallsList.length; i++) {
+      const [x1, y1, x2, y2] = wallsList[i];
+      const isBorder =
+        (x1 === 0 && x2 === 0) ||
+        (y1 === 0 && y2 === 0) ||
+        (x1 === ARENA_W && x2 === ARENA_W) ||
+        (y1 === ARENA_H && y2 === ARENA_H);
+      wc.strokeStyle = isBorder ? "#334155" : "#526075";
+      wc.lineWidth = isBorder ? 6.8 : 4.8;
+      wc.beginPath();
+      wc.moveTo(x1, y1);
+      wc.lineTo(x2, y2);
+      wc.stroke();
+
+      if (!isBorder) {
+        wc.strokeStyle = "#CBD5E1";
+        wc.lineWidth = 1.3;
+        wc.beginPath();
+        wc.moveTo(x1 - 0.9, y1 - 0.9);
+        wc.lineTo(x2 - 0.9, y2 - 0.9);
+        wc.stroke();
+      }
+    }
+
+    // (d) 外框钢甲边界
+    wc.strokeStyle = "#0F172A";
+    wc.lineWidth = 9.0;
+    wc.strokeRect(2.5, 2.5, ARENA_W - 5.0, ARENA_H - 5.0);
+    wc.strokeStyle = "#475569";
+    wc.lineWidth = 4.2;
+    wc.strokeRect(3.2, 3.2, ARENA_W - 6.4, ARENA_H - 6.4);
+
+    // (e) 迷宫墙端点与转角处的钢甲铆钉立柱帽
+    for (const [nx, ny] of nodeMap.values()) {
+      if (nx <= 2 || nx >= ARENA_W - 2 || ny <= 2 || ny >= ARENA_H - 2) continue;
+      roundRectPath(wc, nx - 5.2, ny - 5.2, 10.4, 10.4, 2.2);
+      wc.fillStyle = "#334155";
+      wc.fill();
+      wc.lineWidth = 1.6;
+      wc.strokeStyle = "#0F172A";
+      wc.stroke();
+
+      wc.fillStyle = "#CBD5E1";
+      wc.beginPath();
+      wc.arc(nx - 0.4, ny - 0.4, 1.7, 0, Math.PI * 2);
+      wc.fill();
+    }
+
+    return wallCacheCanvas;
+  }
+
+  function drawGroundAndDecals(c, dt) {
+    c.drawImage(ensureArenaGroundCanvas(), 0, 0);
+
+    // 爆炸焦黑弹坑贴花
+    for (let i = 0; i < scorchMarks.length; i++) {
+      const sm = scorchMarks[i];
+      c.save();
+      c.translate(sm.x, sm.y);
+      const grad = c.createRadialGradient(0, 0, 2, 0, 0, sm.r);
+      grad.addColorStop(0, `rgba(15, 23, 42, ${sm.alpha * 0.72})`);
+      grad.addColorStop(0.48, `rgba(30, 41, 59, ${sm.alpha * 0.42})`);
+      grad.addColorStop(1, "rgba(30, 41, 59, 0)");
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(0, 0, sm.r, 0, Math.PI * 2);
+      c.fill();
+
+      c.strokeStyle = `rgba(15, 23, 42, ${sm.alpha * 0.35})`;
+      c.lineWidth = 1.3;
+      for (let k = 0; k < 6; k++) {
+        const a = sm.seed + (Math.PI * 2 * k) / 6;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * 3, Math.sin(a) * 3);
+        c.lineTo(Math.cos(a + 0.15) * sm.r * 0.78, Math.sin(a + 0.15) * sm.r * 0.78);
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    // 战车双侧橡胶钢履带压痕
+    for (let i = treadMarks.length - 1; i >= 0; i--) {
+      const tm = treadMarks[i];
+      if (dt > 0) tm.alpha -= 0.058 * dt;
+      if (tm.alpha <= 0.01) {
+        treadMarks.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.fillStyle = `rgba(30, 41, 59, ${tm.alpha})`;
+      for (const [tx, ty] of [[tm.x1, tm.y1], [tm.x2, tm.y2]]) {
+        c.save();
+        c.translate(tx, ty);
+        c.rotate(tm.angle);
+        c.fillRect(-1.8, -tm.w * 0.5, 3.4, tm.w);
+        c.restore();
+      }
+      c.restore();
+    }
+
+    // 抛射落地的黄铜弹壳
+    for (let i = shellCasings.length - 1; i >= 0; i--) {
+      const sc = shellCasings[i];
+      if (dt > 0) {
+        sc.x += sc.vx * dt;
+        sc.y += sc.vy * dt;
+        sc.vx *= Math.pow(0.03, dt);
+        sc.vy *= Math.pow(0.03, dt);
+        sc.rot += sc.vrot * dt;
+        sc.vrot *= Math.pow(0.04, dt);
+        sc.alpha -= 0.28 * dt;
+      }
+      if (sc.alpha <= 0.02) {
+        shellCasings.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = sc.alpha;
+      c.translate(sc.x, sc.y);
+      c.rotate(sc.rot);
+      c.fillStyle = "#FACC15";
+      c.strokeStyle = "#713F12";
+      c.lineWidth = 0.8;
+      c.fillRect(-2.6, -1.1, 5.2, 2.2);
+      c.strokeRect(-2.6, -1.1, 5.2, 2.2);
+      c.restore();
+    }
+  }
+
+  function drawArenaWalls(c, wallsList = walls) {
+    c.drawImage(ensureArenaWallCanvas(wallsList), 0, 0);
+  }
+
   function drawWaterCells(c, nowSec, list = waterCells) {
     for (let i = 0; i < list.length; i++) {
       const [wc, wr] = list[i];
-      const x = wc * CELL_SIZE + 3;
-      const y = wr * CELL_SIZE + 3;
-      const sz = CELL_SIZE - 6;
+      const x = wc * CELL_SIZE + 2.5;
+      const y = wr * CELL_SIZE + 2.5;
+      const sz = CELL_SIZE - 5;
 
-      roundRectPath(c, x, y, sz, sz, 7);
-      c.fillStyle = "#C7EAFA";
+      c.save();
+      // 石质池岸外框
+      roundRectPath(c, x - 1.5, y - 1.5, sz + 3, sz + 3, 9);
+      c.fillStyle = "#94A3B8";
       c.fill();
-      c.lineWidth = 1.6;
-      c.strokeStyle = "#7DC1E6";
+      c.lineWidth = 1.5;
+      c.strokeStyle = "#475569";
       c.stroke();
 
-      c.strokeStyle = "#62AFDA";
-      c.lineWidth = 1.5;
-      const waveShift = Math.sin(nowSec * 2.2 + wc + wr) * 3.5;
+      // 水域深浅立体渐变
+      roundRectPath(c, x, y, sz, sz, 7.5);
+      c.clip();
+      const wGrad = c.createLinearGradient(x, y, x + sz, y + sz);
+      wGrad.addColorStop(0, "#0284C7");
+      wGrad.addColorStop(0.5, "#38BDF8");
+      wGrad.addColorStop(1, "#0EA5E9");
+      c.fillStyle = wGrad;
+      c.fillRect(x, y, sz, sz);
+
+      // 浅滩内侧白沫水际线
+      roundRectPath(c, x + 2.5, y + 2.5, sz - 5, sz - 5, 6);
+      c.strokeStyle = "rgba(224, 242, 254, 0.62)";
+      c.lineWidth = 2.4;
+      c.stroke();
+
+      // 水底鹅卵石细节
+      c.fillStyle = "rgba(12, 74, 110, 0.22)";
+      c.beginPath();
+      c.ellipse(x + 18, y + 48, 5, 3.2, 0.3, 0, Math.PI * 2);
+      c.ellipse(x + 48, y + 20, 4.2, 2.8, -0.4, 0, Math.PI * 2);
+      c.fill();
+
+      // 动态双层焦散波纹与阳光反光点
+      const waveShift = Math.sin(nowSec * 2.4 + wc * 1.3 + wr) * 4.2;
+      c.strokeStyle = "rgba(255, 255, 255, 0.52)";
+      c.lineWidth = 1.6;
+      c.lineCap = "round";
       for (let row = 0; row < 3; row++) {
         const wy = y + 16 + row * 17;
+        const dir = row % 2 === 0 ? 1 : -1;
         c.beginPath();
-        c.moveTo(x + 12 + waveShift, wy);
-        c.quadraticCurveTo(x + sz * 0.5, wy - 4, x + sz - 12 + waveShift, wy);
+        c.moveTo(x + 11 + waveShift * dir, wy);
+        c.quadraticCurveTo(x + sz * 0.5, wy - 4.5 * dir, x + sz - 11 + waveShift * dir, wy);
         c.stroke();
       }
+
+      const glintAlpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(nowSec * 4.2 + wc * 2.1 + wr));
+      c.fillStyle = `rgba(255, 255, 255, ${glintAlpha})`;
+      c.beginPath();
+      c.arc(x + 24 + waveShift * 0.6, y + 26, 2.1, 0, Math.PI * 2);
+      c.arc(x + 44 - waveShift * 0.5, y + 44, 1.6, 0, Math.PI * 2);
+      c.fill();
+
+      // 岸边内投影
+      c.strokeStyle = "rgba(12, 74, 110, 0.38)";
+      c.lineWidth = 3;
+      c.strokeRect(x, y, sz, sz);
+      c.restore();
     }
   }
 
@@ -2304,62 +2795,148 @@
       const y = cr.y - CRATE_HALF;
       const w = CRATE_HALF * 2;
 
-      roundRectPath(c, x, y, w, w, 4);
-      c.fillStyle = "#CA8D4E";
+      c.save();
+      // 地面接触阴影
+      roundRectPath(c, x + 3.5, y + 4.5, w, w, 5);
+      c.fillStyle = "rgba(15, 23, 42, 0.24)";
+      c.fill();
+
+      // 实木箱体斜切渐变
+      roundRectPath(c, x, y, w, w, 4.5);
+      const woodGrad = c.createLinearGradient(x, y, x + w, y + w);
+      woodGrad.addColorStop(0, "#DF9E55");
+      woodGrad.addColorStop(0.55, "#C37D38");
+      woodGrad.addColorStop(1, "#965A1E");
+      c.fillStyle = woodGrad;
       c.fill();
       c.lineWidth = 2.0;
-      c.strokeStyle = "#4A2E12";
+      c.strokeStyle = "#3E230B";
       c.stroke();
 
-      c.strokeStyle = "#8C5823";
-      c.lineWidth = 1.6;
-      c.strokeRect(x + 5, y + 5, w - 10, w - 10);
-      c.beginPath();
-      c.moveTo(x + 5, y + 5);
-      c.lineTo(x + w - 5, y + w - 5);
-      c.moveTo(x + w - 5, y + 5);
-      c.lineTo(x + 5, y + w - 5);
-      c.stroke();
-
-      if (cr.hp <= 1) {
-        c.strokeStyle = "#2D1806";
-        c.lineWidth = 2.1;
+      // 内部木板条纹理
+      c.fillStyle = "#B36E2C";
+      c.fillRect(x + 5, y + 5, w - 10, w - 10);
+      c.strokeStyle = "rgba(62, 35, 11, 0.45)";
+      c.lineWidth = 1.1;
+      for (let py = y + 12; py < y + w - 6; py += 7.5) {
         c.beginPath();
-        c.moveTo(cr.x - 9, cr.y - 12);
+        c.moveTo(x + 5, py);
+        c.lineTo(x + w - 5, py);
+        c.stroke();
+      }
+
+      // 交叉加固木梁与内边框
+      c.strokeStyle = "#D8964E";
+      c.lineWidth = 4.2;
+      c.beginPath();
+      c.moveTo(x + 6.5, y + 6.5);
+      c.lineTo(x + w - 6.5, y + w - 6.5);
+      c.stroke();
+      c.strokeStyle = "#5C3412";
+      c.lineWidth = 1.5;
+      c.strokeRect(x + 5, y + 5, w - 10, w - 10);
+
+      // 四角黑铁包角护片与银色铆钉
+      const corners = [
+        [x + 1, y + 1],
+        [x + w - 9, y + 1],
+        [x + 1, y + w - 9],
+        [x + w - 9, y + w - 9],
+      ];
+      for (const [cx, cy] of corners) {
+        c.fillStyle = "#334155";
+        c.fillRect(cx, cy, 8, 8);
+        c.strokeStyle = "#0F172A";
+        c.lineWidth = 1;
+        c.strokeRect(cx, cy, 8, 8);
+        c.fillStyle = "#CBD5E1";
+        c.beginPath();
+        c.arc(cx + 4, cy + 4, 1.3, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // 受损裂纹与内部微光透出
+      if (cr.hp <= 1) {
+        c.strokeStyle = "#FEF08A";
+        c.lineWidth = 3.2;
+        c.beginPath();
+        c.moveTo(cr.x - 10, cr.y - 12);
         c.lineTo(cr.x - 1, cr.y - 2);
         c.lineTo(cr.x + 8, cr.y + 4);
         c.lineTo(cr.x + 3, cr.y + 13);
         c.stroke();
+
+        c.strokeStyle = "#1C0F04";
+        c.lineWidth = 1.8;
+        c.stroke();
       }
+      c.restore();
     }
   }
 
   function drawBarrels(c, nowSec, list = barrels) {
-    const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.0);
+    const pulse = 0.5 + 0.5 * Math.sin(nowSec * 6.0);
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       c.save();
       c.translate(b.x, b.y);
 
+      // 底部阴影与热能危险微光
+      c.beginPath();
+      c.arc(3, 4, BARREL_RADIUS + 1.5, 0, Math.PI * 2);
+      c.fillStyle = "rgba(15, 23, 42, 0.28)";
+      c.fill();
+
+      c.beginPath();
+      c.arc(0, 0, BARREL_RADIUS + 3.5 + pulse * 2.2, 0, Math.PI * 2);
+      c.fillStyle = `rgba(239, 68, 68, ${0.1 + pulse * 0.14})`;
+      c.fill();
+
+      // 3D 圆柱顶盖金属径向高光
+      const bGrad = c.createRadialGradient(-4.5, -4.5, 1.5, 0, 0, BARREL_RADIUS);
+      bGrad.addColorStop(0, "#FF7B6B");
+      bGrad.addColorStop(0.52, "#DC2626");
+      bGrad.addColorStop(1, "#7F1D1D");
       c.beginPath();
       c.arc(0, 0, BARREL_RADIUS, 0, Math.PI * 2);
-      c.fillStyle = "#DF3B2A";
+      c.fillStyle = bGrad;
       c.fill();
-      c.lineWidth = 2.0;
-      c.strokeStyle = "#1E1E1E";
+      c.lineWidth = 2.2;
+      c.strokeStyle = "#18181B";
+      c.stroke();
+
+      // 钢制滚箍内环
+      c.beginPath();
+      c.arc(0, 0, BARREL_RADIUS - 2.8, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(254, 202, 202, 0.38)";
+      c.lineWidth = 1.2;
+      c.stroke();
+
+      // 黄黑菱形高爆警示牌
+      c.save();
+      c.rotate(Math.PI * 0.25);
+      roundRectPath(c, -5.6, -5.6, 11.2, 11.2, 2);
+      c.fillStyle = pulse > 0.45 ? "#FACC15" : "#F59E0B";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = "#18181B";
+      c.stroke();
+      c.restore();
+
+      // 顶部泄压阀口与闪烁引信灯
+      c.beginPath();
+      c.arc(-5.5, -5.5, 2.1, 0, Math.PI * 2);
+      c.fillStyle = "#CBD5E1";
+      c.fill();
+      c.lineWidth = 1;
+      c.strokeStyle = "#0F172A";
       c.stroke();
 
       c.beginPath();
-      c.arc(0, 0, 7.2, 0, Math.PI * 2);
-      c.fillStyle = pulse > 0.5 ? "#FFD43B" : "#F59F00";
+      c.arc(0, 0, 2.7, 0, Math.PI * 2);
+      c.fillStyle = pulse > 0.5 ? "#FEF08A" : "#DC2626";
       c.fill();
-      c.lineWidth = 1.3;
       c.stroke();
-
-      c.beginPath();
-      c.arc(0, 0, 2.3, 0, Math.PI * 2);
-      c.fillStyle = "#1E1E1E";
-      c.fill();
 
       c.restore();
     }
@@ -2372,19 +2949,31 @@
 
       const meta = POWERUP_META[pu.kind] || POWERUP_META.shield;
       const img = SKILL_IMAGES[pu.kind];
-      const bob = Math.sin(nowSec * 4.0 + pu.id) * 2.6;
-      const pulseScale = 1 + 0.1 * Math.sin(nowSec * 5.2 + pu.id);
+      const bob = Math.sin(nowSec * 4.0 + pu.id) * 2.8;
+      const pulseScale = 1 + 0.09 * Math.sin(nowSec * 5.2 + pu.id);
 
       c.save();
-      c.fillStyle = "rgba(0, 0, 0, 0.14)";
+      // 地面全息投影金属底座
+      c.translate(pu.x, pu.y);
       c.beginPath();
-      c.ellipse(pu.x, pu.y + 15.5, 13 - bob * 0.4, 4.5, 0, 0, Math.PI * 2);
+      c.arc(0, 2, 16.5, 0, Math.PI * 2);
+      c.fillStyle = "rgba(15, 23, 42, 0.20)";
       c.fill();
 
-      c.translate(pu.x, pu.y + bob);
-
+      c.save();
+      c.rotate(nowSec * 1.6 + pu.id);
       c.beginPath();
-      c.arc(0, 0, 19.5 * pulseScale, 0, Math.PI * 2);
+      c.arc(0, 0, 18.5, 0, Math.PI * 2);
+      c.strokeStyle = meta.spark;
+      c.lineWidth = 1.6;
+      c.setLineDash([5, 5]);
+      c.stroke();
+      c.restore();
+
+      // 悬浮能量球主体
+      c.translate(0, bob - 1.5);
+      c.beginPath();
+      c.arc(0, 0, 20.5 * pulseScale, 0, Math.PI * 2);
       c.fillStyle = meta.aura;
       c.fill();
 
@@ -2400,161 +2989,523 @@
         c.stroke();
       }
 
+      // 水晶球高光弧面反光
+      c.beginPath();
+      c.arc(-5, -6, 6.5, Math.PI * 0.95, Math.PI * 1.65);
+      c.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      c.lineWidth = 2.0;
+      c.lineCap = "round";
+      c.stroke();
+
       c.restore();
     }
   }
 
-  function drawBushes(c, meTank, list = bushCells) {
+  function drawBushes(c, meTank, list = bushCells, nowSec = performance.now() / 1000) {
     for (let i = 0; i < list.length; i++) {
       const [bc, br] = list[i];
       const cx = (bc + 0.5) * CELL_SIZE;
       const cy = (br + 0.5) * CELL_SIZE;
 
-      let alpha = 0.88;
-      if (meTank && Math.hypot(meTank.x - cx, meTank.y - cy) < 46) {
-        alpha = 0.42;
-      }
+      const inBush = Boolean(meTank && Math.hypot(meTank.x - cx, meTank.y - cy) < 48);
+      const alpha = inBush ? 0.38 : 0.94;
+      const swayX = Math.sin(nowSec * 2.1 + bc * 0.9 + br * 0.6) * 1.6;
+      const swayY = Math.cos(nowSec * 1.8 + bc * 0.5 + br * 1.1) * 1.2;
 
       c.save();
-      c.globalAlpha = alpha;
-      c.translate(cx, cy);
+      // 树冠落地柔影
+      c.fillStyle = "rgba(15, 23, 42, 0.18)";
+      c.beginPath();
+      c.arc(cx + 4, cy + 5, 27, 0, Math.PI * 2);
+      c.fill();
 
-      const tufts = [
-        [-14, -12, 16, "#37A628"],
-        [13, -11, 15, "#45B935"],
-        [-13, 12, 15, "#45B935"],
-        [14, 12, 16, "#37A628"],
-        [0, 0, 19, "#52C741"],
+      c.globalAlpha = alpha;
+      c.translate(cx + swayX, cy + swayY);
+
+      // 底层深绿暗部叶簇
+      const baseTufts = [
+        [-15, -12, 16.5],
+        [14, -12, 15.5],
+        [-14, 13, 15.5],
+        [15, 12, 16.5],
+        [0, 2, 19.5],
       ];
-      for (const [ox, oy, rad, col] of tufts) {
+      c.fillStyle = "#166534";
+      c.strokeStyle = "#052E16";
+      c.lineWidth = 1.6;
+      for (const [ox, oy, rad] of baseTufts) {
+        c.beginPath();
+        c.arc(ox, oy, rad, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+
+      // 中层鲜翠树冠
+      const midTufts = [
+        [-13, -13, 13.5, "#22C55E"],
+        [12, -12, 12.5, "#16A34A"],
+        [-12, 11, 12.5, "#16A34A"],
+        [13, 10, 13.5, "#22C55E"],
+        [0, -1, 16.5, "#22C55E"],
+      ];
+      for (const [ox, oy, rad, col] of midTufts) {
         c.beginPath();
         c.arc(ox, oy, rad, 0, Math.PI * 2);
         c.fillStyle = col;
         c.fill();
-        c.lineWidth = 1.4;
-        c.strokeStyle = "#246B1A";
+      }
+
+      // 顶层向阳嫩绿高光叶片
+      c.fillStyle = "#86EFAC";
+      for (const [lx, ly, lr] of [[-14, -16, 5.2], [10, -15, 4.5], [-3, -5, 6.8], [11, 7, 4.8]]) {
+        c.beginPath();
+        c.arc(lx, ly, lr, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      if (inBush) {
+        c.globalAlpha = 0.75;
+        c.strokeStyle = "#4ADE80";
+        c.lineWidth = 1.5;
+        c.setLineDash([5, 5]);
+        c.beginPath();
+        c.arc(0, 0, 26, 0, Math.PI * 2);
         c.stroke();
       }
       c.restore();
     }
   }
 
+  // ==================== 高精度流光曳光弹头渲染（多人与单人通用） ====================
+  function drawStylizedProjectile(c, b) {
+    const vx = b.vx || 0;
+    const vy = b.vy || 0;
+    const ang = Math.atan2(vy, vx);
+    const r = b.radius || 4.3;
+    const style = b.style || "normal";
+
+    const coreCol = "#FFFBEB";
+    let jacketCol = "#F59E0B";
+    let tailCol = "rgba(251, 191, 36, 0.55)";
+    let tailLen = 19;
+
+    if (style === "rail") {
+      jacketCol = "#38BDF8";
+      tailCol = "rgba(56, 189, 248, 0.78)";
+      tailLen = 30;
+    } else if (style === "boss_rail") {
+      jacketCol = "#F43F5E";
+      tailCol = "rgba(244, 63, 94, 0.78)";
+      tailLen = 32;
+    } else if (style === "venom") {
+      jacketCol = "#10B981";
+      tailCol = "rgba(16, 185, 129, 0.68)";
+      tailLen = 22;
+    } else if (style === "drone") {
+      jacketCol = "#0EA5E9";
+      tailCol = "rgba(14, 165, 233, 0.68)";
+      tailLen = 18;
+    } else if (style === "boss_heavy") {
+      jacketCol = "#EF4444";
+      tailCol = "rgba(239, 68, 68, 0.72)";
+      tailLen = 24;
+    } else if (b.colorKey && PALETTES[b.colorKey]) {
+      jacketCol = PALETTES[b.colorKey].tracer;
+      tailCol = PALETTES[b.colorKey].glow;
+      tailLen = 20;
+    } else if (b.ownerType === "player") {
+      jacketCol = "#4ADE80";
+      tailCol = "rgba(74, 222, 128, 0.62)";
+      tailLen = 21;
+    } else if (b.ownerType === "enemy") {
+      jacketCol = "#FB7185";
+      tailCol = "rgba(251, 113, 133, 0.58)";
+      tailLen = 19;
+    }
+
+    c.save();
+    c.translate(b.x, b.y);
+    c.rotate(ang);
+
+    // 地面微投影
+    c.fillStyle = "rgba(15, 23, 42, 0.16)";
+    c.beginPath();
+    c.ellipse(-2, 4.5, r * 1.4, r * 0.75, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // 锥形流光曳光尾迹
+    const tGrad = c.createLinearGradient(2, 0, -tailLen, 0);
+    tGrad.addColorStop(0, tailCol);
+    tGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    c.fillStyle = tGrad;
+    c.beginPath();
+    c.moveTo(2, -r * 0.92);
+    c.lineTo(-tailLen, 0);
+    c.lineTo(2, r * 0.92);
+    c.closePath();
+    c.fill();
+
+    // 外发光晕圈
+    c.fillStyle = tailCol;
+    c.beginPath();
+    c.ellipse(0, 0, r * 1.65, r * 1.25, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // 尖头穿甲弹体
+    c.beginPath();
+    c.moveTo(r * 1.55, 0);
+    c.quadraticCurveTo(r * 0.5, -r * 0.95, -r * 1.05, -r * 0.78);
+    c.lineTo(-r * 1.05, r * 0.78);
+    c.quadraticCurveTo(r * 0.5, r * 0.95, r * 1.55, 0);
+    c.closePath();
+    c.fillStyle = jacketCol;
+    c.fill();
+    c.lineWidth = 1.2;
+    c.strokeStyle = "#0F172A";
+    c.stroke();
+
+    // 炽白高能弹芯
+    c.fillStyle = coreCol;
+    c.beginPath();
+    c.ellipse(r * 0.25, 0, r * 0.72, r * 0.42, 0, 0, Math.PI * 2);
+    c.fill();
+
+    c.restore();
+  }
+
+  // ==================== 高精细度金属装甲多人坦克渲染 ====================
   function drawTopDownTank(c, tank, isMe, humanCount, nowSec, nowMs) {
     const pal = PALETTES[tank.color] || PALETTES.green;
     const aim = isMe && mouseInside ? myAimAngle : tank.ta;
 
+    // 记录履带压痕与滚动相位
+    const trackPhase = recordTankTread(tank.id, tank.x, tank.y, tank.ba, 11.0, 4.8);
+
+    // 光学反射激光瞄准束
     if (hasEffectiveBuff(tank, isMe, "laser", nowMs)) {
-      const muzzleX = tank.x + Math.cos(aim) * (TANK_RADIUS + 8);
-      const muzzleY = tank.y + Math.sin(aim) * (TANK_RADIUS + 8);
+      const muzzleX = tank.x + Math.cos(aim) * (TANK_RADIUS + 9);
+      const muzzleY = tank.y + Math.sin(aim) * (TANK_RADIUS + 9);
       const pts = traceLaserSight(muzzleX, muzzleY, aim);
       c.save();
-      c.strokeStyle = isMe ? "rgba(225, 29, 72, 0.75)" : "rgba(225, 29, 72, 0.35)";
-      c.lineWidth = 1.9;
-      c.setLineDash([6, 5]);
+      c.strokeStyle = isMe ? "rgba(244, 63, 94, 0.28)" : "rgba(244, 63, 94, 0.14)";
+      c.lineWidth = 5.0;
       c.beginPath();
       c.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) {
-        c.lineTo(pts[i][0], pts[i][1]);
-      }
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
       c.stroke();
+
+      c.strokeStyle = isMe ? "rgba(225, 29, 72, 0.88)" : "rgba(225, 29, 72, 0.42)";
+      c.lineWidth = 1.8;
+      c.setLineDash([7, 5]);
+      c.stroke();
+      c.setLineDash([]);
+      const endPt = pts[pts.length - 1];
+      c.fillStyle = "#FB7185";
+      c.beginPath();
+      c.arc(endPt[0], endPt[1], 3.2, 0, Math.PI * 2);
+      c.fill();
       c.restore();
     }
 
     c.save();
     c.translate(tank.x, tank.y);
 
-    if (hasEffectiveBuff(tank, isMe, "speed", nowMs)) {
+    // 战车立体落地阴影
+    c.save();
+    c.translate(3.5, 4.5);
+    c.rotate(tank.ba);
+    roundRectPath(c, -16.5, -14.2, 33, 28.4, 5);
+    c.fillStyle = "rgba(15, 23, 42, 0.26)";
+    c.fill();
+    c.restore();
+
+    const speedBuff = hasEffectiveBuff(tank, isMe, "speed", nowMs);
+    if (speedBuff) {
       c.beginPath();
-      c.arc(0, 0, 21.5, 0, Math.PI * 2);
-      c.strokeStyle = "rgba(245, 158, 11, 0.7)";
-      c.lineWidth = 2.2;
+      c.arc(0, 0, 22.5, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(245, 158, 11, 0.78)";
+      c.lineWidth = 2.4;
       c.stroke();
     }
 
+    // ---------- 1. 车体与动态滚动履带 ----------
     c.save();
     c.rotate(tank.ba);
-    c.lineWidth = 1.9;
-    c.strokeStyle = "#181818";
 
-    const trackOffsets = [-13.8, 8.2];
-    for (const ty of trackOffsets) {
-      roundRectPath(c, -16, ty, 31, 5.6, 2.4);
-      c.fillStyle = pal.track;
+    // 车头战术探照灯微光锥
+    for (const ly of [-6.2, 6.2]) {
+      const beam = c.createLinearGradient(14, ly, 36, ly);
+      beam.addColorStop(0, "rgba(254, 240, 138, 0.32)");
+      beam.addColorStop(1, "rgba(254, 240, 138, 0)");
+      c.fillStyle = beam;
+      c.beginPath();
+      c.moveTo(14, ly - 1.8);
+      c.lineTo(35, ly - 6.5);
+      c.lineTo(35, ly + 6.5);
+      c.lineTo(14, ly + 1.8);
+      c.closePath();
       c.fill();
-      c.stroke();
+    }
 
-      c.fillStyle = pal.detail;
-      for (const rx of [-11, -5, 1, 7, 11]) {
+    // 氮气加速状态尾部双喷焰
+    if (speedBuff) {
+      const fl = 9 + Math.sin(nowSec * 38) * 3.2;
+      for (const jy of [-5.5, 5.5]) {
+        c.fillStyle = "#FACC15";
         c.beginPath();
-        c.arc(rx, ty + 2.8, 1.05, 0, Math.PI * 2);
+        c.moveTo(-15.5, jy - 2.2);
+        c.lineTo(-15.5 - fl, jy);
+        c.lineTo(-15.5, jy + 2.2);
+        c.closePath();
         c.fill();
       }
     }
 
-    roundRectPath(c, -14.2, -9.2, 28.4, 18.4, 4.2);
-    c.fillStyle = pal.body;
+    // 左右重型钢履带与动态滚动履带齿
+    const trackOffsets = [-14.2, 8.2];
+    for (const ty of trackOffsets) {
+      roundRectPath(c, -16.5, ty, 33, 6.0, 2.4);
+      c.fillStyle = pal.track;
+      c.fill();
+      c.lineWidth = 1.8;
+      c.strokeStyle = "#0F172A";
+      c.stroke();
+
+      c.save();
+      roundRectPath(c, -15.5, ty + 0.6, 31, 4.8, 1.8);
+      c.clip();
+      c.fillStyle = "#52525B";
+      const shift = ((trackPhase % 5.5) + 5.5) % 5.5;
+      for (let gx = -18 + shift; gx <= 16; gx += 5.5) {
+        c.fillRect(gx, ty + 0.6, 2.2, 4.8);
+      }
+      c.restore();
+
+      // 翼子板金属护条
+      c.fillStyle = pal.fender;
+      c.fillRect(-13.5, ty > 0 ? ty - 0.6 : ty + 5.2, 27, 1.4);
+    }
+
+    // 倾斜复合装甲车体（金属光泽线性渐变）
+    const hullGrad = c.createLinearGradient(-15, -10, 15, 10);
+    hullGrad.addColorStop(0, pal.bodyHi);
+    hullGrad.addColorStop(0.48, pal.body);
+    hullGrad.addColorStop(1, pal.bodyLo);
+
+    c.beginPath();
+    c.moveTo(-14.8, -8.2);
+    c.lineTo(-11.2, -10.2);
+    c.lineTo(12.2, -9.8);
+    c.lineTo(15.4, -6.6);
+    c.lineTo(15.4, 6.6);
+    c.lineTo(12.2, 9.8);
+    c.lineTo(-11.2, 10.2);
+    c.lineTo(-14.8, 8.2);
+    c.closePath();
+    c.fillStyle = hullGrad;
     c.fill();
+    c.lineWidth = 1.9;
+    c.strokeStyle = "#0F172A";
     c.stroke();
 
-    c.strokeStyle = pal.detail;
-    c.lineWidth = 1.2;
+    // 车首倾斜防弹折线与车尾发动机散热百叶窗
+    c.strokeStyle = "rgba(255, 255, 255, 0.42)";
+    c.lineWidth = 1.1;
     c.beginPath();
-    c.moveTo(-10.5, -5.2);
-    c.lineTo(-10.5, 5.2);
+    c.moveTo(10.5, -7.2);
+    c.lineTo(10.5, 7.2);
     c.stroke();
+
+    roundRectPath(c, -13.0, -5.8, 5.2, 11.6, 1.4);
+    c.fillStyle = "#1E293B";
+    c.fill();
+    c.strokeStyle = pal.detail;
+    c.lineWidth = 1;
+    c.stroke();
+    c.strokeStyle = "#64748B";
+    for (let gy = -3.8; gy <= 3.8; gy += 2.5) {
+      c.beginPath();
+      c.moveTo(-12.0, gy);
+      c.lineTo(-8.8, gy);
+      c.stroke();
+    }
+
+    // 双前照灯珠
+    for (const ly of [-6.2, 6.2]) {
+      c.fillStyle = "#FEF08A";
+      c.beginPath();
+      c.arc(14.2, ly, 1.5, 0, Math.PI * 2);
+      c.fill();
+    }
     c.restore();
 
+    // ---------- 2. 独立旋转炮塔与制退主炮 ----------
     const recoilOffset = tank.recoil || 0;
     c.save();
     c.rotate(aim);
-    c.strokeStyle = "#181818";
-    c.lineWidth = 1.9;
 
-    roundRectPath(c, 3 - recoilOffset, -2.6, 19.5, 5.2, 1.5);
-    c.fillStyle = pal.barrel;
+    // 炮塔投射在车体甲板上的阴影
+    c.fillStyle = "rgba(15, 23, 42, 0.25)";
+    roundRectPath(c, -7.2 - recoilOffset * 0.3, -5.2, 16.2, 14.0, 5.2);
+    c.fill();
+
+    // 阶梯式防盾与加厚金属炮管 + 炮口制退器
+    const spreadActive = hasEffectiveBuff(tank, isMe, "spread", nowMs);
+    c.strokeStyle = "#0F172A";
+    c.lineWidth = 1.8;
+
+    if (spreadActive) {
+      for (const offA of [-0.14, 0, 0.14]) {
+        c.save();
+        c.rotate(offA);
+        roundRectPath(c, 4 - recoilOffset, -2.0, 17.5, 4.0, 1.2);
+        c.fillStyle = "#475569";
+        c.fill();
+        c.stroke();
+        c.restore();
+      }
+    } else {
+      const bGrad = c.createLinearGradient(0, -3, 0, 3);
+      bGrad.addColorStop(0, "#94A3B8");
+      bGrad.addColorStop(0.5, "#475569");
+      bGrad.addColorStop(1, "#1E293B");
+      roundRectPath(c, 4 - recoilOffset, -2.7, 18.2, 5.4, 1.4);
+      c.fillStyle = bGrad;
+      c.fill();
+      c.stroke();
+
+      // 炮管涂装识别箍环
+      c.fillStyle = pal.bodyHi;
+      c.fillRect(11.5 - recoilOffset, -2.3, 2.4, 4.6);
+
+      // T型双室炮口制退器
+      roundRectPath(c, 20.5 - recoilOffset, -3.8, 4.2, 7.6, 1.2);
+      c.fillStyle = "#1E293B";
+      c.fill();
+      c.stroke();
+    }
+
+    // 炮根装甲防盾
+    roundRectPath(c, 4.5 - recoilOffset * 0.5, -4.4, 5.0, 8.8, 1.6);
+    c.fillStyle = pal.bodyLo;
     c.fill();
     c.stroke();
 
-    roundRectPath(c, -7.5 - recoilOffset * 0.35, -6.5, 15, 13, 5.2);
-    c.fillStyle = pal.turret;
+    // 多面体铸造炮塔
+    const tGrad = c.createLinearGradient(-8, -7, 8, 7);
+    tGrad.addColorStop(0, pal.turretHi);
+    tGrad.addColorStop(0.55, pal.turret);
+    tGrad.addColorStop(1, pal.bodyLo);
+
+    c.beginPath();
+    c.moveTo(-8.8 - recoilOffset * 0.35, -5.0);
+    c.lineTo(-4.2 - recoilOffset * 0.35, -7.4);
+    c.lineTo(5.5 - recoilOffset * 0.35, -6.6);
+    c.lineTo(8.0 - recoilOffset * 0.35, -3.6);
+    c.lineTo(8.0 - recoilOffset * 0.35, 3.6);
+    c.lineTo(5.5 - recoilOffset * 0.35, 6.6);
+    c.lineTo(-4.2 - recoilOffset * 0.35, 7.4);
+    c.lineTo(-8.8 - recoilOffset * 0.35, 5.0);
+    c.closePath();
+    c.fillStyle = tGrad;
     c.fill();
+    c.stroke();
+
+    // 车长指挥塔舱盖与蓝宝石潜望镜
+    c.beginPath();
+    c.arc(-2.2 - recoilOffset * 0.35, -1.6, 3.2, 0, Math.PI * 2);
+    c.fillStyle = pal.bodyLo;
+    c.fill();
+    c.lineWidth = 1.3;
+    c.stroke();
+
+    c.beginPath();
+    c.arc(3.5 - recoilOffset * 0.35, 2.2, 1.9, 0, Math.PI * 2);
+    c.fillStyle = "#38BDF8";
+    c.fill();
+    c.lineWidth = 1.0;
     c.stroke();
     c.restore();
 
+    // ---------- 3. 圣盾全息能量罩 ----------
     if (hasEffectiveBuff(tank, isMe, "shield", nowMs)) {
       c.save();
-      c.rotate(nowSec * 2.0);
+      c.rotate(nowSec * 1.9);
+      const sGrad = c.createRadialGradient(0, 0, 12, 0, 0, 24.5);
+      sGrad.addColorStop(0, "rgba(56, 189, 248, 0.03)");
+      sGrad.addColorStop(1, "rgba(56, 189, 248, 0.28)");
       c.beginPath();
-      c.arc(0, 0, 23.5, 0, Math.PI * 2);
-      c.fillStyle = "rgba(56, 189, 248, 0.17)";
+      c.arc(0, 0, 24.5, 0, Math.PI * 2);
+      c.fillStyle = sGrad;
       c.fill();
-      c.lineWidth = 2.2;
-      c.setLineDash([8, 4]);
-      c.strokeStyle = "#0284C7";
+      c.lineWidth = 2.3;
+      c.setLineDash([9, 4]);
+      c.strokeStyle = "#0EA5E9";
       c.stroke();
       c.restore();
     }
 
-    if (isMe) {
+    // ---------- 4. 清晰悬浮铭牌 ----------
+    if (isMe || (!tank.isBot && humanCount > 1)) {
+      const label = isMe ? "你" : tank.name;
       c.font =
-        '600 17px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+        (isMe ? "800 13px " : "700 12px ") +
+        '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      const tw = c.measureText(label).width;
+      const pw = tw + 12;
+      const ph = 18;
+      roundRectPath(c, -pw * 0.5, -26 - ph, pw, ph, 9);
+      c.fillStyle = isMe ? "rgba(15, 23, 42, 0.84)" : "rgba(255, 255, 255, 0.86)";
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = isMe ? pal.tracer : "#CBD5E1";
+      c.stroke();
+
       c.textAlign = "center";
-      c.textBaseline = "bottom";
-      c.fillStyle = "#161616";
-      c.fillText("你", 0, -23);
-    } else if (!tank.isBot && humanCount > 1) {
-      c.font =
-        '600 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-      c.textAlign = "center";
-      c.textBaseline = "bottom";
-      c.fillStyle = "#555555";
-      c.fillText(tank.name, 0, -23);
+      c.textBaseline = "middle";
+      c.fillStyle = isMe ? "#FFFBEB" : "#1E293B";
+      c.fillText(label, 0, -26 - ph * 0.5 + 0.5);
     }
 
     c.restore();
   }
 
   function stepAndDrawParticles(c, dt) {
+    // 1. 炮口方向性烈焰闪光
+    for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
+      const mf = muzzleFlashes[i];
+      mf.life -= dt;
+      if (mf.life <= 0) {
+        muzzleFlashes.splice(i, 1);
+        continue;
+      }
+      const ratio = mf.life / mf.maxLife;
+      const sz = mf.size * (0.65 + 0.35 * ratio);
+      c.save();
+      c.translate(mf.x, mf.y);
+      c.rotate(mf.angle);
+      c.globalAlpha = ratio;
+
+      c.fillStyle = "rgba(251, 146, 60, 0.78)";
+      c.beginPath();
+      c.moveTo(-2, -4.5);
+      c.lineTo(sz * 1.15, 0);
+      c.lineTo(-2, 4.5);
+      c.moveTo(0, -2);
+      c.lineTo(sz * 0.55, -sz * 0.45);
+      c.lineTo(sz * 0.25, 0);
+      c.lineTo(sz * 0.55, sz * 0.45);
+      c.closePath();
+      c.fill();
+
+      c.fillStyle = "#FFFBEB";
+      c.beginPath();
+      c.ellipse(sz * 0.28, 0, sz * 0.42, 3.0, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // 2. 冲击波光环
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i];
       sw.r += (sw.maxR - sw.r) * (1 - Math.pow(0.0008, dt));
@@ -2566,19 +3517,47 @@
       c.save();
       c.globalAlpha = Math.max(0, sw.alpha);
       c.strokeStyle = sw.color;
-      c.lineWidth = 3.5;
+      c.lineWidth = sw.width || 3.5;
       c.beginPath();
       c.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
       c.stroke();
       c.restore();
     }
 
+    // 3. 高速跳弹金属火花线
+    for (let i = sparkStreaks.length - 1; i >= 0; i--) {
+      const sp = sparkStreaks[i];
+      const px = sp.x;
+      const py = sp.y;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= Math.pow(0.12, dt);
+      sp.vy *= Math.pow(0.12, dt);
+      sp.alpha -= sp.decay * dt;
+      if (sp.alpha <= 0) {
+        sparkStreaks.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = Math.max(0, sp.alpha);
+      c.strokeStyle = sp.color;
+      c.lineWidth = 2.0;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(px - sp.vx * 0.022, py - sp.vy * 0.022);
+      c.lineTo(sp.x, sp.y);
+      c.stroke();
+      c.restore();
+    }
+
+    // 4. 体积烟雾与爆炸火球粒子
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vx *= Math.pow(0.18, dt);
       p.vy *= Math.pow(0.18, dt);
+      if (p.grow) p.r += p.grow * dt;
       p.alpha -= p.decay * dt;
       if (p.alpha <= 0) {
         particles.splice(i, 1);
@@ -2597,15 +3576,24 @@
   // ==================== 初始化单人闯关引擎桥接 ====================
   if (window.TankCampaign) {
     window.TankCampaign.init({
+      drawGroundLayer(c, dt) {
+        drawGroundAndDecals(c, dt);
+      },
+      drawWallsLayer(c, wallsList) {
+        drawArenaWalls(c, wallsList);
+      },
       drawTerrainLayer(c, nowSec, wList, cList, bList, pList) {
         drawWaterCells(c, nowSec, wList);
         drawCrates(c, cList);
         drawBarrels(c, nowSec, bList);
         drawPowerups(c, nowSec, pList, true);
       },
-      drawBushesLayer(c, meTank, bList) {
-        drawBushes(c, meTank, bList);
+      drawBushesLayer(c, meTank, bList, nowSec) {
+        drawBushes(c, meTank, bList, nowSec);
       },
+      drawProjectile: drawStylizedProjectile,
+      recordTankTread,
+      clearBattlefieldDecals,
       traceLaserCustom: traceLaserSightCustom,
       spawnMuzzleFlash,
       spawnBounceSparks,
@@ -2679,7 +3667,7 @@
         screenShake = 0;
       }
 
-      window.TankCampaign.render(ctx, now);
+      window.TankCampaign.render(ctx, now, dt);
       stepAndDrawParticles(ctx, dt);
       ctx.restore();
       requestAnimationFrame(renderLoop);
@@ -2756,51 +3744,15 @@
       screenShake = 0;
     }
 
-    ctx.fillStyle = "#EFEFEF";
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.032)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let gx = CELL_SIZE; gx < ARENA_W; gx += CELL_SIZE) {
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, ARENA_H);
-    }
-    for (let gy = CELL_SIZE; gy < ARENA_H; gy += CELL_SIZE) {
-      ctx.moveTo(0, gy);
-      ctx.lineTo(ARENA_W, gy);
-    }
-    ctx.stroke();
-
+    drawGroundAndDecals(ctx, dt);
     drawWaterCells(ctx, nowSec);
     drawCrates(ctx);
     drawBarrels(ctx, nowSec);
     drawPowerups(ctx, nowSec);
-
-    ctx.strokeStyle = "#1E1E1E";
-    ctx.lineCap = "square";
-    ctx.lineJoin = "miter";
-
-    for (const w of walls) {
-      const [x1, y1, x2, y2] = w;
-      const isBorder =
-        (x1 === 0 && x2 === 0) ||
-        (y1 === 0 && y2 === 0) ||
-        (x1 === ARENA_W && x2 === ARENA_W) ||
-        (y1 === ARENA_H && y2 === ARENA_H);
-      ctx.lineWidth = isBorder ? 5.0 : 3.8;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    }
-
-    ctx.lineWidth = 5.0;
-    ctx.strokeRect(1.5, 1.5, ARENA_W - 3.0, ARENA_H - 3.0);
+    drawArenaWalls(ctx, walls);
 
     if (!settlementState) {
       const bulletBlend = 1 - Math.pow(0.001, dt);
-      ctx.fillStyle = "#141414";
 
       for (const b of renderBullets.values()) {
         const targetRef = { x: b.tx, y: b.ty, vx: b.vx, vy: b.vy, bounces: 0 };
@@ -2810,9 +3762,9 @@
         b.ty = targetRef.y;
         b.x += (b.tx - b.x) * bulletBlend;
         b.y += (b.ty - b.y) * bulletBlend;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 4.3, 0, Math.PI * 2);
-        ctx.fill();
+        const ownerTank = renderTanks.get(b.owner);
+        b.colorKey = ownerTank ? ownerTank.color : "gray";
+        drawStylizedProjectile(ctx, b);
       }
 
       for (const [fid, pb] of Array.from(predictedBullets.entries())) {
@@ -2821,9 +3773,7 @@
           continue;
         }
         stepBulletPhysicsClient(pb, dt);
-        ctx.beginPath();
-        ctx.arc(pb.x, pb.y, 4.3, 0, Math.PI * 2);
-        ctx.fill();
+        drawStylizedProjectile(ctx, pb);
       }
     }
 
@@ -2859,7 +3809,7 @@
       }
     }
 
-    drawBushes(ctx, me && me.alive ? me : null);
+    drawBushes(ctx, me && me.alive ? me : null, bushCells, nowSec);
     stepAndDrawParticles(ctx, dt);
 
     ctx.restore();

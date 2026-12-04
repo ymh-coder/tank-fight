@@ -445,111 +445,177 @@
     const hLv = levels.hullLv || 1;
     const bLv = levels.buffLv || 1;
 
+    let trackPhase = nowSec * 15;
+    if (showLabel && hooks && hooks.recordTankTread) {
+      trackPhase = hooks.recordTankTread("camp_player", tank.x, tank.y, tank.ba || 0, hLv >= 3 ? 11.8 : 10.8, hLv >= 3 ? 5.4 : 4.8);
+    }
+
     c.save();
     c.translate(tank.x, tank.y);
+
+    // 立体接地软阴影
+    c.save();
+    c.translate(3.5, 4.5);
+    c.rotate(tank.ba || 0);
+    roundRectPath(c, -18, -15.5, 36, 31, 6);
+    c.fillStyle = "rgba(15, 23, 42, 0.27)";
+    c.fill();
+    c.restore();
 
     // 速度光圈
     if (tank.speedActive) {
       c.beginPath();
-      c.arc(0, 0, 23, 0, Math.PI * 2);
-      c.strokeStyle = "rgba(245, 158, 11, 0.78)";
-      c.lineWidth = 2.4;
+      c.arc(0, 0, 23.5, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(245, 158, 11, 0.82)";
+      c.lineWidth = 2.5;
       c.stroke();
     }
 
     // ---------- 1. 旋转车体与装甲底盘增量 (`hullLv 1~5` + `buffLv 3+` 四角信标) ----------
     c.save();
     c.rotate(tank.ba || 0);
-    c.strokeStyle = "#161616";
+    c.strokeStyle = "#0F172A";
     c.lineWidth = 1.9;
 
-    // Lv.4+ 尾部双联氮气推进器与动态喷射尾焰
-    if (hLv >= 4) {
-      const moving = Boolean(tank.isMoving);
-      const flameLen = moving ? 8 + Math.sin(nowSec * 36) * 3.5 : 3.5 + Math.sin(nowSec * 14) * 1.2;
-      const jetY = hLv >= 5 ? [-8.5, 0, 8.5] : [-6.2, 6.2];
-      for (const jy of jetY) {
-        // 喷管金属口
-        roundRectPath(c, -20.5, jy - 2.6, 6.5, 5.2, 1.5);
-        c.fillStyle = "#334155";
-        c.fill();
-        c.stroke();
-
-        // 喷射等离子尾焰
+    // 车头双探照灯微光锥
+    if (showLabel) {
+      for (const ly of [-6.5, 6.5]) {
+        const beam = c.createLinearGradient(15, ly, 38, ly);
+        beam.addColorStop(0, "rgba(254, 240, 138, 0.30)");
+        beam.addColorStop(1, "rgba(254, 240, 138, 0)");
+        c.fillStyle = beam;
         c.beginPath();
-        c.moveTo(-20.5, jy - 2.1);
-        c.lineTo(-20.5 - flameLen, jy);
-        c.lineTo(-20.5, jy + 2.1);
+        c.moveTo(15, ly - 1.8);
+        c.lineTo(38, ly - 6.8);
+        c.lineTo(38, ly + 6.8);
+        c.lineTo(15, ly + 1.8);
         c.closePath();
-        c.fillStyle = hLv >= 5 ? "#38BDF8" : "#FB923C";
         c.fill();
       }
     }
 
-    // 履带系统：Lv.5 进化为前后四履带重装金边结构；Lv.3+ 加宽重型防滑齿履带
-    if (hLv >= 5) {
-      const segs = [
-        [-18.5, -16.2, 17, 6.8],
-        [1.0, -16.2, 17.5, 6.8],
-        [-18.5, 9.4, 17, 6.8],
-        [1.0, 9.4, 17.5, 6.8],
-      ];
-      for (const [sx, sy, sw, sh] of segs) {
-        roundRectPath(c, sx, sy, sw, sh, 2.4);
-        c.fillStyle = "#27272A";
-        c.fill();
-        c.stroke();
-      }
-      // 帝皇金侧护翼条
-      c.fillStyle = "#FACC15";
-      c.fillRect(-17, -15.6, 33.5, 1.9);
-      c.fillRect(-17, 13.7, 33.5, 1.9);
-    } else {
-      const trackH = hLv >= 3 ? 6.4 : 5.6;
-      const trackW = hLv >= 2 ? 33 : 31;
-      const trackOffsets = hLv >= 3 ? [-15.0, 8.6] : [-13.8, 8.2];
-      for (const ty of trackOffsets) {
-        roundRectPath(c, -trackW * 0.52, ty, trackW, trackH, 2.4);
-        c.fillStyle = hLv >= 3 ? "#2F855A" : "#3CAE1A";
+    // Lv.4+ 尾部双联氮气推进器与双层等离子尾焰
+    if (hLv >= 4) {
+      const moving = Boolean(tank.isMoving);
+      const flameLen = moving ? 10 + Math.sin(nowSec * 38) * 3.8 : 4.2 + Math.sin(nowSec * 14) * 1.3;
+      const jetY = hLv >= 5 ? [-8.5, 0, 8.5] : [-6.2, 6.2];
+      for (const jy of jetY) {
+        roundRectPath(c, -20.8, jy - 2.6, 6.8, 5.2, 1.5);
+        c.fillStyle = "#334155";
         c.fill();
         c.stroke();
 
-        c.fillStyle = "#1E4620";
-        for (const rx of [-11, -5, 1, 7, 11]) {
-          c.beginPath();
-          c.arc(rx, ty + trackH * 0.5, 1.1, 0, Math.PI * 2);
-          c.fill();
+        c.beginPath();
+        c.moveTo(-20.8, jy - 2.3);
+        c.lineTo(-20.8 - flameLen, jy);
+        c.lineTo(-20.8, jy + 2.3);
+        c.closePath();
+        c.fillStyle = hLv >= 5 ? "#38BDF8" : "#F97316";
+        c.fill();
+
+        c.beginPath();
+        c.moveTo(-20.8, jy - 1.1);
+        c.lineTo(-20.8 - flameLen * 0.58, jy);
+        c.lineTo(-20.8, jy + 1.1);
+        c.closePath();
+        c.fillStyle = "#FFFBEB";
+        c.fill();
+      }
+    }
+
+    // 履带系统（含实时滚动履带齿）
+    const shift = ((trackPhase % 5.5) + 5.5) % 5.5;
+    if (hLv >= 5) {
+      const segs = [
+        [-18.5, -16.4, 17, 6.8],
+        [1.0, -16.4, 17.5, 6.8],
+        [-18.5, 9.6, 17, 6.8],
+        [1.0, 9.6, 17.5, 6.8],
+      ];
+      for (const [sx, sy, sw, sh] of segs) {
+        roundRectPath(c, sx, sy, sw, sh, 2.4);
+        c.fillStyle = "#1E293B";
+        c.fill();
+        c.stroke();
+
+        c.save();
+        roundRectPath(c, sx + 0.8, sy + 0.7, sw - 1.6, sh - 1.4, 1.6);
+        c.clip();
+        c.fillStyle = "#475569";
+        for (let gx = sx - 5 + shift; gx <= sx + sw; gx += 5.5) {
+          c.fillRect(gx, sy + 0.7, 2.2, sh - 1.4);
         }
+        c.restore();
+      }
+      c.fillStyle = "#FACC15";
+      c.fillRect(-17, -15.8, 33.5, 1.9);
+      c.fillRect(-17, 13.9, 33.5, 1.9);
+    } else {
+      const trackH = hLv >= 3 ? 6.5 : 5.8;
+      const trackW = hLv >= 2 ? 33.5 : 31.5;
+      const trackOffsets = hLv >= 3 ? [-15.2, 8.7] : [-14.0, 8.2];
+      for (const ty of trackOffsets) {
+        roundRectPath(c, -trackW * 0.52, ty, trackW, trackH, 2.4);
+        c.fillStyle = "#27272A";
+        c.fill();
+        c.stroke();
+
+        c.save();
+        roundRectPath(c, -trackW * 0.52 + 1, ty + 0.7, trackW - 2, trackH - 1.4, 1.8);
+        c.clip();
+        c.fillStyle = "#52525B";
+        for (let gx = -18 + shift; gx <= 17; gx += 5.5) {
+          c.fillRect(gx, ty + 0.7, 2.2, trackH - 1.4);
+        }
+        c.restore();
       }
     }
 
     // Lv.3+ 车头钨钢锯齿破障攻城铲 (+X 方向)
     if (hLv >= 3) {
+      const bladeGrad = c.createLinearGradient(13, -13, 23, 13);
+      if (hLv >= 5) {
+        bladeGrad.addColorStop(0, "#FEF08A");
+        bladeGrad.addColorStop(0.5, "#FACC15");
+        bladeGrad.addColorStop(1, "#CA8A04");
+      } else {
+        bladeGrad.addColorStop(0, "#F8FAFC");
+        bladeGrad.addColorStop(0.5, "#CBD5E1");
+        bladeGrad.addColorStop(1, "#64748B");
+      }
       c.beginPath();
       c.moveTo(13.5, -13.5);
-      c.lineTo(22.5, -10.5);
+      c.lineTo(22.8, -10.5);
       c.lineTo(18.8, -5.0);
-      c.lineTo(23.5, 0);
+      c.lineTo(23.8, 0);
       c.lineTo(18.8, 5.0);
-      c.lineTo(22.5, 10.5);
+      c.lineTo(22.8, 10.5);
       c.lineTo(13.5, 13.5);
       c.closePath();
-      c.fillStyle = hLv >= 5 ? "#FACC15" : "#CBD5E1";
+      c.fillStyle = bladeGrad;
       c.fill();
       c.stroke();
 
-      // 警示纹
-      c.fillStyle = hLv >= 5 ? "#B45309" : "#F59E0B";
-      c.fillRect(14.5, -9.5, 3.2, 4.2);
-      c.fillRect(14.5, 5.3, 3.2, 4.2);
+      c.fillStyle = hLv >= 5 ? "#92400E" : "#F59E0B";
+      c.fillRect(14.6, -9.5, 3.2, 4.2);
+      c.fillRect(14.6, 5.3, 3.2, 4.2);
     }
 
-    // 主车体轮廓：Lv.1 圆角矩形 -> Lv.2~4 楔形复合装甲 -> Lv.5 金边八角泰坦车体
+    // 主车体金属光泽渐变
+    const hullGrad = c.createLinearGradient(-15, -12, 16, 12);
+    hullGrad.addColorStop(0, "#86EFAC");
+    hullGrad.addColorStop(0.48, hLv >= 4 ? "#22C55E" : "#38C61D");
+    hullGrad.addColorStop(1, "#15803D");
+
     if (hLv === 1) {
-      roundRectPath(c, -14.2, -9.2, 28.4, 18.4, 4.2);
-      c.fillStyle = "#4BD323";
+      roundRectPath(c, -14.4, -9.4, 28.8, 18.8, 4.2);
+      c.fillStyle = hullGrad;
       c.fill();
       c.stroke();
+
+      roundRectPath(c, -12.6, -5.4, 4.8, 10.8, 1.2);
+      c.fillStyle = "#1E293B";
+      c.fill();
     } else if (hLv <= 4) {
       c.beginPath();
       c.moveTo(-15.5, -8.5);
@@ -561,21 +627,17 @@
       c.lineTo(-9.5, 11.5);
       c.lineTo(-15.5, 8.5);
       c.closePath();
-      c.fillStyle = hLv >= 4 ? "#22C55E" : "#42C820";
+      c.fillStyle = hullGrad;
       c.fill();
       c.stroke();
 
-      // Lv.2+ 侧裙防弹护甲板
-      c.fillStyle = "#15803D";
+      c.fillStyle = "#14532D";
       c.fillRect(-11, -11.2, 21, 2.8);
       c.fillRect(-11, 8.4, 21, 2.8);
 
-      // Lv.4 反应装甲块刻线
-      if (hLv >= 4) {
-        c.strokeStyle = "#14532D";
-        c.lineWidth = 1.3;
-        c.strokeRect(-12, -6.2, 7.5, 12.4);
-      }
+      roundRectPath(c, -13.2, -5.5, 5.0, 11.0, 1.2);
+      c.fillStyle = "#1E293B";
+      c.fill();
     } else {
       // Lv.5 泰坦重甲车体 + 帝皇金边 + 核聚变炉心
       c.beginPath();
@@ -588,22 +650,25 @@
       c.lineTo(-10.0, 13.0);
       c.lineTo(-16.5, 9.5);
       c.closePath();
-      c.fillStyle = "#16A34A";
+      c.fillStyle = hullGrad;
       c.fill();
       c.stroke();
 
       c.strokeStyle = "#FACC15";
-      c.lineWidth = 1.7;
+      c.lineWidth = 1.8;
       c.strokeRect(-12.5, -9.2, 25.0, 18.4);
 
-      // 尾部发光聚变炉心
       c.beginPath();
-      c.arc(-10.5, 0, 3.6, 0, Math.PI * 2);
+      c.arc(-10.5, 0, 4.0, 0, Math.PI * 2);
       c.fillStyle = "#38BDF8";
       c.fill();
       c.lineWidth = 1.2;
       c.strokeStyle = "#0F172A";
       c.stroke();
+      c.beginPath();
+      c.arc(-10.5, 0, 1.8, 0, Math.PI * 2);
+      c.fillStyle = "#FFFBEB";
+      c.fill();
     }
 
     // Buff Lv.3+ 车体四角蓝光圣盾发生器信标柱
@@ -616,7 +681,7 @@
       ];
       for (const [nx, ny] of nodes) {
         c.beginPath();
-        c.arc(nx, ny, 2.5, 0, Math.PI * 2);
+        c.arc(nx, ny, 2.7, 0, Math.PI * 2);
         c.fillStyle = "#38BDF8";
         c.fill();
         c.lineWidth = 1.2;
@@ -631,116 +696,130 @@
     const recoil = tank.recoil || 0;
     c.save();
     c.rotate(tank.ta || 0);
-    c.strokeStyle = "#161616";
+
+    // 炮塔在车体甲板上的投射阴影
+    c.fillStyle = "rgba(15, 23, 42, 0.25)";
+    roundRectPath(c, -8.5 - recoil * 0.3, -6.2, 18, 15, 5.5);
+    c.fill();
+
+    c.strokeStyle = "#0F172A";
     c.lineWidth = 1.85;
 
     // Buff Lv.2+ 右侧红点光学激光测距舱
     if (bLv >= 2) {
-      roundRectPath(c, -1 - recoil * 0.3, 6.2, 10.5, 4.2, 1.5);
+      roundRectPath(c, -1 - recoil * 0.3, 6.4, 10.8, 4.4, 1.5);
       c.fillStyle = "#334155";
       c.fill();
       c.stroke();
       c.beginPath();
-      c.arc(8.8 - recoil * 0.3, 8.3, 1.6, 0, Math.PI * 2);
+      c.arc(8.9 - recoil * 0.3, 8.6, 1.7, 0, Math.PI * 2);
       c.fillStyle = "#FB7185";
       c.fill();
     }
 
+    const steelGrad = c.createLinearGradient(0, -5, 0, 5);
+    steelGrad.addColorStop(0, "#94A3B8");
+    steelGrad.addColorStop(0.5, "#475569");
+    steelGrad.addColorStop(1, "#1E293B");
+
     // 武器炮管分支 (Lv.1 ~ Lv.5)
     if (wLv === 1) {
-      roundRectPath(c, 3 - recoil, -2.6, 19.5, 5.2, 1.5);
-      c.fillStyle = "#42BE1D";
+      roundRectPath(c, 3 - recoil, -2.7, 19.5, 5.4, 1.5);
+      c.fillStyle = steelGrad;
+      c.fill();
+      c.stroke();
+      roundRectPath(c, 20.5 - recoil, -3.6, 3.8, 7.2, 1.1);
+      c.fillStyle = "#1E293B";
       c.fill();
       c.stroke();
     } else if (wLv === 2) {
-      // 加长炮管 + T型双室制退器
-      roundRectPath(c, 3 - recoil, -3.0, 23.5, 6.0, 1.5);
-      c.fillStyle = "#38B016";
+      roundRectPath(c, 3 - recoil, -3.1, 23.5, 6.2, 1.5);
+      c.fillStyle = steelGrad;
       c.fill();
       c.stroke();
-      roundRectPath(c, 23.5 - recoil, -4.8, 5.5, 9.6, 1.5);
-      c.fillStyle = "#475569";
+      c.fillStyle = "#4ADE80";
+      c.fillRect(12 - recoil, -2.5, 2.8, 5.0);
+      roundRectPath(c, 23.5 - recoil, -4.8, 5.6, 9.6, 1.5);
+      c.fillStyle = "#1E293B";
       c.fill();
       c.stroke();
     } else if (wLv === 3) {
-      // 双联装平行速射机炮
-      for (const by of [-4.6, 1.0]) {
-        roundRectPath(c, 4 - recoil, by, 23.5, 3.8, 1.2);
-        c.fillStyle = "#38B016";
+      for (const by of [-4.8, 1.0]) {
+        roundRectPath(c, 4 - recoil, by, 23.8, 3.8, 1.2);
+        c.fillStyle = steelGrad;
         c.fill();
         c.stroke();
-        roundRectPath(c, 24.5 - recoil, by - 0.7, 4.2, 5.2, 1.0);
-        c.fillStyle = "#334155";
+        roundRectPath(c, 24.8 - recoil, by - 0.7, 4.2, 5.2, 1.0);
+        c.fillStyle = "#1E293B";
         c.fill();
         c.stroke();
       }
     } else if (wLv === 4) {
-      // 侧挂高爆导弹副炮舱
-      for (const py of [-10.8, 6.4]) {
-        roundRectPath(c, -3 - recoil * 0.4, py, 13.5, 4.4, 1.4);
+      for (const py of [-11.0, 6.6]) {
+        roundRectPath(c, -3 - recoil * 0.4, py, 13.8, 4.4, 1.4);
         c.fillStyle = "#334155";
         c.fill();
         c.stroke();
         c.fillStyle = "#EF4444";
-        c.fillRect(8.5 - recoil * 0.4, py + 0.9, 2.2, 2.6);
+        c.fillRect(8.6 - recoil * 0.4, py + 0.9, 2.4, 2.6);
       }
-      // 双联加粗金箍主炮
       for (const by of [-5.0, 1.0]) {
-        roundRectPath(c, 4 - recoil, by, 25.0, 4.0, 1.2);
-        c.fillStyle = "#2E9E12";
+        roundRectPath(c, 4 - recoil, by, 25.2, 4.0, 1.2);
+        c.fillStyle = steelGrad;
         c.fill();
         c.stroke();
         c.fillStyle = "#FACC15";
         c.fillRect(13 - recoil, by + 0.4, 3.2, 3.2);
-        roundRectPath(c, 25.5 - recoil, by - 0.8, 4.6, 5.6, 1.1);
-        c.fillStyle = "#1E293B";
+        roundRectPath(c, 25.6 - recoil, by - 0.8, 4.6, 5.6, 1.1);
+        c.fillStyle = "#0F172A";
         c.fill();
         c.stroke();
       }
     } else {
-      // Lv.5 「天启」三联超导电磁轨道炮（发光电弧主轨 + 双翼斜导轨）
-      for (const py of [-11.2, 6.8]) {
-        roundRectPath(c, -2 - recoil * 0.4, py, 16.0, 4.4, 1.5);
+      // Lv.5 「天启」三联超导电磁轨道炮（发光电浆导轨 + 动态电弧）
+      for (const py of [-11.4, 7.0]) {
+        roundRectPath(c, -2 - recoil * 0.4, py, 16.2, 4.4, 1.5);
         c.fillStyle = "#1E293B";
         c.fill();
         c.stroke();
         c.fillStyle = "#38BDF8";
-        c.fillRect(10 - recoil * 0.4, py + 1.0, 3.5, 2.4);
+        c.fillRect(10 - recoil * 0.4, py + 1.0, 3.8, 2.4);
       }
-      // 中央发光电浆导轨
       c.fillStyle = "#38BDF8";
-      c.fillRect(6 - recoil, -2.2, 26.5, 4.4);
-      // 上下钨金磁轨夹臂
-      roundRectPath(c, 5 - recoil, -6.0, 27.5, 3.6, 1.2);
+      c.fillRect(6 - recoil, -2.4, 26.8, 4.8);
+      c.fillStyle = "#E0F2FE";
+      c.fillRect(7 - recoil, -1.0, 25.0, 2.0);
+
+      roundRectPath(c, 5 - recoil, -6.2, 27.8, 3.6, 1.2);
       c.fillStyle = "#E2E8F0";
       c.fill();
       c.stroke();
-      roundRectPath(c, 5 - recoil, 2.4, 27.5, 3.6, 1.2);
+      roundRectPath(c, 5 - recoil, 2.6, 27.8, 3.6, 1.2);
       c.fillStyle = "#E2E8F0";
       c.fill();
       c.stroke();
-      // 金色磁暴线圈环
+
       c.fillStyle = "#FACC15";
-      c.fillRect(15 - recoil, -6.2, 3.2, 12.4);
-      c.fillRect(23 - recoil, -6.2, 3.2, 12.4);
+      c.fillRect(15 - recoil, -6.4, 3.2, 12.8);
+      c.fillRect(23 - recoil, -6.4, 3.2, 12.8);
     }
 
-    // 炮塔主体造型 (随 weaponLv 进化)
+    // 炮塔主体造型（金属高光渐变）
+    const tGrad = c.createLinearGradient(-9, -8, 9, 8);
+    tGrad.addColorStop(0, "#A7F3D0");
+    tGrad.addColorStop(0.52, wLv >= 5 ? "#22C55E" : "#4ADE33");
+    tGrad.addColorStop(1, "#166534");
+
     if (wLv <= 2) {
-      roundRectPath(c, -7.8 - recoil * 0.35, -6.8, 15.6, 13.6, 5.0);
-      c.fillStyle = "#57DF2E";
+      roundRectPath(c, -8.0 - recoil * 0.35, -7.0, 16.0, 14.0, 5.0);
+      c.fillStyle = tGrad;
       c.fill();
       c.stroke();
-      if (wLv === 2) {
-        c.strokeStyle = "#166534";
-        c.lineWidth = 1.3;
-        c.beginPath();
-        c.moveTo(-4, -3);
-        c.lineTo(-4, 3);
-        c.moveTo(-1, -3);
-        c.lineTo(-1, 3);
-        c.stroke();
-      }
+      c.beginPath();
+      c.arc(-2.2 - recoil * 0.35, -1.6, 3.0, 0, Math.PI * 2);
+      c.fillStyle = "#14532D";
+      c.fill();
+      c.stroke();
     } else if (wLv <= 4) {
       c.beginPath();
       c.moveTo(-9.5 - recoil * 0.35, -5.5);
@@ -751,11 +830,15 @@
       c.lineTo(-4.5 - recoil * 0.35, 8.5);
       c.lineTo(-9.5 - recoil * 0.35, 5.5);
       c.closePath();
-      c.fillStyle = "#4ADE80";
+      c.fillStyle = tGrad;
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.arc(2.5 - recoil * 0.35, 0, 2.4, 0, Math.PI * 2);
+      c.fillStyle = "#38BDF8";
       c.fill();
       c.stroke();
     } else {
-      // Lv.5 金边电弧科幻重炮塔
       c.beginPath();
       c.moveTo(-10.5 - recoil * 0.35, -6.0);
       c.lineTo(-4.5 - recoil * 0.35, -9.5);
@@ -765,32 +848,36 @@
       c.lineTo(-4.5 - recoil * 0.35, 9.5);
       c.lineTo(-10.5 - recoil * 0.35, 6.0);
       c.closePath();
-      c.fillStyle = "#16A34A";
+      c.fillStyle = tGrad;
       c.fill();
       c.stroke();
 
       c.beginPath();
-      c.arc(-1 - recoil * 0.35, 0, 3.8, 0, Math.PI * 2);
-      c.fillStyle = "#E0F2FE";
+      c.arc(-1 - recoil * 0.35, 0, 4.0, 0, Math.PI * 2);
+      c.fillStyle = "#38BDF8";
       c.fill();
       c.lineWidth = 1.4;
-      c.strokeStyle = "#0284C7";
+      c.strokeStyle = "#0F172A";
       c.stroke();
+      c.beginPath();
+      c.arc(-1 - recoil * 0.35, 0, 1.8, 0, Math.PI * 2);
+      c.fillStyle = "#FFFBEB";
+      c.fill();
     }
 
     // Buff Lv.4+ 炮塔后部旋转全息雷达盘
     if (bLv >= 4) {
       c.save();
-      c.translate(-6.2 - recoil * 0.35, 0);
+      c.translate(-6.4 - recoil * 0.35, 0);
       c.rotate(nowSec * 4.2);
-      roundRectPath(c, -2.0, -5.6, 4.0, 11.2, 1.6);
+      roundRectPath(c, -2.0, -5.8, 4.0, 11.6, 1.6);
       c.fillStyle = "#E2E8F0";
       c.fill();
       c.lineWidth = 1.4;
       c.strokeStyle = "#0F172A";
       c.stroke();
       c.beginPath();
-      c.arc(0, 0, 1.8, 0, Math.PI * 2);
+      c.arc(0, 0, 1.9, 0, Math.PI * 2);
       c.fillStyle = "#38BDF8";
       c.fill();
       c.restore();
@@ -802,12 +889,15 @@
     if ((tank.shields || 0) > 0) {
       c.save();
       c.rotate(nowSec * 2.1);
+      const sGrad = c.createRadialGradient(0, 0, 12, 0, 0, 25);
+      sGrad.addColorStop(0, "rgba(56, 189, 248, 0.03)");
+      sGrad.addColorStop(1, tank.shields >= 2 ? "rgba(14, 165, 233, 0.34)" : "rgba(56, 189, 248, 0.24)");
       c.beginPath();
-      c.arc(0, 0, 24.5, 0, Math.PI * 2);
-      c.fillStyle = tank.shields >= 2 ? "rgba(56, 189, 248, 0.25)" : "rgba(56, 189, 248, 0.15)";
+      c.arc(0, 0, 25, 0, Math.PI * 2);
+      c.fillStyle = sGrad;
       c.fill();
-      c.lineWidth = tank.shields >= 2 ? 2.8 : 2.1;
-      c.setLineDash([8, 4]);
+      c.lineWidth = tank.shields >= 2 ? 2.8 : 2.2;
+      c.setLineDash([9, 4]);
       c.strokeStyle = tank.shields >= 2 ? "#0EA5E9" : "#0284C7";
       c.stroke();
       c.restore();
@@ -815,18 +905,22 @@
 
     if (bLv >= 5) {
       const droneAng = tank.droneAngle !== undefined ? tank.droneAngle : nowSec * 2.8;
-      const dx = Math.cos(droneAng) * 32;
-      const dy = Math.sin(droneAng) * 32;
+      const dx = Math.cos(droneAng) * 33;
+      const dy = Math.sin(droneAng) * 33;
       c.save();
       c.translate(dx, dy);
       c.rotate(tank.droneAim !== undefined ? tank.droneAim : droneAng + Math.PI * 0.5);
 
-      // 浮游僚机双翼与等离子核心
       c.beginPath();
-      c.moveTo(8, 0);
-      c.lineTo(-5, -7);
+      c.arc(0, 0, 9.5, 0, Math.PI * 2);
+      c.fillStyle = "rgba(56, 189, 248, 0.22)";
+      c.fill();
+
+      c.beginPath();
+      c.moveTo(8.5, 0);
+      c.lineTo(-5.2, -7.2);
       c.lineTo(-2.5, 0);
-      c.lineTo(-5, 7);
+      c.lineTo(-5.2, 7.2);
       c.closePath();
       c.fillStyle = "#38BDF8";
       c.fill();
@@ -835,18 +929,27 @@
       c.stroke();
 
       c.beginPath();
-      c.arc(1, 0, 2.3, 0, Math.PI * 2);
+      c.arc(1.2, 0, 2.3, 0, Math.PI * 2);
       c.fillStyle = "#FEF08A";
       c.fill();
       c.restore();
     }
 
     if (showLabel) {
-      c.font = '700 15px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      const label = "你";
+      c.font = '800 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      const pw = c.measureText(label).width + 12;
+      const ph = 18;
+      roundRectPath(c, -pw * 0.5, -27 - ph, pw, ph, 9);
+      c.fillStyle = "rgba(15, 23, 42, 0.85)";
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = "#4ADE80";
+      c.stroke();
       c.textAlign = "center";
-      c.textBaseline = "bottom";
-      c.fillStyle = "#15803D";
-      c.fillText("你", 0, -25);
+      c.textBaseline = "middle";
+      c.fillStyle = "#FFFBEB";
+      c.fillText(label, 0, -27 - ph * 0.5 + 0.5);
     }
 
     c.restore();
@@ -1365,6 +1468,9 @@
     pausedForArmory = false;
     stageCoinsEarned = 0;
     stageKills = 0;
+    if (hooks && hooks.clearBattlefieldDecals) {
+      hooks.clearBattlefieldDecals();
+    }
 
     buildStageBattlefield(currentStageDef);
 
@@ -2285,7 +2391,7 @@
     }
   }
 
-  // ==================== 战场与 Boss 高威慑力渲染 ====================
+  // ==================== 战场敌军兵种专属差异化建模与高威慑力 Boss 渲染 ====================
   function drawEnemyTank(c, e, nowSec) {
     if (e.isBoss) {
       drawBossEntity(c, e, nowSec);
@@ -2293,79 +2399,212 @@
     }
 
     const pal = e.palette;
+    const scale = e.radius / TANK_RADIUS;
+    const trackPhase =
+      hooks && hooks.recordTankTread
+        ? hooks.recordTankTread(e.id, e.x, e.y, e.ba, 10.6 * scale, 4.6 * scale)
+        : nowSec * 12;
+
     if (e.laserSight && player && player.hp > 0) {
       c.save();
-      c.strokeStyle = "rgba(139, 92, 246, 0.34)";
-      c.lineWidth = 1.5;
-      c.setLineDash([5, 5]);
+      c.strokeStyle = "rgba(139, 92, 246, 0.20)";
+      c.lineWidth = 4.2;
       c.beginPath();
       c.moveTo(e.x, e.y);
-      c.lineTo(e.x + Math.cos(e.ta) * 320, e.y + Math.sin(e.ta) * 320);
+      c.lineTo(e.x + Math.cos(e.ta) * 340, e.y + Math.sin(e.ta) * 340);
+      c.stroke();
+
+      c.strokeStyle = "rgba(167, 139, 250, 0.72)";
+      c.lineWidth = 1.6;
+      c.setLineDash([6, 5]);
       c.stroke();
       c.restore();
     }
 
     c.save();
     c.translate(e.x, e.y);
-    const scale = e.radius / TANK_RADIUS;
     c.scale(scale, scale);
 
+    // 敌坦接地投影
+    c.save();
+    c.translate(3.2, 4.2);
+    c.rotate(e.ba);
+    roundRectPath(c, -16.5, -14.2, 33, 28.4, 5);
+    c.fillStyle = "rgba(15, 23, 42, 0.25)";
+    c.fill();
+    c.restore();
+
+    // ---------- 1. 差异化敌军装甲车体与滚动履带 ----------
     c.save();
     c.rotate(e.ba);
-    c.lineWidth = 1.9;
-    c.strokeStyle = "#181818";
-    for (const ty of [-13.8, 8.2]) {
-      roundRectPath(c, -16, ty, 31, 5.6, 2.4);
-      c.fillStyle = pal.track;
+    c.lineWidth = 1.85;
+    c.strokeStyle = "#0F172A";
+
+    const shift = ((trackPhase % 5.5) + 5.5) % 5.5;
+    for (const ty of [-14.0, 8.2]) {
+      roundRectPath(c, -16.2, ty, 32.4, 5.8, 2.4);
+      c.fillStyle = "#27272A";
+      c.fill();
+      c.stroke();
+
+      c.save();
+      roundRectPath(c, -15.2, ty + 0.6, 30.4, 4.6, 1.8);
+      c.clip();
+      c.fillStyle = "#52525B";
+      for (let gx = -18 + shift; gx <= 16; gx += 5.5) {
+        c.fillRect(gx, ty + 0.6, 2.1, 4.6);
+      }
+      c.restore();
+    }
+
+    // 重装铁卫专属：车首重型破城推土铲
+    if (e.kind === "juggernaut") {
+      roundRectPath(c, 13.0, -13.2, 5.8, 26.4, 1.8);
+      c.fillStyle = "#94A3B8";
       c.fill();
       c.stroke();
     }
-    roundRectPath(c, -14.2, -9.2, 28.4, 18.4, 4.2);
-    c.fillStyle = pal.body;
+
+    // 疾风突击坦专属：尾部双涡轮橙光喷口
+    if (e.kind === "striker") {
+      for (const jy of [-5.2, 5.2]) {
+        c.fillStyle = "#FB923C";
+        c.beginPath();
+        c.moveTo(-15, jy - 2);
+        c.lineTo(-22 - Math.sin(nowSec * 32) * 2.5, jy);
+        c.lineTo(-15, jy + 2);
+        c.closePath();
+        c.fill();
+      }
+    }
+
+    const hGrad = c.createLinearGradient(-15, -10, 15, 10);
+    hGrad.addColorStop(0, pal.turret);
+    hGrad.addColorStop(0.55, pal.body);
+    hGrad.addColorStop(1, pal.detail);
+
+    c.beginPath();
+    c.moveTo(-14.6, -8.2);
+    c.lineTo(-10.5, -10.2);
+    c.lineTo(12.2, -9.8);
+    c.lineTo(15.2, -6.5);
+    c.lineTo(15.2, 6.5);
+    c.lineTo(12.2, 9.8);
+    c.lineTo(-10.5, 10.2);
+    c.lineTo(-14.6, 8.2);
+    c.closePath();
+    c.fillStyle = hGrad;
     c.fill();
     c.stroke();
-    c.restore();
 
-    const rec = e.recoil || 0;
-    c.save();
-    c.rotate(e.ta);
-    c.lineWidth = 1.9;
-    c.strokeStyle = "#181818";
-    if (e.spread === 3) {
-      for (const by of [-4.2, 0.8]) {
-        roundRectPath(c, 3 - rec, by, 18.5, 3.6, 1.2);
-        c.fillStyle = pal.barrel;
+    // 三联散射车专属：车尾双高压赤红燃料罐
+    if (e.kind === "pyro") {
+      for (const fy of [-5.2, 1.4]) {
+        roundRectPath(c, -13.6, fy, 6.2, 3.8, 1.6);
+        c.fillStyle = "#EF4444";
         c.fill();
         c.stroke();
       }
     } else {
-      roundRectPath(c, 3 - rec, -2.6, 19.5, 5.2, 1.5);
-      c.fillStyle = pal.barrel;
+      roundRectPath(c, -12.8, -5.2, 4.8, 10.4, 1.2);
+      c.fillStyle = "#1E293B";
+      c.fill();
+    }
+
+    // 猩红敌军战术车头灯
+    for (const ly of [-6.0, 6.0]) {
+      c.fillStyle = "#F87171";
+      c.beginPath();
+      c.arc(13.8, ly, 1.4, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+
+    // ---------- 2. 差异化敌军炮塔与火炮 ----------
+    const rec = e.recoil || 0;
+    c.save();
+    c.rotate(e.ta);
+    c.fillStyle = "rgba(15, 23, 42, 0.24)";
+    roundRectPath(c, -7.2 - rec * 0.3, -5.2, 16, 13.8, 5);
+    c.fill();
+
+    c.lineWidth = 1.85;
+    c.strokeStyle = "#0F172A";
+    if (e.spread === 3) {
+      for (const by of [-4.6, 0.8]) {
+        roundRectPath(c, 3 - rec, by, 19.2, 3.8, 1.2);
+        c.fillStyle = "#475569";
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#FACC15";
+        c.fillRect(16 - rec, by + 0.5, 3.0, 2.8);
+      }
+    } else if (e.kind === "sniper") {
+      roundRectPath(c, 3 - rec, -2.4, 24.5, 4.8, 1.4);
+      c.fillStyle = "#334155";
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#C084FC";
+      c.fillRect(10 - rec, -1.2, 13, 2.4);
+    } else {
+      roundRectPath(c, 3 - rec, -2.7, 19.5, 5.4, 1.5);
+      c.fillStyle = "#475569";
+      c.fill();
+      c.stroke();
+      roundRectPath(c, 20.5 - rec, -3.6, 3.8, 7.2, 1.1);
+      c.fillStyle = "#1E293B";
       c.fill();
       c.stroke();
     }
-    roundRectPath(c, -7.5 - rec * 0.35, -6.5, 15, 13, 5.2);
-    c.fillStyle = pal.turret;
+
+    const tGrad = c.createLinearGradient(-8, -7, 8, 7);
+    tGrad.addColorStop(0, pal.turret);
+    tGrad.addColorStop(0.6, pal.body);
+    tGrad.addColorStop(1, pal.detail);
+
+    roundRectPath(c, -7.8 - rec * 0.35, -6.8, 15.6, 13.6, 4.8);
+    c.fillStyle = tGrad;
     c.fill();
+    c.stroke();
+
+    // 敌坦猩红光学观瞄镜
+    c.beginPath();
+    c.arc(3.0 - rec * 0.35, 0, 2.1, 0, Math.PI * 2);
+    c.fillStyle = "#FB7185";
+    c.fill();
+    c.lineWidth = 1.0;
     c.stroke();
     c.restore();
 
     if (e.shields > 0) {
+      c.save();
+      c.rotate(-nowSec * 2.0);
       c.beginPath();
-      c.arc(0, 0, 22, 0, Math.PI * 2);
+      c.arc(0, 0, 22.5, 0, Math.PI * 2);
+      c.fillStyle = "rgba(56, 189, 248, 0.16)";
+      c.fill();
       c.strokeStyle = "#38BDF8";
       c.lineWidth = 2.2;
+      c.setLineDash([8, 4]);
       c.stroke();
+      c.restore();
     }
     c.restore();
 
-    // 敌坦头顶微型血条
-    if (e.hp < e.maxHp || e.maxHp >= 4) {
-      const bw = 32;
-      c.fillStyle = "rgba(0,0,0,0.65)";
-      c.fillRect(e.x - bw / 2, e.y - e.radius - 11, bw, 4.5);
-      c.fillStyle = "#EF4444";
-      c.fillRect(e.x - bw / 2 + 0.8, e.y - e.radius - 10.2, Math.max(0, (bw - 1.6) * (e.hp / e.maxHp)), 3);
+    // 敌坦头顶精致装甲血条
+    if (e.hp < e.maxHp || e.maxHp >= 3.5) {
+      const bw = 34;
+      const bx = e.x - bw * 0.5;
+      const by = e.y - e.radius - 12;
+      roundRectPath(c, bx, by, bw, 5.5, 2.5);
+      c.fillStyle = "rgba(15, 23, 42, 0.78)";
+      c.fill();
+      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+      if (ratio > 0) {
+        roundRectPath(c, bx + 1, by + 1, (bw - 2) * ratio, 3.5, 1.8);
+        c.fillStyle = ratio > 0.45 ? "#F97316" : "#EF4444";
+        c.fill();
+      }
     }
   }
 
@@ -2373,26 +2612,46 @@
     const sprites = BOSS_SPRITES[boss.spriteKey] || BOSS_SPRITES.crusher;
     const sz = boss.renderSize || 92;
 
-    // 1. 冲锋预警红毯线 / 电磁蓄力狙击束
+    if (hooks && hooks.recordTankTread) {
+      hooks.recordTankTread(boss.id, boss.x, boss.y, boss.ba, boss.radius * 0.72, 7.6);
+    }
+
+    // 1. 冲锋动态箭头预警红毯带 / 电磁蓄力双层激光束
     if (boss.state === "charge_windup") {
       c.save();
-      c.strokeStyle = "rgba(239, 68, 68, 0.42)";
-      c.lineWidth = boss.radius * 1.75;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(boss.x, boss.y);
-      c.lineTo(boss.x + Math.cos(boss.chargeAngle) * 380, boss.y + Math.sin(boss.chargeAngle) * 380);
-      c.stroke();
+      c.translate(boss.x, boss.y);
+      c.rotate(boss.chargeAngle);
+      const laneW = boss.radius * 1.7;
+      const laneGrad = c.createLinearGradient(0, 0, 400, 0);
+      laneGrad.addColorStop(0, "rgba(239, 68, 68, 0.46)");
+      laneGrad.addColorStop(1, "rgba(239, 68, 68, 0.04)");
+      c.fillStyle = laneGrad;
+      c.fillRect(0, -laneW * 0.5, 400, laneW);
+
+      c.strokeStyle = "rgba(254, 240, 138, 0.75)";
+      c.lineWidth = 2.4;
+      const scroll = (nowSec * 180) % 42;
+      for (let ax = 24 + scroll; ax < 370; ax += 42) {
+        c.beginPath();
+        c.moveTo(ax - 10, -laneW * 0.32);
+        c.lineTo(ax + 4, 0);
+        c.lineTo(ax - 10, laneW * 0.32);
+        c.stroke();
+      }
       c.restore();
     } else if (boss.state === "rail_lock") {
       c.save();
       const blink = Math.sin(nowSec * 38) > 0;
-      c.strokeStyle = blink ? "rgba(56, 189, 248, 0.9)" : "rgba(239, 68, 68, 0.9)";
-      c.lineWidth = 3.2;
-      c.setLineDash([10, 5]);
+      c.strokeStyle = blink ? "rgba(56, 189, 248, 0.28)" : "rgba(244, 63, 94, 0.28)";
+      c.lineWidth = 9.0;
       c.beginPath();
       c.moveTo(boss.x, boss.y);
-      c.lineTo(boss.x + Math.cos(boss.ta) * 900, boss.y + Math.sin(boss.ta) * 900);
+      c.lineTo(boss.x + Math.cos(boss.ta) * 920, boss.y + Math.sin(boss.ta) * 920);
+      c.stroke();
+
+      c.strokeStyle = blink ? "#38BDF8" : "#F43F5E";
+      c.lineWidth = 2.8;
+      c.setLineDash([12, 5]);
       c.stroke();
       c.restore();
     }
@@ -2400,26 +2659,29 @@
     c.save();
     c.translate(boss.x, boss.y);
 
-    // 底部威慑暗影与狂暴二阶段能量光环
+    // 巨兽立体落地重影与狂暴二阶段烈焰光环
     c.beginPath();
-    c.arc(0, 4, boss.radius + 8, 0, Math.PI * 2);
-    c.fillStyle = "rgba(0, 0, 0, 0.18)";
+    c.arc(5, 6, boss.radius + 9, 0, Math.PI * 2);
+    c.fillStyle = "rgba(15, 23, 42, 0.30)";
     c.fill();
 
     if (boss.enraged) {
-      const pulseR = boss.radius + 12 + Math.sin(nowSec * 8) * 3.5;
+      const pulseR = boss.radius + 13 + Math.sin(nowSec * 8.5) * 3.8;
+      const rGrad = c.createRadialGradient(0, 0, boss.radius * 0.6, 0, 0, pulseR);
+      rGrad.addColorStop(0, "rgba(220, 38, 38, 0.04)");
+      rGrad.addColorStop(1, "rgba(239, 68, 68, 0.28)");
       c.beginPath();
       c.arc(0, 0, pulseR, 0, Math.PI * 2);
-      c.fillStyle = "rgba(220, 38, 38, 0.16)";
+      c.fillStyle = rGrad;
       c.fill();
-      c.lineWidth = 2.6;
+      c.lineWidth = 2.8;
       c.setLineDash([10, 6]);
       c.strokeStyle = "#EF4444";
       c.stroke();
       c.setLineDash([]);
     }
 
-    // 绘制巨型 Boss 底盘 SVG（冥蛛附带机械节肢律动）
+    // 绘制巨型 Boss 底盘 SVG
     c.save();
     const spiderStride = boss.spriteKey === "arachnid" ? Math.sin(nowSec * 11) * 0.065 : 0;
     c.rotate(boss.ba + spiderStride);
@@ -2434,7 +2696,7 @@
     }
     c.restore();
 
-    // 绘制巨型 Boss 独立旋转重炮塔 SVG（含开火后坐力）
+    // 绘制巨型 Boss 独立旋转重炮塔 SVG
     c.save();
     c.rotate(boss.ta);
     const rec = boss.recoil || 0;
@@ -2449,10 +2711,10 @@
       c.save();
       c.rotate(-nowSec * 2.5);
       c.beginPath();
-      c.arc(0, 0, boss.radius + 11, 0, Math.PI * 2);
-      c.fillStyle = "rgba(56, 189, 248, 0.22)";
+      c.arc(0, 0, boss.radius + 12, 0, Math.PI * 2);
+      c.fillStyle = "rgba(56, 189, 248, 0.24)";
       c.fill();
-      c.lineWidth = 3.0;
+      c.lineWidth = 3.2;
       c.setLineDash([12, 5]);
       c.strokeStyle = "#38BDF8";
       c.stroke();
@@ -2462,87 +2724,33 @@
     c.restore();
   }
 
-  function render(ctx, nowMs) {
+  function render(ctx, nowMs, dt = 0.016) {
     if (!active || !hooks) return;
     const nowSec = nowMs / 1000;
 
-    ctx.fillStyle = "#EFEFEF";
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.032)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let gx = CELL_SIZE; gx < ARENA_W; gx += CELL_SIZE) {
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, ARENA_H);
+    if (hooks.drawGroundLayer) {
+      hooks.drawGroundLayer(ctx, dt);
+    } else {
+      ctx.fillStyle = "#E2E8F0";
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
     }
-    for (let gy = CELL_SIZE; gy < ARENA_H; gy += CELL_SIZE) {
-      ctx.moveTo(0, gy);
-      ctx.lineTo(ARENA_W, gy);
-    }
-    ctx.stroke();
 
     hooks.drawTerrainLayer(ctx, nowSec, waterCells, crates, barrels, powerups);
 
-    // 迷宫墙壁
-    ctx.strokeStyle = "#1E1E1E";
-    ctx.lineCap = "square";
-    ctx.lineJoin = "miter";
-    for (const [x1, y1, x2, y2] of walls) {
-      const isBorder =
-        (x1 === 0 && x2 === 0) ||
-        (y1 === 0 && y2 === 0) ||
-        (x1 === ARENA_W && x2 === ARENA_W) ||
-        (y1 === ARENA_H && y2 === ARENA_H);
-      ctx.lineWidth = isBorder ? 5.0 : 3.8;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
+    if (hooks.drawWallsLayer) {
+      hooks.drawWallsLayer(ctx, walls);
     }
-    ctx.lineWidth = 5.0;
-    ctx.strokeRect(1.5, 1.5, ARENA_W - 3.0, ARENA_H - 3.0);
 
-    // 炮弹渲染（区分电浆磁轨弹、僚机脉冲弹、剧毒弹与重型Boss炮弹）
+    // 高精度流光曳光弹幕渲染
     for (const b of bullets) {
-      ctx.save();
-      if (b.style === "rail" || b.style === "boss_rail") {
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius + 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = b.ownerType === "player" ? "rgba(56, 189, 248, 0.35)" : "rgba(239, 68, 68, 0.35)";
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = b.ownerType === "player" ? "#0284C7" : "#DC2626";
-        ctx.fill();
-      } else if (b.style === "drone") {
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = "#0EA5E9";
-        ctx.fill();
-      } else if (b.style === "venom") {
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = "#10B981";
-        ctx.fill();
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = "#064E3B";
-        ctx.stroke();
-      } else if (b.style === "boss_heavy") {
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = "#DC2626";
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = "#18181B";
-        ctx.stroke();
+      if (hooks.drawProjectile) {
+        hooks.drawProjectile(ctx, b);
       } else {
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
         ctx.fillStyle = "#141414";
         ctx.fill();
       }
-      ctx.restore();
     }
 
     // 玩家激光瞄准线（含装备 Buff 核心自带或战场激光道具）
@@ -2555,29 +2763,38 @@
         const my = player.y + Math.sin(player.ta) * (TANK_RADIUS + 10);
         if (mode === 1) {
           ctx.save();
-          ctx.strokeStyle = "rgba(225, 29, 72, 0.55)";
-          ctx.lineWidth = 1.7;
-          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.22)";
+          ctx.lineWidth = 4.2;
           ctx.beginPath();
           ctx.moveTo(mx, my);
-          ctx.lineTo(mx + Math.cos(player.ta) * 230, my + Math.sin(player.ta) * 230);
+          ctx.lineTo(mx + Math.cos(player.ta) * 240, my + Math.sin(player.ta) * 240);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(225, 29, 72, 0.72)";
+          ctx.lineWidth = 1.7;
+          ctx.setLineDash([6, 5]);
           ctx.stroke();
           ctx.restore();
         } else if (hooks.traceLaserCustom) {
           const pts = hooks.traceLaserCustom(mx, my, player.ta, walls, crates);
           ctx.save();
-          ctx.strokeStyle = "rgba(225, 29, 72, 0.72)";
-          ctx.lineWidth = 1.9;
-          ctx.setLineDash([6, 5]);
-          ctx.beginPath();
-          ctx.moveTo(pts[0][0], pts[0][1]);
-          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.24)";
+          c_drawPoly(ctx, pts);
+          ctx.lineWidth = 4.6;
           ctx.stroke();
+          ctx.strokeStyle = "rgba(225, 29, 72, 0.85)";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([7, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const ep = pts[pts.length - 1];
+          ctx.fillStyle = "#FB7185";
+          ctx.beginPath();
+          ctx.arc(ep[0], ep[1], 3.2, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
       }
 
-      // 受击短暂闪烁保护提示
       if (nowSec < player.invulnUntil && Math.floor(nowSec * 20) % 2 === 0) {
         ctx.save();
         ctx.globalAlpha = 0.55;
@@ -2588,12 +2805,17 @@
       }
     }
 
-    // 敌军与 Boss 渲染
     for (const en of enemies) {
       drawEnemyTank(ctx, en, nowSec);
     }
 
-    hooks.drawBushesLayer(ctx, player && player.hp > 0 ? player : null, bushCells);
+    hooks.drawBushesLayer(ctx, player && player.hp > 0 ? player : null, bushCells, nowSec);
+  }
+
+  function c_drawPoly(c, pts) {
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
   }
 
   // ==================== UI 面板与实时改装预览台更新 ====================
@@ -2957,10 +3179,9 @@
     if (hooks) hooks.showToast(`已重置改装并全额返还 💰 ${refunded} 战功币`);
   }
 
-  // 实时绘制改装厂中的动态进化战车预览画布
+  // 实时绘制改装厂中的动态进化战车全息预览转盘
   function renderPreviewCanvases(nowMs) {
     const nowSec = nowMs / 1000;
-    // 改装厂弹窗上的高清实时变形预览台
     const armoryModal = document.getElementById("armoryModal");
     if (armoryModal && !armoryModal.classList.contains("hidden")) {
       const uc = document.getElementById("upgradePreviewCanvas");
@@ -2968,16 +3189,38 @@
         const uctx = uc.getContext("2d");
         uctx.clearRect(0, 0, uc.width, uc.height);
 
-        // 战车展台圆盘刻度环
         uctx.save();
-        uctx.translate(uc.width * 0.5, uc.height * 0.54);
+        uctx.translate(uc.width * 0.5, uc.height * 0.53);
+
+        // 全息机库金属圆盘与反向双层刻度环
+        const padGrad = uctx.createRadialGradient(0, 0, 12, 0, 0, 82);
+        padGrad.addColorStop(0, "rgba(34, 197, 94, 0.16)");
+        padGrad.addColorStop(0.7, "rgba(15, 23, 42, 0.06)");
+        padGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+        uctx.fillStyle = padGrad;
+        uctx.beginPath();
+        uctx.arc(0, 0, 82, 0, Math.PI * 2);
+        uctx.fill();
+
+        uctx.save();
+        uctx.rotate(nowSec * 0.45);
         uctx.beginPath();
         uctx.arc(0, 0, 74, 0, Math.PI * 2);
-        uctx.strokeStyle = "rgba(22, 163, 74, 0.22)";
+        uctx.strokeStyle = "rgba(22, 163, 74, 0.35)";
         uctx.lineWidth = 2;
-        uctx.setLineDash([6, 6]);
+        uctx.setLineDash([8, 6]);
         uctx.stroke();
-        uctx.setLineDash([]);
+        uctx.restore();
+
+        uctx.save();
+        uctx.rotate(-nowSec * 0.3);
+        uctx.beginPath();
+        uctx.arc(0, 0, 62, 0, Math.PI * 2);
+        uctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+        uctx.lineWidth = 1.4;
+        uctx.setLineDash([4, 8]);
+        uctx.stroke();
+        uctx.restore();
 
         const previewLevels = {
           weaponLv: saveData.weaponLv,
@@ -2990,7 +3233,7 @@
         }
         const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
 
-        uctx.scale(2.15, 2.15);
+        uctx.scale(2.2, 2.2);
         drawEvolvedPlayerTank(
           uctx,
           {
