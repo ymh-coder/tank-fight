@@ -75,19 +75,33 @@ def open_standalone_window(url):
     webbrowser.open(url)
 
 
+DEFAULT_CLOUD_HOST = "tank-fight-online.onrender.com"
+
+
 def main():
     parser = argparse.ArgumentParser(description="坦克大战跨平台联机启动器")
     parser.add_argument("--port", type=int, default=8765, help="联机服务端口 (默认 8765)")
-    parser.add_argument("--join", type=str, default="", help="直接连接远程房主 IP:端口")
+    parser.add_argument("--cloud", action="store_true", help="直接以独立桌面窗口打开 Render 公网联机版")
+    parser.add_argument("--join", type=str, default="", help="直接连接远程房主域名或 IP:端口")
     parser.add_argument("--room", type=str, default="", help="指定加入的 4 位房间号")
     parser.add_argument("--server-only", action="store_true", help="仅启动联机服务器（不弹窗）")
     args = parser.parse_args()
 
+    # 情况0：直接以原生桌面应用窗口打开已部署的公网云端服务器
+    if args.cloud:
+        room_q = f"?room={args.room}" if args.room else ""
+        cloud_url = f"https://{DEFAULT_CLOUD_HOST}/{room_q}"
+        print(f"正在打开公网联机桌面窗口: {cloud_url}")
+        open_standalone_window(cloud_url)
+        return
+
     # 情况1：直接作为客户端加入好友主机
     if args.join:
-        host_part = args.join if ":" in args.join else f"{args.join}:{args.port}"
+        is_domain = any(c.isalpha() for c in args.join) and not args.join.startswith("localhost")
+        scheme = "https" if is_domain and ":" not in args.join else "http"
+        host_part = args.join if (":" in args.join or is_domain) else f"{args.join}:{args.port}"
         room_q = f"?room={args.room}" if args.room else ""
-        target_url = f"http://{host_part}/{room_q}"
+        target_url = f"{scheme}://{host_part}/{room_q}"
         print(f"正在连接远程房间: {target_url}")
         open_standalone_window(target_url)
         return
