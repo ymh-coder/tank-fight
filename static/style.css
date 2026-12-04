@@ -1,0 +1,481 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background-color: #ffffff;
+  color: #161616;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-shell {
+   --arena-dim: min(76vh, 88vw, 720px);
+  width: var(--arena-dim);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* ==================== 顶部栏 ==================== */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  height: 46px;
+}
+
+.game-title {
+  font-size: 26px;
+  font-weight: 800;
+  color: #111111;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+
+.room-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.room-code-btn {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  font-weight: 700;
+  color: #161616;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 4px;
+  transition: background-color 0.15s ease;
+  font-family: inherit;
+}
+
+.room-code-btn:hover {
+  background-color: #f2f4f5;
+}
+
+.invite-btn {
+  background-color: #ffffff;
+  color: #161616;
+  border: 2px solid #229a29;
+  padding: 4px 13px;
+  font-size: 17px;
+  font-weight: 600;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  line-height: 1.25;
+}
+
+.invite-btn:hover {
+  background-color: #eefbee;
+}
+
+.invite-btn:active {
+  transform: scale(0.97);
+}
+
+/* ==================== 竞技场画布 ==================== */
+.arena-wrapper {
+  position: relative;
+  width: var(--arena-dim);
+  height: var(--arena-dim);
+  background-color: #efefef;
+}
+
+#gameCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+/* 单人引导浮条 */
+.solo-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1.5px solid #222222;
+  border-radius: 6px;
+  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  z-index: 10;
+}
+
+.banner-action-btn {
+  border: 1.5px solid #333333;
+  background: #ffffff;
+  color: #161616;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.banner-action-btn.primary {
+  border-color: #229a29;
+  background: #229a29;
+  color: #ffffff;
+}
+
+.banner-action-btn:hover {
+  opacity: 0.9;
+}
+
+/* 回合结算提示 */
+.round-toast {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(22, 22, 22, 0.86);
+  color: #ffffff;
+  padding: 10px 24px;
+  border-radius: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+/* ==================== 房间与联机管理弹窗 ==================== */
+.room-modal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  left: 10px;
+  max-width: 520px;
+  margin-left: auto;
+  background: rgba(255, 255, 255, 0.98);
+  border: 2px solid #1e1e1e;
+  border-radius: 6px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  z-index: 25;
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 10px;
+}
+
+.modal-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #111111;
+}
+
+.icon-close-btn {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: #555;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.icon-close-btn:hover {
+  background: #f0f0f0;
+  color: #111;
+}
+
+.modal-section {
+  margin-bottom: 11px;
+}
+
+.modal-section:last-child {
+  margin-bottom: 0;
+}
+
+.modal-section.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 10px;
+}
+
+.section-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #444444;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.invite-copy-row,
+.join-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.text-input {
+  border: 1.5px solid #cccccc;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: #161616;
+  outline: none;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.text-input:focus {
+  border-color: #229a29;
+}
+
+.text-input.readonly {
+  flex: 1;
+  background: #f7f8fa;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.small-input {
+  width: 88px;
+}
+
+.flex-input {
+  flex: 1;
+  min-width: 110px;
+}
+
+.solid-green-btn {
+  background: #229a29;
+  color: #ffffff;
+  border: 1.5px solid #229a29;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.solid-green-btn:hover {
+  background: #1c8422;
+}
+
+.outline-btn {
+  background: #ffffff;
+  color: #161616;
+  border: 1.5px solid #222222;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.outline-btn:hover {
+  background: #f3f4f6;
+}
+
+.hint-subtext {
+  font-size: 11.5px;
+  color: #666666;
+  margin-top: 4px;
+}
+
+.btn-group {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.seg-btn,
+.mini-btn {
+  background: #ffffff;
+  border: 1.5px solid #cccccc;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #222222;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.seg-btn.active {
+  border-color: #229a29;
+  background: #eefbee;
+  color: #167a1c;
+}
+
+.mini-btn:hover,
+.seg-btn:hover {
+  border-color: #666666;
+}
+
+.mini-btn.danger {
+  color: #c93b2b;
+  border-color: #e6b8b3;
+}
+
+.ping-badge {
+  font-weight: 600;
+  font-size: 11.5px;
+  color: #229a29;
+}
+
+.player-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f7f8fa;
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 12.5px;
+}
+
+.player-badge-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #1e1e1e;
+  display: inline-block;
+}
+
+.player-meta {
+  color: #666666;
+  font-size: 12px;
+}
+
+/* ==================== 底部计分板与提示 ==================== */
+.bottom-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 12px;
+  gap: 8px;
+}
+
+.scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  min-height: 36px;
+  flex-wrap: wrap;
+}
+
+.score-unit {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.side-tank-svg {
+  width: 48px;
+  height: 26px;
+  display: block;
+}
+
+.score-num {
+  font-size: 27px;
+  font-weight: 800;
+  color: #111111;
+  line-height: 1;
+}
+
+.mode-divider {
+  font-size: 20px;
+  font-weight: 700;
+  color: #161616;
+  margin: 0 14px;
+}
+
+.controls-hint {
+  font-size: 16px;
+  font-weight: 500;
+  color: #4a4a4a;
+  letter-spacing: 0.4px;
+}
+
+/* ==================== 顶部复制成功轻提示 ==================== */
+.copy-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e1e1e;
+  color: #ffffff;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  z-index: 100;
+  transition: opacity 0.2s ease;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  .modal-section.two-col {
+    grid-template-columns: 1fr;
+  }
+  .join-row {
+    flex-wrap: wrap;
+  }
+  .game-title {
+    font-size: 21px;
+  }
+  .room-code-btn {
+    font-size: 16px;
+  }
+  .invite-btn {
+    font-size: 14px;
+    padding: 3px 9px;
+  }
+}

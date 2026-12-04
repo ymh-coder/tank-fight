@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>坦克大战</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部栏：严格对齐竞技场左右边缘 -->
+    <header class="top-bar">
+      <h1 class="game-title">坦克大战</h1>
+      <div class="room-controls">
+        <button id="roomCodeBtn" class="room-code-btn" title="点击切换房间或联机设置">
+          房间 <span id="roomCodeText">----</span>
+        </button>
+        <button id="inviteBtn" class="invite-btn">邀请好友</button>
+      </div>
+    </header>
+
+    <!-- 正方形竞技场容器 -->
+    <main class="arena-wrapper" id="arenaWrapper">
+      <canvas id="gameCanvas" width="720" height="720"></canvas>
+
+      <!-- 单人进入时的轻量级快捷引导条（满2辆坦克后自动隐藏，保持画面纯净） -->
+      <div id="soloBanner" class="solo-banner hidden">
+        <span>等待好友加入（最多 5 人）</span>
+        <button id="quick2v2Btn" class="banner-action-btn primary">开启 2v2 对战 (AI补位)</button>
+        <button id="quickFfaBtn" class="banner-action-btn">5人混战 (AI补位)</button>
+      </div>
+
+      <!-- 回合胜负轻量提示 -->
+      <div id="roundToast" class="round-toast hidden"></div>
+
+      <!-- 邀请好友 & 房间联机设置浮层 -->
+      <div id="roomModal" class="room-modal hidden">
+        <div class="modal-header">
+          <span class="modal-title">房间与多人联机设置（最多 5 人）</span>
+          <button id="closeModalBtn" class="icon-close-btn" aria-label="关闭">✕</button>
+        </div>
+
+        <!-- 免费公网云服务器状态与线路选择（云端独立 Web 部署模式下自动隐藏） -->
+        <div id="mqttClusterSection" class="modal-section">
+          <div class="section-label">
+            <span>免费公网云服务器线路（异地跨网输入同一 4 位房间号即可联机）</span>
+            <span id="cloudStatusBadge" class="ping-badge">连接公网服中...</span>
+          </div>
+          <div class="btn-group">
+            <button id="clusterGlobalBtn" class="seg-btn active">全球互通公网服 (默认)</button>
+            <button id="clusterCnBtn" class="seg-btn">国内加速公网服 (上海节点)</button>
+          </div>
+        </div>
+
+        <!-- 邀请链接复制区 -->
+        <div class="modal-section">
+          <div class="section-label">邀请 Windows / Mac 好友同房对战</div>
+          <div class="invite-copy-row">
+            <input id="inviteLinkInput" type="text" readonly class="text-input readonly" />
+            <button id="copyInviteBtn" class="solid-green-btn">复制邀请信息</button>
+          </div>
+          <div class="hint-subtext" id="networkHintText">
+            异地好友启动游戏后输入上方 4 位房间号即可跨网加入；同局域网好友也可直接用浏览器打开链接
+          </div>
+        </div>
+
+        <!-- 加入其他房间或远程主机 -->
+        <div class="modal-section">
+          <div class="section-label">加入公网房间 / 连接指定主机</div>
+          <div class="join-row">
+            <input id="nicknameInput" type="text" maxlength="10" placeholder="你的昵称" class="text-input small-input" />
+            <input id="targetRoomInput" type="text" maxlength="4" placeholder="4位房间号" class="text-input small-input" />
+            <input id="targetServerInput" type="text" placeholder="可选: 直连域名或IP (公网房间号联机留空)" class="text-input flex-input" />
+            <button id="joinRoomBtn" class="outline-btn">加入</button>
+          </div>
+        </div>
+
+        <!-- 对战模式与地图控制 -->
+        <div class="modal-section two-col">
+          <div>
+            <div class="section-label">对战模式</div>
+            <div class="btn-group">
+              <button id="modeTeamBtn" class="seg-btn active">组队对抗 (绿vs灰)</button>
+              <button id="modeFfaBtn" class="seg-btn">各自混战 (2~5人)</button>
+            </div>
+          </div>
+          <div>
+            <div class="section-label">房间操作</div>
+            <div class="btn-group">
+              <button id="switchTeamBtn" class="mini-btn">切换队伍</button>
+              <button id="newMapBtn" class="mini-btn">换新地图</button>
+              <button id="resetScoreBtn" class="mini-btn">重置比分</button>
+              <button id="soundToggleBtn" class="mini-btn">音效: 开</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI 陪练管理 -->
+        <div class="modal-section">
+          <div class="section-label">AI 坦克补位（真人好友加入时自动让位）</div>
+          <div class="btn-group wrap">
+            <button data-bot="2v2" class="mini-btn bot-preset-btn">经典 2v2</button>
+            <button data-bot="1v1" class="mini-btn bot-preset-btn">单挑 1v1</button>
+            <button data-bot="3v2" class="mini-btn bot-preset-btn">满编 3v2 (5人)</button>
+            <button data-bot="ffa5" class="mini-btn bot-preset-btn">5人混战</button>
+            <button data-bot="add" class="mini-btn bot-preset-btn">+1 AI</button>
+            <button data-bot="remove" class="mini-btn bot-preset-btn">-1 AI</button>
+            <button data-bot="clear" class="mini-btn bot-preset-btn danger">清空 AI</button>
+          </div>
+        </div>
+
+        <!-- 当前房间成员列表 -->
+        <div class="modal-section">
+          <div class="section-label">
+            当前房间成员 (<span id="playerCountText">1</span>/5)
+            <span id="pingText" class="ping-badge">延迟 -- ms</span>
+          </div>
+          <ul id="playerList" class="player-list"></ul>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部计分板与操作提示 -->
+    <footer class="bottom-bar">
+      <div id="scoreboard" class="scoreboard"></div>
+      <div class="controls-hint">WASD 移动 · 鼠标瞄准 · 左键开火</div>
+    </footer>
+  </div>
+
+  <!-- 顶部轻提示 Toast -->
+  <div id="copyToast" class="copy-toast hidden">已复制房间邀请链接！</div>
+
+  <script src="/game.js"></script>
+</body>
+</html>
