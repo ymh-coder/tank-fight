@@ -71,6 +71,7 @@
   const topPingValueEl = document.getElementById("topPingValue");
   const roomCodeBtn = document.getElementById("roomCodeBtn");
   const roomCodeText = document.getElementById("roomCodeText");
+  const restartGameBtn = document.getElementById("restartGameBtn");
   const inviteBtn = document.getElementById("inviteBtn");
 
   const soloBanner = document.getElementById("soloBanner");
@@ -206,6 +207,7 @@
   let ws = null;
   let reconnectTimer = null;
   let myId = null;
+  let hostId = null;
   let roomCode = "----";
   let currentRound = 1;
   let lanIps = [];
@@ -713,6 +715,9 @@
   }
 
   function updateRoomModalUI(tanksList) {
+    if (restartGameBtn) {
+      restartGameBtn.classList.toggle("hidden", !myId || hostId !== myId);
+    }
     playerCountText.textContent = String(tanksList.length);
     modeTeamBtn.classList.toggle("active", gameMode === "team");
     modeFfaBtn.classList.toggle("active", gameMode === "ffa");
@@ -721,6 +726,7 @@
     playerListEl.innerHTML = tanksList
       .map((t) => {
         const pal = PALETTES[t.color] || PALETTES.green;
+        const hostTag = t.id === hostId ? " [房主]" : "";
         const meTag = t.id === myId ? " (你)" : "";
         const botTag = t.isBot ? " [AI]" : "";
         const teamText =
@@ -733,7 +739,7 @@
           <li class="player-item">
             <div class="player-badge-left">
               <span class="color-dot" style="background:${pal.body}"></span>
-              <span>${escapeHtml(t.name)}${meTag}${botTag}</span>
+              <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}</span>
             </div>
             <span class="player-meta">${teamText} · 击毁 ${Number(t.kills) || 0}</span>
           </li>
@@ -1009,6 +1015,9 @@
     if (st.barrels) barrels = st.barrels;
     if (st.powerups) powerups = st.powerups;
 
+    if (st.hostId !== undefined) {
+      hostId = st.hostId;
+    }
     if (st.room && st.room !== roomCode) {
       roomCode = st.room;
       roomCodeText.textContent = roomCode;
@@ -1353,6 +1362,13 @@
   }, 240000);
 
   // ==================== 按钮与房间交互绑定 ====================
+  if (restartGameBtn) {
+    restartGameBtn.addEventListener("click", () => {
+      ensureAudio();
+      sendWs({ type: "restart_game" });
+    });
+  }
+
   inviteBtn.addEventListener("click", () => {
     ensureAudio();
     copyInviteToClipboard();

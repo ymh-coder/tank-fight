@@ -296,6 +296,7 @@ class Bullet:
 class GameRoom:
     def __init__(self, code):
         self.code = code
+        self.host_id = None
         self.mode = "team"
         self.self_damage = True
         self.players = {}
@@ -541,6 +542,11 @@ class GameRoom:
         grays = sum(1 for p in self.players.values() if p.team == "gray")
         return "green" if greens <= grays else "gray"
 
+    def _ensure_valid_host(self):
+        if self.host_id in self.players and not self.players[self.host_id].is_bot:
+            return
+        self.host_id = next((p.id for p in self.players.values() if not p.is_bot), None)
+
     def add_player(self, pid, name, writer):
         if len(self.players) >= MAX_PLAYERS:
             bot_ids = [b.id for b in self.players.values() if b.is_bot]
@@ -552,6 +558,7 @@ class GameRoom:
         p = PlayerTank(pid, name, is_bot=False, writer=writer)
         p.team = self.pick_balanced_team()
         self.players[pid] = p
+        self._ensure_valid_host()
         self.assign_colors_and_teams()
         self.spawn_single_player(p)
         self.last_activity = time.monotonic()
@@ -608,6 +615,7 @@ class GameRoom:
     def remove_player(self, pid):
         if pid in self.players:
             del self.players[pid]
+            self._ensure_valid_host()
             self.assign_colors_and_teams()
             self.last_activity = time.monotonic()
 
@@ -1179,6 +1187,7 @@ class GameRoom:
         payload = {
             "type": "state",
             "room": self.code,
+            "hostId": self.host_id,
             "mode": self.mode,
             "modeLabel": mode_label,
             "selfDamage": self.self_damage,
@@ -1316,6 +1325,16 @@ async def apply_player_command(room, player, msg):
     elif mtype == "new_map":
         room.start_new_round(keep_first_map=False)
         await broadcast_room_walls(room)
+    elif mtype == "restart_game":
+        if player.id == room.host_id:
+            room.team_scores = {"green": 0, "gray": 0}
+            for p in room.players.values():
+                p.score = 0
+                p.kills = 0
+            room.round_num = 0
+            room.start_new_round(keep_first_map=False)
+            room.events.append({"type": "round_win", "winner": "房主已重新开始对局！"})
+            await broadcast_room_walls(room)
     elif mtype == "reset_score":
         room.team_scores = {"green": 0, "gray": 0}
         for p in room.players.values():
