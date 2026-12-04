@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="rgTurretBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="rgRailBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="50%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 分体式双轨超高速电磁轨道炮 (+X) -->
+  <!-- 中央电浆加速导轨槽 -->
+  <rect x="86" y="75" width="66" height="10" rx="3" fill="url(#rgRailBeam)"/>
+
+  <!-- 上下对称钨合金电磁导轨臂 -->
+  <g stroke="#090D16" stroke-width="3.0">
+    <polygon points="88,60 156,64 156,74 88,74" fill="#CBD5E1"/>
+    <polygon points="88,86 156,86 156,96 88,100" fill="#CBD5E1"/>
+    <!-- 磁暴线圈环 -->
+    <rect x="104" y="58" width="8" height="44" rx="2" fill="#0EA5E9"/>
+    <rect x="122" y="60" width="8" height="40" rx="2" fill="#0EA5E9"/>
+    <rect x="140" y="61" width="7" height="38" rx="2" fill="#38BDF8"/>
+  </g>
+
+  <!-- 棱角科幻重装主炮塔 -->
+  <polygon points="38,64 58,46 96,50 108,66 108,94 96,110 58,114 38,96"
+           fill="url(#rgTurretBody)" stroke="#090D16" stroke-width="3.6" stroke-linejoin="round"/>
+
+  <!-- BattleMech 机神战纹装甲芯 (基于开源 Game-Icons BattleMech 几何结构) -->
+  <polygon points="62,62 86,62 94,80 86,98 62,98 54,80" fill="#0284C7" stroke="#090D16" stroke-width="2.5"/>
+  <circle cx="74" cy="80" r="8" fill="#E0F2FE"/>
+</svg>

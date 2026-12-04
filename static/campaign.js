@@ -1,0 +1,3140 @@
+(() => {
+  "use strict";
+
+  const ARENA_W = 1584;
+  const ARENA_H = 720;
+  const CELL_SIZE = 72;
+  const GRID_COLS = 22;
+  const GRID_ROWS = 10;
+
+  const TANK_RADIUS = 15.5;
+  const WALL_THICKNESS = 2.5;
+  const BASE_TANK_SPEED = 178.0;
+  const SPEED_BOOST_MULT = 1.38;
+  const TANK_TURN_SPEED = 11.5;
+  const CRATE_HALF = 22.0;
+  const BARREL_RADIUS = 13.5;
+  const BARREL_BLAST_RADIUS = 118.0;
+  const POWERUP_RADIUS = 14.0;
+  const BULLET_RADIUS = 4.2;
+  const BASE_BULLET_SPEED = 325.0;
+  const STORAGE_KEY = "tank_fight_campaign_v1";
+
+  const POWERUP_TYPES = ["shield", "speed", "spread", "laser"];
+
+  // ==================== 预加载威慑级 Boss 双层矢量贴图素材 ====================
+  const BOSS_SPRITE_KEYS = ["crusher", "arachnid", "railgun", "emperor"];
+  const BOSS_SPRITES = {};
+  for (const key of BOSS_SPRITE_KEYS) {
+    const hull = new Image();
+    hull.src = `/bosses/boss_${key}_hull.svg`;
+    const turret = new Image();
+    turret.src = `/bosses/boss_${key}_turret.svg`;
+    BOSS_SPRITES[key] = { hull, turret };
+  }
+
+  // ==================== 三大装备进化体系（属性 + 模型增量描述） ====================
+  const UPGRADE_BRANCHES = {
+    weapon: {
+      key: "weaponLv",
+      title: "🔥 武器火控系统",
+      costs: [0, 60, 135, 240, 380],
+      tiers: [
+        {
+          lv: 1,
+          name: "标准单管滑膛炮",
+          desc: "单发标准穿甲弹 · 基础射速",
+          modelDiff: "基础圆角炮塔 + 单根制式滑膛炮管",
+          dmg: 1.0,
+          cooldown: 0.24,
+          bulletSpeedMult: 1.0,
+          extraBounce: 0,
+        },
+        {
+          lv: 2,
+          name: "加长重型制退火炮",
+          desc: "单发伤害提升至 1.4 · 弹速 +18% · 射速加快",
+          modelDiff: "模型增量：加长重炮管 + 前端 T 型双室炮口制退器 + 散热格栅",
+          dmg: 1.4,
+          cooldown: 0.21,
+          bulletSpeedMult: 1.18,
+          extraBounce: 0,
+        },
+        {
+          lv: 3,
+          name: "双联装并列速射机炮",
+          desc: "每次开火双管齐射 2 枚高速穿甲弹（总伤 2.4）",
+          modelDiff: "模型增量：进化为宽体棱角炮塔 + 左右对称双联装平行机炮管",
+          dmg: 1.2,
+          cooldown: 0.205,
+          bulletSpeedMult: 1.22,
+          extraBounce: 0,
+        },
+        {
+          lv: 4,
+          name: "双联主炮 + 侧挂高爆舱",
+          desc: "双发主弹外加侧翼斜向高爆副弹（3弹齐射，总伤 3.45）",
+          modelDiff: "模型增量：炮塔两侧新增重金属导弹副炮挂舱 + 炮管黄金加强箍",
+          dmg: 1.15,
+          cooldown: 0.195,
+          bulletSpeedMult: 1.26,
+          extraBounce: 1,
+        },
+        {
+          lv: 5,
+          name: "「天启」超导三联电磁轨道炮",
+          desc: "三联超高速电浆磁轨弹幕（总伤 4.8，反弹 +2，破甲极强）",
+          modelDiff: "模型增量：科幻金绿多面体电磁炮塔 + 发光蓝弧中央磁轨与双翼导轨",
+          dmg: 1.6,
+          cooldown: 0.18,
+          bulletSpeedMult: 1.38,
+          extraBounce: 2,
+        },
+      ],
+    },
+    hull: {
+      key: "hullLv",
+      title: "🛡️ 坦克装甲底盘",
+      costs: [0, 60, 135, 240, 380],
+      tiers: [
+        {
+          lv: 1,
+          name: "轻型侦察履带底盘",
+          desc: "最大装甲 3 点 · 标准机动速度",
+          modelDiff: "基础双履带圆角车体",
+          maxHp: 3,
+          speedMult: 1.0,
+          ramCrate: false,
+        },
+        {
+          lv: 2,
+          name: "楔形复合侧裙底盘",
+          desc: "最大装甲 4 点 · 移动速度 +8%",
+          modelDiff: "模型增量：折线重装车体 + 两侧防弹金属侧裙护板与铆钉",
+          maxHp: 4,
+          speedMult: 1.08,
+          ramCrate: false,
+        },
+        {
+          lv: 3,
+          name: "钨钢破障攻城底盘",
+          desc: "最大装甲 5 点 · 移速 +15% · 可直接撞碎残血木箱",
+          modelDiff: "模型增量：车头加装锯齿钨钢破障攻城铲（带黑黄警示纹）+ 加宽履带",
+          maxHp: 5,
+          speedMult: 1.15,
+          ramCrate: true,
+        },
+        {
+          lv: 4,
+          name: "双涡轮反应装甲底盘",
+          desc: "最大装甲 6 点 · 移速 +22% · 撞碎任意满血木箱",
+          modelDiff: "模型增量：车尾加装双联氮气推进喷管（移动喷射动态尾焰）+ 反应装甲块",
+          maxHp: 6,
+          speedMult: 1.22,
+          ramCrate: true,
+        },
+        {
+          lv: 5,
+          name: "「泰坦」金耀四履带神盾底盘",
+          desc: "最大装甲 8 点 · 移速 +28% · 黄金重甲碰撞减伤",
+          modelDiff: "模型增量：前后四履带重装底盘 + 帝皇金装甲镶边 + 车体发光核聚变炉心",
+          maxHp: 8,
+          speedMult: 1.28,
+          ramCrate: true,
+        },
+      ],
+    },
+    buff: {
+      key: "buffLv",
+      title: "⚡ 战术 Buff 核心",
+      costs: [0, 60, 135, 240, 380],
+      tiers: [
+        {
+          lv: 1,
+          name: "基础战术插槽",
+          desc: "战场拾取技能持续标准时长",
+          modelDiff: "无外挂战术硬件",
+          buffDurMult: 1.0,
+          startShields: 0,
+          shieldRegenSec: 0,
+          laserSightMode: 0,
+          hasDrone: false,
+          healOnPickup: false,
+        },
+        {
+          lv: 2,
+          name: "红点光学激光测距仪",
+          desc: "永久自带短程激光瞄准线 · 拾取技能时长 +35%",
+          modelDiff: "模型增量：炮塔右侧加装红色发光光学激光测距模块",
+          buffDurMult: 1.35,
+          startShields: 0,
+          shieldRegenSec: 0,
+          laserSightMode: 1,
+          hasDrone: false,
+          healOnPickup: false,
+        },
+        {
+          lv: 3,
+          name: "四联圣盾能量信标",
+          desc: "开局自带 1 层圣盾，破碎后每 15 秒自动充能再生",
+          modelDiff: "模型增量：车体四角加装 4 枚蓝光圣盾发生器信标柱",
+          buffDurMult: 1.5,
+          startShields: 1,
+          shieldRegenSec: 15.0,
+          laserSightMode: 1,
+          hasDrone: false,
+          healOnPickup: false,
+        },
+        {
+          lv: 4,
+          name: "全息反射战术雷达",
+          desc: "永久二段镜面反射激光瞄准 · 拾取技能额外回 1 血 · 护盾11秒再生",
+          modelDiff: "模型增量：炮塔尾部加装自动旋转战术雷达天线盘",
+          buffDurMult: 1.75,
+          startShields: 1,
+          shieldRegenSec: 11.0,
+          laserSightMode: 2,
+          hasDrone: false,
+          healOnPickup: true,
+        },
+        {
+          lv: 5,
+          name: "「苍穹」环绕浮游激光僚机",
+          desc: "环绕浮游无人机自动索敌射击 · 开局双层圣盾（9秒再生）",
+          modelDiff: "模型增量：战车外围永久环绕一架发光双翼自动索敌浮游激光僚机",
+          buffDurMult: 2.0,
+          startShields: 2,
+          shieldRegenSec: 9.0,
+          laserSightMode: 2,
+          hasDrone: true,
+          healOnPickup: true,
+        },
+      ],
+    },
+  };
+
+  // ==================== 普通敌军兵种模板 ====================
+  const ENEMY_ARCHETYPES = {
+    scout: {
+      kind: "scout",
+      label: "侦察轻坦",
+      hp: 2.0,
+      speed: 142,
+      fireCd: [1.15, 1.65],
+      bulletSpeed: 295,
+      radius: 15.2,
+      reward: 18,
+      palette: { body: "#6B7280", track: "#4B5563", turret: "#9CA3AF", barrel: "#4B5563", detail: "#1F2937" },
+    },
+    striker: {
+      kind: "striker",
+      label: "疾风突击坦",
+      hp: 2.8,
+      speed: 196,
+      fireCd: [0.85, 1.25],
+      bulletSpeed: 330,
+      radius: 15.0,
+      reward: 24,
+      palette: { body: "#F59E0B", track: "#B45309", turret: "#FBBF24", barrel: "#D97706", detail: "#78350F" },
+    },
+    juggernaut: {
+      kind: "juggernaut",
+      label: "重装铁卫",
+      hp: 5.2,
+      speed: 122,
+      fireCd: [1.1, 1.5],
+      bulletSpeed: 320,
+      radius: 17.5,
+      reward: 32,
+      palette: { body: "#2563EB", track: "#1E3A8A", turret: "#3B82F6", barrel: "#1D4ED8", detail: "#172554" },
+    },
+    sniper: {
+      kind: "sniper",
+      label: "电磁狙击坦",
+      hp: 3.4,
+      speed: 138,
+      fireCd: [1.35, 1.85],
+      bulletSpeed: 430,
+      radius: 15.5,
+      laserSight: true,
+      reward: 30,
+      palette: { body: "#7C3AED", track: "#4C1D95", turret: "#8B5CF6", barrel: "#5B21B6", detail: "#2E1065" },
+    },
+    pyro: {
+      kind: "pyro",
+      label: "三联散射车",
+      hp: 4.4,
+      speed: 148,
+      fireCd: [1.25, 1.7],
+      bulletSpeed: 315,
+      spread: 3,
+      radius: 16.5,
+      reward: 35,
+      palette: { body: "#EA580C", track: "#9A3412", turret: "#F97316", barrel: "#C2410C", detail: "#431407" },
+    },
+  };
+
+  // ==================== 威慑级 Boss 模板（每 3 关 + 第 20 关终局） ====================
+  const BOSS_CONFIGS = {
+    3: {
+      bossType: "crusher",
+      spriteKey: "crusher",
+      name: "碎骨者 · 重装攻城巨兽",
+      hp: 34,
+      radius: 30,
+      renderSize: 88,
+      speed: 118,
+      reward: 110,
+      escorts: ["scout"],
+    },
+    6: {
+      bossType: "arachnid",
+      spriteKey: "arachnid",
+      name: "冥蛛 · 八足剧毒机神",
+      hp: 50,
+      radius: 30,
+      renderSize: 90,
+      speed: 132,
+      reward: 145,
+      escorts: ["scout", "striker"],
+    },
+    9: {
+      bossType: "railgun",
+      spriteKey: "railgun",
+      name: "雷霆裁决 · 双轨磁暴主宰",
+      hp: 68,
+      radius: 31,
+      renderSize: 92,
+      speed: 126,
+      reward: 185,
+      escorts: ["striker", "sniper"],
+    },
+    12: {
+      bossType: "crusher_mk2",
+      spriteKey: "crusher",
+      name: "狱火碎骨者 · 狂暴攻城督军",
+      hp: 92,
+      radius: 32,
+      renderSize: 95,
+      speed: 136,
+      reward: 230,
+      escorts: ["pyro", "striker"],
+    },
+    15: {
+      bossType: "arachnid_mk2",
+      spriteKey: "arachnid",
+      name: "深渊母蛛 · 裂变机械女皇",
+      hp: 118,
+      radius: 32,
+      renderSize: 96,
+      speed: 140,
+      reward: 275,
+      escorts: ["sniper", "pyro"],
+    },
+    18: {
+      bossType: "railgun_mk2",
+      spriteKey: "railgun",
+      name: "苍穹神罚 · 超导歼星巨炮",
+      hp: 148,
+      radius: 33,
+      renderSize: 98,
+      speed: 138,
+      reward: 330,
+      escorts: ["juggernaut", "sniper"],
+    },
+    20: {
+      bossType: "emperor",
+      spriteKey: "emperor",
+      name: "末日帝皇 · 终焉移动要塞",
+      hp: 195,
+      radius: 35,
+      renderSize: 104,
+      speed: 130,
+      reward: 500,
+      escorts: ["juggernaut", "pyro"],
+    },
+  };
+
+  // ==================== 20 个递进关卡编排表 ====================
+  const CAMPAIGN_STAGES = [
+    { stage: 1, title: "新兵试炼场", enemies: ["scout", "scout"], clearBonus: 45 },
+    { stage: 2, title: "前哨遭遇战", enemies: ["scout", "scout", "striker"], clearBonus: 55 },
+    { stage: 3, title: "首领讨伐：碎骨者", boss: BOSS_CONFIGS[3], enemies: BOSS_CONFIGS[3].escorts, clearBonus: 90 },
+    { stage: 4, title: "河谷闪电伏击", enemies: ["striker", "striker", "scout", "scout"], clearBonus: 65 },
+    { stage: 5, title: "重甲钢铁防线", enemies: ["juggernaut", "juggernaut", "striker", "scout"], clearBonus: 75 },
+    { stage: 6, title: "首领讨伐：剧毒冥蛛", boss: BOSS_CONFIGS[6], enemies: BOSS_CONFIGS[6].escorts, clearBonus: 115 },
+    { stage: 7, title: "暗影激光狙击网", enemies: ["sniper", "sniper", "striker", "striker"], clearBonus: 85 },
+    { stage: 8, title: "烈焰交叉走廊", enemies: ["pyro", "pyro", "juggernaut", "sniper", "scout"], clearBonus: 95 },
+    { stage: 9, title: "首领讨伐：雷霆裁决", boss: BOSS_CONFIGS[9], enemies: BOSS_CONFIGS[9].escorts, clearBonus: 140 },
+    { stage: 10, title: "中盘装甲集群", enemies: ["juggernaut", "juggernaut", "sniper", "sniper", "pyro", "striker"], clearBonus: 110 },
+    { stage: 11, title: "疾风狼群突袭", enemies: ["striker", "striker", "striker", "pyro", "pyro", "sniper"], clearBonus: 120 },
+    { stage: 12, title: "首领讨伐：狱火碎骨者", boss: BOSS_CONFIGS[12], enemies: BOSS_CONFIGS[12].escorts, clearBonus: 170 },
+    { stage: 13, title: "死神折线迷宫", enemies: ["sniper", "sniper", "sniper", "juggernaut", "juggernaut", "striker"], clearBonus: 130 },
+    { stage: 14, title: "重装火力倾泻", enemies: ["juggernaut", "juggernaut", "juggernaut", "pyro", "pyro", "sniper", "striker"], clearBonus: 145 },
+    { stage: 15, title: "首领讨伐：深渊母蛛", boss: BOSS_CONFIGS[15], enemies: BOSS_CONFIGS[15].escorts, clearBonus: 200 },
+    { stage: 16, title: "高危爆破雷区", enemies: ["pyro", "pyro", "pyro", "sniper", "sniper", "juggernaut", "juggernaut"], clearBonus: 160 },
+    { stage: 17, title: "帝国精锐禁卫", enemies: ["juggernaut", "juggernaut", "juggernaut", "sniper", "sniper", "pyro", "pyro", "striker"], clearBonus: 175, eliteShields: true },
+    { stage: 18, title: "首领讨伐：苍穹神罚", boss: BOSS_CONFIGS[18], enemies: BOSS_CONFIGS[18].escorts, clearBonus: 240 },
+    { stage: 19, title: "终局前夜：钢铁洪流", enemies: ["juggernaut", "juggernaut", "juggernaut", "pyro", "pyro", "pyro", "sniper", "sniper", "striker", "striker"], clearBonus: 210, eliteShields: true },
+    { stage: 20, title: "终极决战：末日帝皇", boss: BOSS_CONFIGS[20], enemies: BOSS_CONFIGS[20].escorts, clearBonus: 360 },
+  ];
+
+  // ==================== 存档管理 ====================
+  function loadSaveData() {
+    const fallback = {
+      unlockedStage: 1,
+      selectedStage: 1,
+      clearedStages: [],
+      coins: 0,
+      weaponLv: 1,
+      hullLv: 1,
+      buffLv: 1,
+    };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedStage: Math.max(1, Math.min(20, Number(parsed.unlockedStage) || 1)),
+        selectedStage: Math.max(1, Math.min(20, Number(parsed.selectedStage) || Number(parsed.unlockedStage) || 1)),
+        clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [],
+        coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
+        weaponLv: Math.max(1, Math.min(5, Number(parsed.weaponLv) || 1)),
+        hullLv: Math.max(1, Math.min(5, Number(parsed.hullLv) || 1)),
+        buffLv: Math.max(1, Math.min(5, Number(parsed.buffLv) || 1)),
+      };
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  let saveData = loadSaveData();
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (_) {}
+  }
+
+  function getTankRankTitle(wLv, hLv, bLv) {
+    const sum = wLv + hLv + bLv;
+    if (sum <= 3) return "新锐侦察坦 Mk.I";
+    if (sum <= 6) return "复合突击战车 Mk.II";
+    if (sum <= 9) return "重装破阵先锋 Mk.III";
+    if (sum <= 12) return "超导风暴统帅 Mk.IV";
+    return "「苍穹泰坦」终极神盾号 Mk.V";
+  }
+
+  // ==================== 几何与增量进化坦克渲染函数 ====================
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  /**
+   * 核心亮点：根据 (weaponLv, hullLv, buffLv) 绘制具有明显部件增量进化的玩家坦克模型
+   */
+  function drawEvolvedPlayerTank(c, tank, levels, nowSec, showLabel = true) {
+    const wLv = levels.weaponLv || 1;
+    const hLv = levels.hullLv || 1;
+    const bLv = levels.buffLv || 1;
+
+    c.save();
+    c.translate(tank.x, tank.y);
+
+    // 速度光圈
+    if (tank.speedActive) {
+      c.beginPath();
+      c.arc(0, 0, 23, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(245, 158, 11, 0.78)";
+      c.lineWidth = 2.4;
+      c.stroke();
+    }
+
+    // ---------- 1. 旋转车体与装甲底盘增量 (`hullLv 1~5` + `buffLv 3+` 四角信标) ----------
+    c.save();
+    c.rotate(tank.ba || 0);
+    c.strokeStyle = "#161616";
+    c.lineWidth = 1.9;
+
+    // Lv.4+ 尾部双联氮气推进器与动态喷射尾焰
+    if (hLv >= 4) {
+      const moving = Boolean(tank.isMoving);
+      const flameLen = moving ? 8 + Math.sin(nowSec * 36) * 3.5 : 3.5 + Math.sin(nowSec * 14) * 1.2;
+      const jetY = hLv >= 5 ? [-8.5, 0, 8.5] : [-6.2, 6.2];
+      for (const jy of jetY) {
+        // 喷管金属口
+        roundRectPath(c, -20.5, jy - 2.6, 6.5, 5.2, 1.5);
+        c.fillStyle = "#334155";
+        c.fill();
+        c.stroke();
+
+        // 喷射等离子尾焰
+        c.beginPath();
+        c.moveTo(-20.5, jy - 2.1);
+        c.lineTo(-20.5 - flameLen, jy);
+        c.lineTo(-20.5, jy + 2.1);
+        c.closePath();
+        c.fillStyle = hLv >= 5 ? "#38BDF8" : "#FB923C";
+        c.fill();
+      }
+    }
+
+    // 履带系统：Lv.5 进化为前后四履带重装金边结构；Lv.3+ 加宽重型防滑齿履带
+    if (hLv >= 5) {
+      const segs = [
+        [-18.5, -16.2, 17, 6.8],
+        [1.0, -16.2, 17.5, 6.8],
+        [-18.5, 9.4, 17, 6.8],
+        [1.0, 9.4, 17.5, 6.8],
+      ];
+      for (const [sx, sy, sw, sh] of segs) {
+        roundRectPath(c, sx, sy, sw, sh, 2.4);
+        c.fillStyle = "#27272A";
+        c.fill();
+        c.stroke();
+      }
+      // 帝皇金侧护翼条
+      c.fillStyle = "#FACC15";
+      c.fillRect(-17, -15.6, 33.5, 1.9);
+      c.fillRect(-17, 13.7, 33.5, 1.9);
+    } else {
+      const trackH = hLv >= 3 ? 6.4 : 5.6;
+      const trackW = hLv >= 2 ? 33 : 31;
+      const trackOffsets = hLv >= 3 ? [-15.0, 8.6] : [-13.8, 8.2];
+      for (const ty of trackOffsets) {
+        roundRectPath(c, -trackW * 0.52, ty, trackW, trackH, 2.4);
+        c.fillStyle = hLv >= 3 ? "#2F855A" : "#3CAE1A";
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = "#1E4620";
+        for (const rx of [-11, -5, 1, 7, 11]) {
+          c.beginPath();
+          c.arc(rx, ty + trackH * 0.5, 1.1, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+
+    // Lv.3+ 车头钨钢锯齿破障攻城铲 (+X 方向)
+    if (hLv >= 3) {
+      c.beginPath();
+      c.moveTo(13.5, -13.5);
+      c.lineTo(22.5, -10.5);
+      c.lineTo(18.8, -5.0);
+      c.lineTo(23.5, 0);
+      c.lineTo(18.8, 5.0);
+      c.lineTo(22.5, 10.5);
+      c.lineTo(13.5, 13.5);
+      c.closePath();
+      c.fillStyle = hLv >= 5 ? "#FACC15" : "#CBD5E1";
+      c.fill();
+      c.stroke();
+
+      // 警示纹
+      c.fillStyle = hLv >= 5 ? "#B45309" : "#F59E0B";
+      c.fillRect(14.5, -9.5, 3.2, 4.2);
+      c.fillRect(14.5, 5.3, 3.2, 4.2);
+    }
+
+    // 主车体轮廓：Lv.1 圆角矩形 -> Lv.2~4 楔形复合装甲 -> Lv.5 金边八角泰坦车体
+    if (hLv === 1) {
+      roundRectPath(c, -14.2, -9.2, 28.4, 18.4, 4.2);
+      c.fillStyle = "#4BD323";
+      c.fill();
+      c.stroke();
+    } else if (hLv <= 4) {
+      c.beginPath();
+      c.moveTo(-15.5, -8.5);
+      c.lineTo(-9.5, -11.5);
+      c.lineTo(13.0, -10.8);
+      c.lineTo(16.2, -6.5);
+      c.lineTo(16.2, 6.5);
+      c.lineTo(13.0, 10.8);
+      c.lineTo(-9.5, 11.5);
+      c.lineTo(-15.5, 8.5);
+      c.closePath();
+      c.fillStyle = hLv >= 4 ? "#22C55E" : "#42C820";
+      c.fill();
+      c.stroke();
+
+      // Lv.2+ 侧裙防弹护甲板
+      c.fillStyle = "#15803D";
+      c.fillRect(-11, -11.2, 21, 2.8);
+      c.fillRect(-11, 8.4, 21, 2.8);
+
+      // Lv.4 反应装甲块刻线
+      if (hLv >= 4) {
+        c.strokeStyle = "#14532D";
+        c.lineWidth = 1.3;
+        c.strokeRect(-12, -6.2, 7.5, 12.4);
+      }
+    } else {
+      // Lv.5 泰坦重甲车体 + 帝皇金边 + 核聚变炉心
+      c.beginPath();
+      c.moveTo(-16.5, -9.5);
+      c.lineTo(-10.0, -13.0);
+      c.lineTo(13.5, -12.2);
+      c.lineTo(17.2, -7.2);
+      c.lineTo(17.2, 7.2);
+      c.lineTo(13.5, 12.2);
+      c.lineTo(-10.0, 13.0);
+      c.lineTo(-16.5, 9.5);
+      c.closePath();
+      c.fillStyle = "#16A34A";
+      c.fill();
+      c.stroke();
+
+      c.strokeStyle = "#FACC15";
+      c.lineWidth = 1.7;
+      c.strokeRect(-12.5, -9.2, 25.0, 18.4);
+
+      // 尾部发光聚变炉心
+      c.beginPath();
+      c.arc(-10.5, 0, 3.6, 0, Math.PI * 2);
+      c.fillStyle = "#38BDF8";
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = "#0F172A";
+      c.stroke();
+    }
+
+    // Buff Lv.3+ 车体四角蓝光圣盾发生器信标柱
+    if (bLv >= 3) {
+      const nodes = [
+        [-11.5, -9.2],
+        [10.5, -9.2],
+        [-11.5, 9.2],
+        [10.5, 9.2],
+      ];
+      for (const [nx, ny] of nodes) {
+        c.beginPath();
+        c.arc(nx, ny, 2.5, 0, Math.PI * 2);
+        c.fillStyle = "#38BDF8";
+        c.fill();
+        c.lineWidth = 1.2;
+        c.strokeStyle = "#0F172A";
+        c.stroke();
+      }
+    }
+
+    c.restore();
+
+    // ---------- 2. 独立旋转炮塔与武器火炮增量 (`weaponLv 1~5` + `buffLv 2,4` 光学/雷达) ----------
+    const recoil = tank.recoil || 0;
+    c.save();
+    c.rotate(tank.ta || 0);
+    c.strokeStyle = "#161616";
+    c.lineWidth = 1.85;
+
+    // Buff Lv.2+ 右侧红点光学激光测距舱
+    if (bLv >= 2) {
+      roundRectPath(c, -1 - recoil * 0.3, 6.2, 10.5, 4.2, 1.5);
+      c.fillStyle = "#334155";
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.arc(8.8 - recoil * 0.3, 8.3, 1.6, 0, Math.PI * 2);
+      c.fillStyle = "#FB7185";
+      c.fill();
+    }
+
+    // 武器炮管分支 (Lv.1 ~ Lv.5)
+    if (wLv === 1) {
+      roundRectPath(c, 3 - recoil, -2.6, 19.5, 5.2, 1.5);
+      c.fillStyle = "#42BE1D";
+      c.fill();
+      c.stroke();
+    } else if (wLv === 2) {
+      // 加长炮管 + T型双室制退器
+      roundRectPath(c, 3 - recoil, -3.0, 23.5, 6.0, 1.5);
+      c.fillStyle = "#38B016";
+      c.fill();
+      c.stroke();
+      roundRectPath(c, 23.5 - recoil, -4.8, 5.5, 9.6, 1.5);
+      c.fillStyle = "#475569";
+      c.fill();
+      c.stroke();
+    } else if (wLv === 3) {
+      // 双联装平行速射机炮
+      for (const by of [-4.6, 1.0]) {
+        roundRectPath(c, 4 - recoil, by, 23.5, 3.8, 1.2);
+        c.fillStyle = "#38B016";
+        c.fill();
+        c.stroke();
+        roundRectPath(c, 24.5 - recoil, by - 0.7, 4.2, 5.2, 1.0);
+        c.fillStyle = "#334155";
+        c.fill();
+        c.stroke();
+      }
+    } else if (wLv === 4) {
+      // 侧挂高爆导弹副炮舱
+      for (const py of [-10.8, 6.4]) {
+        roundRectPath(c, -3 - recoil * 0.4, py, 13.5, 4.4, 1.4);
+        c.fillStyle = "#334155";
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#EF4444";
+        c.fillRect(8.5 - recoil * 0.4, py + 0.9, 2.2, 2.6);
+      }
+      // 双联加粗金箍主炮
+      for (const by of [-5.0, 1.0]) {
+        roundRectPath(c, 4 - recoil, by, 25.0, 4.0, 1.2);
+        c.fillStyle = "#2E9E12";
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#FACC15";
+        c.fillRect(13 - recoil, by + 0.4, 3.2, 3.2);
+        roundRectPath(c, 25.5 - recoil, by - 0.8, 4.6, 5.6, 1.1);
+        c.fillStyle = "#1E293B";
+        c.fill();
+        c.stroke();
+      }
+    } else {
+      // Lv.5 「天启」三联超导电磁轨道炮（发光电弧主轨 + 双翼斜导轨）
+      for (const py of [-11.2, 6.8]) {
+        roundRectPath(c, -2 - recoil * 0.4, py, 16.0, 4.4, 1.5);
+        c.fillStyle = "#1E293B";
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#38BDF8";
+        c.fillRect(10 - recoil * 0.4, py + 1.0, 3.5, 2.4);
+      }
+      // 中央发光电浆导轨
+      c.fillStyle = "#38BDF8";
+      c.fillRect(6 - recoil, -2.2, 26.5, 4.4);
+      // 上下钨金磁轨夹臂
+      roundRectPath(c, 5 - recoil, -6.0, 27.5, 3.6, 1.2);
+      c.fillStyle = "#E2E8F0";
+      c.fill();
+      c.stroke();
+      roundRectPath(c, 5 - recoil, 2.4, 27.5, 3.6, 1.2);
+      c.fillStyle = "#E2E8F0";
+      c.fill();
+      c.stroke();
+      // 金色磁暴线圈环
+      c.fillStyle = "#FACC15";
+      c.fillRect(15 - recoil, -6.2, 3.2, 12.4);
+      c.fillRect(23 - recoil, -6.2, 3.2, 12.4);
+    }
+
+    // 炮塔主体造型 (随 weaponLv 进化)
+    if (wLv <= 2) {
+      roundRectPath(c, -7.8 - recoil * 0.35, -6.8, 15.6, 13.6, 5.0);
+      c.fillStyle = "#57DF2E";
+      c.fill();
+      c.stroke();
+      if (wLv === 2) {
+        c.strokeStyle = "#166534";
+        c.lineWidth = 1.3;
+        c.beginPath();
+        c.moveTo(-4, -3);
+        c.lineTo(-4, 3);
+        c.moveTo(-1, -3);
+        c.lineTo(-1, 3);
+        c.stroke();
+      }
+    } else if (wLv <= 4) {
+      c.beginPath();
+      c.moveTo(-9.5 - recoil * 0.35, -5.5);
+      c.lineTo(-4.5 - recoil * 0.35, -8.5);
+      c.lineTo(6.5 - recoil * 0.35, -7.5);
+      c.lineTo(9.0 - recoil * 0.35, 0);
+      c.lineTo(6.5 - recoil * 0.35, 7.5);
+      c.lineTo(-4.5 - recoil * 0.35, 8.5);
+      c.lineTo(-9.5 - recoil * 0.35, 5.5);
+      c.closePath();
+      c.fillStyle = "#4ADE80";
+      c.fill();
+      c.stroke();
+    } else {
+      // Lv.5 金边电弧科幻重炮塔
+      c.beginPath();
+      c.moveTo(-10.5 - recoil * 0.35, -6.0);
+      c.lineTo(-4.5 - recoil * 0.35, -9.5);
+      c.lineTo(7.5 - recoil * 0.35, -8.2);
+      c.lineTo(10.5 - recoil * 0.35, 0);
+      c.lineTo(7.5 - recoil * 0.35, 8.2);
+      c.lineTo(-4.5 - recoil * 0.35, 9.5);
+      c.lineTo(-10.5 - recoil * 0.35, 6.0);
+      c.closePath();
+      c.fillStyle = "#16A34A";
+      c.fill();
+      c.stroke();
+
+      c.beginPath();
+      c.arc(-1 - recoil * 0.35, 0, 3.8, 0, Math.PI * 2);
+      c.fillStyle = "#E0F2FE";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = "#0284C7";
+      c.stroke();
+    }
+
+    // Buff Lv.4+ 炮塔后部旋转全息雷达盘
+    if (bLv >= 4) {
+      c.save();
+      c.translate(-6.2 - recoil * 0.35, 0);
+      c.rotate(nowSec * 4.2);
+      roundRectPath(c, -2.0, -5.6, 4.0, 11.2, 1.6);
+      c.fillStyle = "#E2E8F0";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = "#0F172A";
+      c.stroke();
+      c.beginPath();
+      c.arc(0, 0, 1.8, 0, Math.PI * 2);
+      c.fillStyle = "#38BDF8";
+      c.fill();
+      c.restore();
+    }
+
+    c.restore();
+
+    // ---------- 3. 能量护盾层与 Buff Lv.5 环绕浮游激光僚机 ----------
+    if ((tank.shields || 0) > 0) {
+      c.save();
+      c.rotate(nowSec * 2.1);
+      c.beginPath();
+      c.arc(0, 0, 24.5, 0, Math.PI * 2);
+      c.fillStyle = tank.shields >= 2 ? "rgba(56, 189, 248, 0.25)" : "rgba(56, 189, 248, 0.15)";
+      c.fill();
+      c.lineWidth = tank.shields >= 2 ? 2.8 : 2.1;
+      c.setLineDash([8, 4]);
+      c.strokeStyle = tank.shields >= 2 ? "#0EA5E9" : "#0284C7";
+      c.stroke();
+      c.restore();
+    }
+
+    if (bLv >= 5) {
+      const droneAng = tank.droneAngle !== undefined ? tank.droneAngle : nowSec * 2.8;
+      const dx = Math.cos(droneAng) * 32;
+      const dy = Math.sin(droneAng) * 32;
+      c.save();
+      c.translate(dx, dy);
+      c.rotate(tank.droneAim !== undefined ? tank.droneAim : droneAng + Math.PI * 0.5);
+
+      // 浮游僚机双翼与等离子核心
+      c.beginPath();
+      c.moveTo(8, 0);
+      c.lineTo(-5, -7);
+      c.lineTo(-2.5, 0);
+      c.lineTo(-5, 7);
+      c.closePath();
+      c.fillStyle = "#38BDF8";
+      c.fill();
+      c.lineWidth = 1.6;
+      c.strokeStyle = "#0F172A";
+      c.stroke();
+
+      c.beginPath();
+      c.arc(1, 0, 2.3, 0, Math.PI * 2);
+      c.fillStyle = "#FEF08A";
+      c.fill();
+      c.restore();
+    }
+
+    if (showLabel) {
+      c.font = '700 15px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      c.textAlign = "center";
+      c.textBaseline = "bottom";
+      c.fillStyle = "#15803D";
+      c.fillText("你", 0, -25);
+    }
+
+    c.restore();
+  }
+
+  // ==================== 宽屏迷宫与地形本地生成器 ====================
+  function generateLocalMaze() {
+    const hWalls = Array.from({ length: GRID_ROWS + 1 }, () => Array(GRID_COLS).fill(true));
+    const vWalls = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS + 1).fill(true));
+    const visited = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(false));
+
+    function neighbors(r, c) {
+      const res = [];
+      if (r > 0) res.push([r - 1, c, "U"]);
+      if (r < GRID_ROWS - 1) res.push([r + 1, c, "D"]);
+      if (c > 0) res.push([r, c - 1, "L"]);
+      if (c < GRID_COLS - 1) res.push([r, c + 1, "R"]);
+      return res;
+    }
+
+    function removeWall(r, c, d) {
+      if (d === "U") hWalls[r][c] = false;
+      else if (d === "D") hWalls[r + 1][c] = false;
+      else if (d === "L") vWalls[r][c] = false;
+      else if (d === "R") vWalls[r][c + 1] = false;
+    }
+
+    const sr = Math.floor(Math.random() * GRID_ROWS);
+    const sc = Math.floor(Math.random() * GRID_COLS);
+    const stack = [[sr, sc]];
+    visited[sr][sc] = true;
+
+    while (stack.length > 0) {
+      const [cr, cc] = stack[stack.length - 1];
+      const unvis = neighbors(cr, cc).filter(([nr, nc]) => !visited[nr][nc]);
+      if (unvis.length > 0) {
+        const [nr, nc, d] = unvis[Math.floor(Math.random() * unvis.length)];
+        removeWall(cr, cc, d);
+        visited[nr][nc] = true;
+        stack.push([nr, nc]);
+      } else {
+        stack.pop();
+      }
+    }
+
+    // Boss 关卡适当更开阔以便巨型 Boss 机动冲锋
+    const openProb = currentBoss ? 0.62 : 0.48;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const closed = [];
+        if (r > 0 && hWalls[r][c]) closed.push("U");
+        if (r < GRID_ROWS - 1 && hWalls[r + 1][c]) closed.push("D");
+        if (c > 0 && vWalls[r][c]) closed.push("L");
+        if (c < GRID_COLS - 1 && vWalls[r][c + 1]) closed.push("R");
+        if (closed.length >= 3 && Math.random() < 0.9) {
+          removeWall(r, c, closed[Math.floor(Math.random() * closed.length)]);
+        }
+      }
+    }
+    for (let r = 1; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (hWalls[r][c] && Math.random() < openProb) hWalls[r][c] = false;
+      }
+    }
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 1; c < GRID_COLS; c++) {
+        if (vWalls[r][c] && Math.random() < openProb) vWalls[r][c] = false;
+      }
+    }
+
+    const segments = [];
+    for (let r = 0; r <= GRID_ROWS; r++) {
+      let c = 0;
+      while (c < GRID_COLS) {
+        if (hWalls[r][c]) {
+          const s = c;
+          while (c < GRID_COLS && hWalls[r][c]) c++;
+          segments.push([s * CELL_SIZE, r * CELL_SIZE, c * CELL_SIZE, r * CELL_SIZE]);
+        } else {
+          c++;
+        }
+      }
+    }
+    for (let c = 0; c <= GRID_COLS; c++) {
+      let r = 0;
+      while (r < GRID_ROWS) {
+        if (vWalls[r][c]) {
+          const s = r;
+          while (r < GRID_ROWS && vWalls[r][c]) r++;
+          segments.push([c * CELL_SIZE, s * CELL_SIZE, c * CELL_SIZE, r * CELL_SIZE]);
+        } else {
+          r++;
+        }
+      }
+    }
+    return { segments, hWalls, vWalls };
+  }
+
+  function isLandConnected(waterSet, hWalls, vWalls) {
+    const free = [];
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (!waterSet.has(`${c},${r}`)) free.push([r, c]);
+      }
+    }
+    if (free.length === 0) return false;
+    const seen = new Set([`${free[0][0]},${free[0][1]}`]);
+    const q = [free[0]];
+    while (q.length > 0) {
+      const [r, c] = q.shift();
+      if (r > 0 && !hWalls[r][c] && !waterSet.has(`${c},${r - 1}`) && !seen.has(`${r - 1},${c}`)) {
+        seen.add(`${r - 1},${c}`);
+        q.push([r - 1, c]);
+      }
+      if (r < GRID_ROWS - 1 && !hWalls[r + 1][c] && !waterSet.has(`${c},${r + 1}`) && !seen.has(`${r + 1},${c}`)) {
+        seen.add(`${r + 1},${c}`);
+        q.push([r + 1, c]);
+      }
+      if (c > 0 && !vWalls[r][c] && !waterSet.has(`${c - 1},${r}`) && !seen.has(`${r},${c - 1}`)) {
+        seen.add(`${r},${c - 1}`);
+        q.push([r, c - 1]);
+      }
+      if (c < GRID_COLS - 1 && !vWalls[r][c + 1] && !waterSet.has(`${c + 1},${r}`) && !seen.has(`${r},${c + 1}`)) {
+        seen.add(`${r},${c + 1}`);
+        q.push([r, c + 1]);
+      }
+    }
+    return seen.size === free.length;
+  }
+
+  // ==================== 单人闯关运行时状态 ====================
+  let active = false;
+  let pausedForArmory = false;
+  let stageSettled = false;
+  let currentStageNum = 1;
+  let currentStageDef = CAMPAIGN_STAGES[0];
+  let currentBoss = null;
+
+  let walls = [];
+  let wallBoxes = [];
+  let cellGraph = new Map();
+  let waterCells = [];
+  let bushCells = [];
+  let crates = [];
+  let barrels = [];
+  let powerups = [];
+  let entitySeq = 1;
+  let nextPowerupIn = 6.0;
+
+  let player = null;
+  let enemies = [];
+  let spawnQueue = [];
+  let nextWaveSpawnIn = 1.2;
+  let bullets = [];
+  let stageCoinsEarned = 0;
+  let stageKills = 0;
+
+  let hoveredUpgradeBranch = null; // 军械库悬停下一阶预览
+
+  // 外部桥接回调（由 game.js 注入音效、粒子、画布与键鼠读取）
+  let hooks = null;
+
+  // ==================== 物理与射线辅助 ====================
+  function closestPointOnSeg(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq <= 1e-9) return [x1, y1];
+    let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    return [x1 + t * dx, y1 + t * dy];
+  }
+
+  function resolveCircleAABB(px, py, radius, minX, minY, maxX, maxY) {
+    const cx = Math.max(minX, Math.min(maxX, px));
+    const cy = Math.max(minY, Math.min(maxY, py));
+    const dx = px - cx;
+    const dy = py - cy;
+    const distSq = dx * dx + dy * dy;
+    if (distSq >= radius * radius) return null;
+    const dist = Math.sqrt(distSq);
+    if (dist > 1e-6) return [cx + (dx / dist) * radius, cy + (dy / dist) * radius];
+    const left = px - minX;
+    const right = maxX - px;
+    const top = py - minY;
+    const bottom = maxY - py;
+    const m = Math.min(left, right, top, bottom);
+    if (m === left) return [minX - radius, py];
+    if (m === right) return [maxX + radius, py];
+    if (m === top) return [px, minY - radius];
+    return [px, maxY + radius];
+  }
+
+  function shortestAngleDiff(a, b) {
+    return ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  }
+
+  function segIntersects(ax, ay, bx, by, cx, cy, dx, dy) {
+    const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+      (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+    return (
+      ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+      ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
+    );
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2) {
+    for (let i = 0; i < walls.length; i++) {
+      const [wx1, wy1, wx2, wy2] = walls[i];
+      if (segIntersects(x1, y1, x2, y2, wx1, wy1, wx2, wy2)) return false;
+    }
+    return true;
+  }
+
+  function bfsNextCell(startR, startC, goalR, goalC) {
+    const startKey = `${startR},${startC}`;
+    const goalKey = `${goalR},${goalC}`;
+    if (startKey === goalKey) return [startR, startC];
+    const q = [[startR, startC]];
+    const prev = new Map([[startKey, null]]);
+    while (q.length > 0) {
+      const [cr, cc] = q.shift();
+      const ck = `${cr},${cc}`;
+      if (ck === goalKey) break;
+      const nbrs = cellGraph.get(ck) || [];
+      for (const [nr, nc] of nbrs) {
+        const nk = `${nr},${nc}`;
+        if (!prev.has(nk)) {
+          prev.set(nk, ck);
+          q.push([nr, nc]);
+        }
+      }
+    }
+    if (!prev.has(goalKey)) return [startR, startC];
+    let stepKey = goalKey;
+    while (prev.get(stepKey) && prev.get(stepKey) !== startKey) {
+      stepKey = prev.get(stepKey);
+    }
+    const [sr, sc] = stepKey.split(",").map(Number);
+    return [sr, sc];
+  }
+
+  // ==================== 战场构建与关卡初始化 ====================
+  function buildStageBattlefield(stageDef) {
+    currentBoss = null;
+    const { segments, hWalls, vWalls } = generateLocalMaze();
+    walls = segments;
+    wallBoxes = walls.map(([x1, y1, x2, y2]) => [
+      x1,
+      y1,
+      x2,
+      y2,
+      Math.min(x1, x2),
+      Math.min(y1, y2),
+      Math.max(x1, x2),
+      Math.max(y1, y2),
+    ]);
+
+    waterCells = [];
+    bushCells = [];
+    crates = [];
+    barrels = [];
+    powerups = [];
+    bullets = [];
+    enemies = [];
+    spawnQueue = [];
+    entitySeq = 1;
+
+    const midCells = [];
+    for (let r = 1; r < GRID_ROWS - 1; r++) {
+      for (let c = 4; c < GRID_COLS - 5; c++) {
+        midCells.push([c, r]);
+      }
+    }
+    midCells.sort(() => Math.random() - 0.5);
+
+    const waterSet = new Set();
+    const targetWater = stageDef.boss ? 4 : 6;
+    for (const [c, r] of midCells) {
+      if (waterSet.size >= targetWater) break;
+      const cand = new Set(waterSet);
+      cand.add(`${c},${r}`);
+      if (isLandConnected(cand, hWalls, vWalls)) {
+        waterSet.add(`${c},${r}`);
+        waterCells.push([c, r]);
+      }
+    }
+
+    cellGraph = new Map();
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const key = `${r},${c}`;
+        cellGraph.set(key, []);
+        if (waterSet.has(`${c},${r}`)) continue;
+        if (r > 0 && !hWalls[r][c] && !waterSet.has(`${c},${r - 1}`)) cellGraph.get(key).push([r - 1, c]);
+        if (r < GRID_ROWS - 1 && !hWalls[r + 1][c] && !waterSet.has(`${c},${r + 1}`)) cellGraph.get(key).push([r + 1, c]);
+        if (c > 0 && !vWalls[r][c] && !waterSet.has(`${c - 1},${r}`)) cellGraph.get(key).push([r, c - 1]);
+        if (c < GRID_COLS - 1 && !vWalls[r][c + 1] && !waterSet.has(`${c + 1},${r}`)) cellGraph.get(key).push([r, c + 1]);
+      }
+    }
+
+    const occupied = new Set(waterSet);
+    // 保护玩家左侧出生点 (1, 4) 与右侧 Boss 出生区域
+    for (let r = 3; r <= 6; r++) {
+      occupied.add(`1,${r}`);
+      occupied.add(`2,${r}`);
+      occupied.add(`19,${r}`);
+      occupied.add(`20,${r}`);
+    }
+
+    // 草丛
+    const bushPool = [];
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 2; c < GRID_COLS - 2; c++) {
+        if (!occupied.has(`${c},${r}`)) bushPool.push([c, r]);
+      }
+    }
+    bushPool.sort(() => Math.random() - 0.5);
+    const bushSet = new Set();
+    for (const [bc, br] of bushPool.slice(0, 6)) {
+      bushSet.add(`${bc},${br}`);
+      if (bc + 1 < GRID_COLS - 2 && !occupied.has(`${bc + 1},${br}`) && Math.random() < 0.55) {
+        bushSet.add(`${bc + 1},${br}`);
+      }
+    }
+    bushCells = Array.from(bushSet).map((s) => s.split(",").map(Number));
+
+    // 木箱
+    const cratePool = bushPool.filter(
+      ([c, r]) => c >= 3 && c < GRID_COLS - 3 && !bushSet.has(`${c},${r}`) && (cellGraph.get(`${r},${c}`) || []).length >= 2
+    );
+    const crateCount = stageDef.boss ? 8 : 11;
+    for (const [c, r] of cratePool.slice(0, crateCount)) {
+      occupied.add(`${c},${r}`);
+      crates.push({
+        id: entitySeq++,
+        x: (c + 0.5) * CELL_SIZE,
+        y: (r + 0.5) * CELL_SIZE,
+        hp: 2,
+      });
+    }
+
+    // 炸药桶
+    const barrelPool = cratePool.filter(([c, r]) => !occupied.has(`${c},${r}`) && r >= 1 && r < GRID_ROWS - 1);
+    const barrelCount = stageDef.stage === 16 ? 9 : 6;
+    for (const [c, r] of barrelPool.slice(0, barrelCount)) {
+      occupied.add(`${c},${r}`);
+      barrels.push({
+        id: entitySeq++,
+        x: (c + 0.5) * CELL_SIZE,
+        y: (r + 0.5) * CELL_SIZE,
+      });
+    }
+
+    for (let i = 0; i < 3; i++) spawnPowerup();
+    nextPowerupIn = 6.5;
+  }
+
+  function spawnPowerup(x = null, y = null) {
+    if (powerups.length >= 5) return;
+    if (x === null || y === null) {
+      const free = [];
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 2; c < GRID_COLS - 2; c++) {
+          if (waterCells.some(([wc, wr]) => wc === c && wr === r)) continue;
+          const cx = (c + 0.5) * CELL_SIZE;
+          const cy = (r + 0.5) * CELL_SIZE;
+          if (crates.some((cr) => Math.hypot(cr.x - cx, cr.y - cy) < 42)) continue;
+          if (barrels.some((br) => Math.hypot(br.x - cx, br.y - cy) < 52)) continue;
+          free.push([cx, cy]);
+        }
+      }
+      if (free.length === 0) return;
+      [x, y] = free[Math.floor(Math.random() * free.length)];
+    }
+    if (powerups.some((p) => Math.hypot(p.x - x, p.y - y) < 44)) return;
+    powerups.push({
+      id: entitySeq++,
+      x,
+      y,
+      kind: POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)],
+    });
+  }
+
+  function pickEnemySpawnPoint() {
+    const candidates = [];
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = Math.floor(GRID_COLS * 0.45); c < GRID_COLS; c++) {
+        if (waterCells.some(([wc, wr]) => wc === c && wr === r)) continue;
+        const cx = (c + 0.5) * CELL_SIZE;
+        const cy = (r + 0.5) * CELL_SIZE;
+        if (crates.some((cr) => Math.hypot(cr.x - cx, cr.y - cy) < 45)) continue;
+        if (barrels.some((br) => Math.hypot(br.x - cx, br.y - cy) < 55)) continue;
+        if (player && Math.hypot(player.x - cx, player.y - cy) < 340) continue;
+        candidates.push([cx, cy]);
+      }
+    }
+    if (candidates.length === 0) return [ARENA_W - 108, ARENA_H * 0.5];
+    candidates.sort((a, b) => {
+      const minA = enemies.reduce((m, e) => Math.min(m, Math.hypot(e.x - a[0], e.y - a[1])), 9999);
+      const minB = enemies.reduce((m, e) => Math.min(m, Math.hypot(e.x - b[0], e.y - b[1])), 9999);
+      return minB - minA;
+    });
+    return candidates[0];
+  }
+
+  function spawnEnemyFromArchetype(kind, stageScale = 1.0, eliteShield = false) {
+    const base = ENEMY_ARCHETYPES[kind] || ENEMY_ARCHETYPES.scout;
+    const [sx, sy] = pickEnemySpawnPoint();
+    const hp = Math.round(base.hp * stageScale * 10) / 10;
+    const e = {
+      id: `en_${entitySeq++}`,
+      isBoss: false,
+      kind: base.kind,
+      name: base.label,
+      x: sx,
+      y: sy,
+      ba: Math.PI,
+      ta: Math.PI,
+      radius: base.radius,
+      hp,
+      maxHp: hp,
+      speed: base.speed * Math.min(1.22, 1 + (currentStageNum - 1) * 0.011),
+      fireCdRange: base.fireCd,
+      bulletSpeed: base.bulletSpeed,
+      spread: base.spread || 1,
+      laserSight: Boolean(base.laserSight),
+      shields: eliteShield && (kind === "juggernaut" || kind === "pyro") ? 1 : 0,
+      reward: base.reward,
+      palette: base.palette,
+      recoil: 0,
+      waypoint: null,
+      repathIn: 0,
+      strafeDir: Math.random() < 0.5 ? -1 : 1,
+      fireCooldown: 0.9 + Math.random() * 0.6,
+    };
+    enemies.push(e);
+    if (hooks) hooks.spawnShockwave(sx, sy, 34, "#F97316");
+    return e;
+  }
+
+  function spawnBossUnit(bossCfg) {
+    const sx = (GRID_COLS - 2.5) * CELL_SIZE;
+    const sy = (GRID_ROWS * 0.5) * CELL_SIZE;
+    // 清空 Boss 出生点周围障碍物，防止卡住巨型底盘
+    crates = crates.filter((cr) => Math.hypot(cr.x - sx, cr.y - sy) > 130);
+    barrels = barrels.filter((br) => Math.hypot(br.x - sx, br.y - sy) > 140);
+    waterCells = waterCells.filter(([wc, wr]) => Math.hypot((wc + 0.5) * CELL_SIZE - sx, (wr + 0.5) * CELL_SIZE - sy) > 140);
+    // 同时清理 Boss 出生区的内墙段以便巨兽顺畅出击
+    walls = walls.filter(([x1, y1, x2, y2]) => {
+      const isOuter =
+        (x1 === 0 && x2 === 0) ||
+        (y1 === 0 && y2 === 0) ||
+        (x1 === ARENA_W && x2 === ARENA_W) ||
+        (y1 === ARENA_H && y2 === ARENA_H);
+      if (isOuter) return true;
+      const [cx, cy] = closestPointOnSeg(sx, sy, x1, y1, x2, y2);
+      return Math.hypot(cx - sx, cy - sy) > 95;
+    });
+    wallBoxes = walls.map(([x1, y1, x2, y2]) => [
+      x1,
+      y1,
+      x2,
+      y2,
+      Math.min(x1, x2),
+      Math.min(y1, y2),
+      Math.max(x1, x2),
+      Math.max(y1, y2),
+    ]);
+
+    const boss = {
+      id: `boss_${entitySeq++}`,
+      isBoss: true,
+      bossType: bossCfg.bossType,
+      spriteKey: bossCfg.spriteKey,
+      name: bossCfg.name,
+      x: sx,
+      y: sy,
+      ba: Math.PI,
+      ta: Math.PI,
+      radius: bossCfg.radius,
+      renderSize: bossCfg.renderSize,
+      hp: bossCfg.hp,
+      maxHp: bossCfg.hp,
+      speed: bossCfg.speed,
+      reward: bossCfg.reward,
+      recoil: 0,
+      enraged: false,
+      shields: 0,
+      waypoint: null,
+      repathIn: 0,
+      primaryCd: 1.3,
+      specialCd: 4.0,
+      summonCd: 9.0,
+      // 特殊技能状态（冲锋预警 / 磁轨蓄力狙击 / 护盾持续）
+      state: "normal", // "normal" | "charge_windup" | "charging" | "rail_lock"
+      stateTimer: 0,
+      chargeAngle: Math.PI,
+      aegisTimer: 0,
+      spiralPhase: 0,
+    };
+    currentBoss = boss;
+    enemies.push(boss);
+    return boss;
+  }
+
+  function startStage(stageNum) {
+    const clamped = Math.max(1, Math.min(20, Number(stageNum) || 1));
+    currentStageNum = clamped;
+    saveData.selectedStage = clamped;
+    persistSave();
+
+    currentStageDef = CAMPAIGN_STAGES[clamped - 1];
+    stageSettled = false;
+    pausedForArmory = false;
+    stageCoinsEarned = 0;
+    stageKills = 0;
+
+    buildStageBattlefield(currentStageDef);
+
+    const wTier = UPGRADE_BRANCHES.weapon.tiers[saveData.weaponLv - 1];
+    const hTier = UPGRADE_BRANCHES.hull.tiers[saveData.hullLv - 1];
+    const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+
+    // 确保玩家左侧出生区畅通
+    const px = 1.5 * CELL_SIZE;
+    const py = 4.5 * CELL_SIZE;
+    waterCells = waterCells.filter(([wc, wr]) => Math.hypot((wc + 0.5) * CELL_SIZE - px, (wr + 0.5) * CELL_SIZE - py) > 110);
+
+    player = {
+      x: px,
+      y: py,
+      ba: 0,
+      ta: 0,
+      hp: hTier.maxHp,
+      maxHp: hTier.maxHp,
+      shields: bTier.startShields,
+      maxAutoShields: bTier.startShields,
+      shieldRegenTimer: bTier.shieldRegenSec,
+      speedUntil: 0,
+      laserUntil: 0,
+      spreadShots: 0,
+      lastFireAt: -999,
+      invulnUntil: 0,
+      recoil: 0,
+      isMoving: false,
+      droneAngle: 0,
+      droneAim: 0,
+      droneFireCd: 1.0,
+      wTier,
+      hTier,
+      bTier,
+    };
+
+    const stageHpScale = 1 + (clamped - 1) * 0.065;
+    if (currentStageDef.boss) {
+      spawnBossUnit(currentStageDef.boss);
+      showBossWarningBanner(currentStageDef.boss.name);
+    }
+
+    spawnQueue = [...(currentStageDef.enemies || [])];
+    const initialCap = currentStageDef.boss ? 2 : 4;
+    for (let i = 0; i < initialCap && spawnQueue.length > 0; i++) {
+      const nextKind = spawnQueue.shift();
+      spawnEnemyFromArchetype(nextKind, stageHpScale, Boolean(currentStageDef.eliteShields));
+    }
+    nextWaveSpawnIn = 2.0;
+
+    hideCampaignSettlement();
+    updateCampaignTopHud();
+    updateBossHud();
+    renderCampaignBottomHud();
+  }
+
+  // ==================== 碰撞处理 ====================
+  function resolveUnitObstacles(unit, canRamCrates = false, ramFullCrates = false) {
+    const rad = unit.radius || TANK_RADIUS;
+
+    for (let i = 0; i < waterCells.length; i++) {
+      const [wc, wr] = waterCells[i];
+      const wx = wc * CELL_SIZE;
+      const wy = wr * CELL_SIZE;
+      const pushed = resolveCircleAABB(unit.x, unit.y, rad, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE);
+      if (pushed) {
+        unit.x = pushed[0];
+        unit.y = pushed[1];
+      }
+    }
+
+    for (let i = crates.length - 1; i >= 0; i--) {
+      const cr = crates[i];
+      const pushed = resolveCircleAABB(
+        unit.x,
+        unit.y,
+        rad,
+        cr.x - CRATE_HALF,
+        cr.y - CRATE_HALF,
+        cr.x + CRATE_HALF,
+        cr.y + CRATE_HALF
+      );
+      if (pushed) {
+        if (unit.isBoss || (canRamCrates && (ramFullCrates || cr.hp <= 1))) {
+          crates.splice(i, 1);
+          if (hooks) {
+            hooks.spawnCrateBreak(cr.x, cr.y);
+            hooks.playBounceSound();
+          }
+          if (Math.random() < 0.35) spawnPowerup(cr.x, cr.y);
+          continue;
+        }
+        unit.x = pushed[0];
+        unit.y = pushed[1];
+      }
+    }
+
+    const minBarD = rad + BARREL_RADIUS;
+    for (let i = 0; i < barrels.length; i++) {
+      const bar = barrels[i];
+      const dx = unit.x - bar.x;
+      const dy = unit.y - bar.y;
+      const d = Math.hypot(dx, dy);
+      if (d < minBarD) {
+        if (d < 1e-5) unit.x += minBarD;
+        else {
+          unit.x += (dx / d) * (minBarD - d);
+          unit.y += (dy / d) * (minBarD - d);
+        }
+      }
+    }
+
+    const minR = rad + WALL_THICKNESS;
+    for (let i = 0; i < wallBoxes.length; i++) {
+      const [wx1, wy1, wx2, wy2, minx, miny, maxx, maxy] = wallBoxes[i];
+      if (
+        unit.x < minx - minR ||
+        unit.x > maxx + minR ||
+        unit.y < miny - minR ||
+        unit.y > maxy + minR
+      ) {
+        continue;
+      }
+      const [cx, cy] = closestPointOnSeg(unit.x, unit.y, wx1, wy1, wx2, wy2);
+      const dx = unit.x - cx;
+      const dy = unit.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minR) {
+        if (dist < 1e-6) unit.x += minR;
+        else {
+          unit.x += (dx / dist) * (minR - dist);
+          unit.y += (dy / dist) * (minR - dist);
+        }
+      }
+    }
+
+    unit.x = Math.max(rad + 4, Math.min(ARENA_W - rad - 4, unit.x));
+    unit.y = Math.max(rad + 4, Math.min(ARENA_H - rad - 4, unit.y));
+  }
+
+  // ==================== 开火与弹幕生成 ====================
+  function fireBullet(ownerType, x, y, angle, speed, dmg, maxBounces, style = "normal", radius = BULLET_RADIUS) {
+    bullets.push({
+      id: entitySeq++,
+      ownerType, // "player" | "enemy"
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      dmg,
+      radius,
+      bounces: 0,
+      maxBounces,
+      age: 0,
+      maxAge: 6.2,
+      style, // "normal" | "rail" | "drone" | "boss_heavy" | "venom" | "boss_rail"
+    });
+  }
+
+  function tryPlayerFire(nowSec) {
+    if (!player || player.hp <= 0 || stageSettled) return;
+    const wTier = UPGRADE_BRANCHES.weapon.tiers[saveData.weaponLv - 1];
+    if (nowSec - player.lastFireAt < wTier.cooldown) return;
+
+    player.lastFireAt = nowSec;
+    player.recoil = 5.0;
+
+    const baseAng = player.ta;
+    const spd = BASE_BULLET_SPEED * wTier.bulletSpeedMult;
+    const bounces = 6 + wTier.extraBounce;
+    const wLv = saveData.weaponLv;
+    const style = wLv >= 5 ? "rail" : "normal";
+    const muzzleDist = TANK_RADIUS + 10.0;
+
+    if (wLv <= 2) {
+      const angles = player.spreadShots > 0 ? [baseAng, baseAng - 0.19, baseAng + 0.19] : [baseAng];
+      if (player.spreadShots > 0) player.spreadShots--;
+      for (const ang of angles) {
+        fireBullet("player", player.x + Math.cos(ang) * muzzleDist, player.y + Math.sin(ang) * muzzleDist, ang, spd, wTier.dmg, bounces, style);
+      }
+    } else if (wLv === 3) {
+      // 双联并列双弹道
+      const perpX = -Math.sin(baseAng) * 4.2;
+      const perpY = Math.cos(baseAng) * 4.2;
+      const bx = player.x + Math.cos(baseAng) * muzzleDist;
+      const by = player.y + Math.sin(baseAng) * muzzleDist;
+      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, wTier.dmg, bounces, style);
+      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, wTier.dmg, bounces, style);
+      if (player.spreadShots > 0) {
+        player.spreadShots--;
+        fireBullet("player", bx, by, baseAng - 0.22, spd, wTier.dmg, bounces, style);
+        fireBullet("player", bx, by, baseAng + 0.22, spd, wTier.dmg, bounces, style);
+      }
+    } else if (wLv === 4) {
+      // 双联主弹 + 交替斜向高爆副弹
+      const perpX = -Math.sin(baseAng) * 4.5;
+      const perpY = Math.cos(baseAng) * 4.5;
+      const bx = player.x + Math.cos(baseAng) * muzzleDist;
+      const by = player.y + Math.sin(baseAng) * muzzleDist;
+      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, wTier.dmg, bounces, style);
+      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, wTier.dmg, bounces, style);
+      const sideSign = (entitySeq % 2 === 0 ? 1 : -1) * 0.13;
+      fireBullet("player", bx, by, baseAng + sideSign, spd * 0.96, wTier.dmg, bounces, style);
+      if (player.spreadShots > 0) {
+        player.spreadShots--;
+        fireBullet("player", bx, by, baseAng - 0.24, spd, wTier.dmg, bounces, style);
+        fireBullet("player", bx, by, baseAng + 0.24, spd, wTier.dmg, bounces, style);
+      }
+    } else {
+      // Lv.5 天启三联超导轨道弹幕
+      const bx = player.x + Math.cos(baseAng) * (muzzleDist + 4);
+      const by = player.y + Math.sin(baseAng) * (muzzleDist + 4);
+      fireBullet("player", bx, by, baseAng, spd, wTier.dmg, bounces, "rail", 5.0);
+      fireBullet("player", bx, by, baseAng - 0.09, spd * 0.97, wTier.dmg * 0.95, bounces, "rail", 4.5);
+      fireBullet("player", bx, by, baseAng + 0.09, spd * 0.97, wTier.dmg * 0.95, bounces, "rail", 4.5);
+      if (player.spreadShots > 0) {
+        player.spreadShots--;
+        fireBullet("player", bx, by, baseAng - 0.24, spd, wTier.dmg, bounces, "rail", 4.5);
+        fireBullet("player", bx, by, baseAng + 0.24, spd, wTier.dmg, bounces, "rail", 4.5);
+      }
+    }
+
+    if (hooks) {
+      hooks.spawnMuzzleFlash(
+        player.x + Math.cos(baseAng) * muzzleDist,
+        player.y + Math.sin(baseAng) * muzzleDist,
+        baseAng
+      );
+      hooks.playFireSound();
+    }
+  }
+
+  // ==================== 敌军与威慑 Boss 多阶段 AI ====================
+  function stepBossAI(boss, dt, nowSec) {
+    const hpRatio = boss.hp / boss.maxHp;
+    if (!boss.enraged && hpRatio <= 0.5) {
+      boss.enraged = true;
+      if (hooks) {
+        hooks.spawnShockwave(boss.x, boss.y, 95, "#EF4444");
+        hooks.playExplosionSound(true);
+        hooks.showToast(`⚠️ ${boss.name} 进入狂暴二阶段！`);
+      }
+    }
+
+    if (boss.aegisTimer > 0) {
+      boss.aegisTimer = Math.max(0, boss.aegisTimer - dt);
+    }
+
+    const dxToP = player.x - boss.x;
+    const dyToP = player.y - boss.y;
+    const distToP = Math.hypot(dxToP, dyToP);
+    const angleToP = Math.atan2(dyToP, dxToP);
+    const canSeeP = hasLineOfSight(boss.x, boss.y, player.x, player.y);
+
+    // 1. 处理特殊状态（冲锋预警 / 暴怒冲锋 / 磁轨锁定狙击）
+    if (boss.state === "charge_windup") {
+      boss.stateTimer -= dt;
+      boss.ba = shortestAngleDiff(boss.ba, boss.chargeAngle) * 0.25 + boss.ba;
+      boss.ta = boss.chargeAngle;
+      if (boss.stateTimer <= 0) {
+        boss.state = "charging";
+        boss.stateTimer = 0.85;
+        if (hooks) hooks.playExplosionSound(false);
+      }
+      return;
+    }
+
+    if (boss.state === "charging") {
+      boss.stateTimer -= dt;
+      const chargeSpd = boss.speed * (boss.enraged ? 3.05 : 2.65);
+      boss.x += Math.cos(boss.chargeAngle) * chargeSpd * dt;
+      boss.y += Math.sin(boss.chargeAngle) * chargeSpd * dt;
+      boss.ba = boss.chargeAngle;
+      boss.ta = angleToP;
+      resolveUnitObstacles(boss, true, true);
+
+      if (boss.stateTimer <= 0) {
+        boss.state = "normal";
+        // 冲锋结束震荡弹幕
+        if (boss.enraged || boss.bossType === "crusher_mk2" || boss.bossType === "emperor") {
+          const count = boss.bossType === "emperor" ? 12 : 8;
+          for (let i = 0; i < count; i++) {
+            const ang = (Math.PI * 2 * i) / count;
+            fireBullet("enemy", boss.x + Math.cos(ang) * (boss.radius + 6), boss.y + Math.sin(ang) * (boss.radius + 6), ang, 285, 1, 3, "boss_heavy", 5.4);
+          }
+          if (hooks) hooks.spawnShockwave(boss.x, boss.y, 72, "#F97316");
+        }
+      }
+      return;
+    }
+
+    if (boss.state === "rail_lock") {
+      boss.stateTimer -= dt;
+      const turnRate = 3.2 * dt;
+      const diff = shortestAngleDiff(boss.ta, angleToP);
+      boss.ta += Math.sign(diff) * Math.min(Math.abs(diff), turnRate);
+      if (boss.stateTimer <= 0) {
+        boss.state = "normal";
+        const mDist = boss.radius + 14;
+        const shots = boss.bossType === "railgun_mk2" || boss.bossType === "emperor" ? [-0.09, 0, 0.09] : [0];
+        for (const off of shots) {
+          const ang = boss.ta + off;
+          fireBullet("enemy", boss.x + Math.cos(ang) * mDist, boss.y + Math.sin(ang) * mDist, ang, 510, 1, 5, "boss_rail", 5.8);
+        }
+        boss.recoil = 8.0;
+        if (hooks) {
+          hooks.spawnMuzzleFlash(boss.x + Math.cos(boss.ta) * mDist, boss.y + Math.sin(boss.ta) * mDist, boss.ta);
+          hooks.playExplosionSound(false);
+        }
+      }
+      return;
+    }
+
+    // 2. 常规寻路移动与炮塔瞄准
+    boss.repathIn -= dt;
+    if (!boss.waypoint || boss.repathIn <= 0) {
+      const br = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(boss.y / CELL_SIZE)));
+      const bc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(boss.x / CELL_SIZE)));
+      const pr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(player.y / CELL_SIZE)));
+      const pc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(player.x / CELL_SIZE)));
+      const [nr, nc] = bfsNextCell(br, bc, pr, pc);
+      boss.waypoint = [(nc + 0.5) * CELL_SIZE, (nr + 0.5) * CELL_SIZE];
+      boss.repathIn = 0.4;
+    }
+
+    let moveAng = angleToP;
+    if (canSeeP && distToP < 250) {
+      moveAng = angleToP + Math.sin(nowSec * 1.4) * 1.25;
+    } else if (boss.waypoint) {
+      moveAng = Math.atan2(boss.waypoint[1] - boss.y, boss.waypoint[0] - boss.x);
+    }
+
+    const curSpd = boss.speed * (boss.enraged ? 1.18 : 1.0);
+    boss.x += Math.cos(moveAng) * curSpd * dt;
+    boss.y += Math.sin(moveAng) * curSpd * dt;
+    resolveUnitObstacles(boss, true, true);
+
+    const bDiff = shortestAngleDiff(boss.ba, moveAng);
+    boss.ba += Math.sign(bDiff) * Math.min(Math.abs(bDiff), 5.5 * dt);
+
+    const tDiff = shortestAngleDiff(boss.ta, angleToP);
+    boss.ta += Math.sign(tDiff) * Math.min(Math.abs(tDiff), 5.8 * dt);
+
+    // 3. 主武器开火
+    boss.primaryCd -= dt * (boss.enraged ? 1.28 : 1.0);
+    if (boss.primaryCd <= 0 && (canSeeP || distToP < 480)) {
+      const mDist = boss.radius + 12;
+      if (boss.spriteKey === "crusher") {
+        const perpX = -Math.sin(boss.ta) * 9;
+        const perpY = Math.cos(boss.ta) * 9;
+        const bx = boss.x + Math.cos(boss.ta) * mDist;
+        const by = boss.y + Math.sin(boss.ta) * mDist;
+        fireBullet("enemy", bx + perpX, by + perpY, boss.ta, 330, 1, 4, "boss_heavy", 5.8);
+        fireBullet("enemy", bx - perpX, by - perpY, boss.ta, 330, 1, 4, "boss_heavy", 5.8);
+        boss.primaryCd = 1.35;
+      } else if (boss.spriteKey === "arachnid") {
+        const fan = boss.bossType === "arachnid_mk2" ? [-0.28, -0.14, 0, 0.14, 0.28] : [-0.18, 0, 0.18];
+        for (const off of fan) {
+          const ang = boss.ta + off;
+          fireBullet("enemy", boss.x + Math.cos(ang) * mDist, boss.y + Math.sin(ang) * mDist, ang, 335, 1, 4, "venom", 5.0);
+        }
+        boss.primaryCd = 1.15;
+      } else if (boss.spriteKey === "railgun") {
+        for (const off of [-0.12, 0.12]) {
+          const ang = boss.ta + off;
+          fireBullet("enemy", boss.x + Math.cos(ang) * mDist, boss.y + Math.sin(ang) * mDist, ang, 375, 1, 5, "boss_rail", 4.8);
+        }
+        boss.primaryCd = 1.25;
+      } else {
+        // 末日帝皇四联齐射
+        const offsets = [-0.22, -0.07, 0.07, 0.22];
+        for (const off of offsets) {
+          const ang = boss.ta + off;
+          fireBullet("enemy", boss.x + Math.cos(ang) * mDist, boss.y + Math.sin(ang) * mDist, ang, 350, 1, 4, "boss_heavy", 5.6);
+        }
+        boss.primaryCd = 1.2;
+      }
+      boss.recoil = 6.0;
+      if (hooks) hooks.playFireSound();
+    }
+
+    // 4. 首领专属威慑大招
+    boss.specialCd -= dt * (boss.enraged ? 1.25 : 1.0);
+    if (boss.specialCd <= 0) {
+      if (boss.spriteKey === "crusher") {
+        boss.state = "charge_windup";
+        boss.stateTimer = 0.72;
+        boss.chargeAngle = angleToP;
+        boss.specialCd = 5.6;
+      } else if (boss.spriteKey === "arachnid") {
+        const count = boss.bossType === "arachnid_mk2" ? 12 : 9;
+        boss.spiralPhase += 0.35;
+        for (let i = 0; i < count; i++) {
+          const ang = boss.spiralPhase + (Math.PI * 2 * i) / count;
+          fireBullet("enemy", boss.x + Math.cos(ang) * (boss.radius + 8), boss.y + Math.sin(ang) * (boss.radius + 8), ang, 275, 1, 3, "venom", 5.2);
+        }
+        if (hooks) hooks.spawnShockwave(boss.x, boss.y, 75, "#10B981");
+        boss.specialCd = 4.6;
+      } else if (boss.spriteKey === "railgun") {
+        boss.state = "rail_lock";
+        boss.stateTimer = 0.95;
+        boss.aegisTimer = 2.6;
+        boss.specialCd = 6.0;
+      } else {
+        // 末日帝皇：交替释放 冲锋 / 磁轨狙击 / 太阳新星环
+        const roll = entitySeq % 3;
+        if (roll === 0) {
+          boss.state = "charge_windup";
+          boss.stateTimer = 0.68;
+          boss.chargeAngle = angleToP;
+        } else if (roll === 1) {
+          boss.state = "rail_lock";
+          boss.stateTimer = 0.88;
+        } else {
+          for (let i = 0; i < 14; i++) {
+            const ang = (Math.PI * 2 * i) / 14;
+            fireBullet("enemy", boss.x + Math.cos(ang) * (boss.radius + 8), boss.y + Math.sin(ang) * (boss.radius + 8), ang, 295, 1, 3, "boss_heavy", 5.5);
+          }
+          if (hooks) hooks.spawnShockwave(boss.x, boss.y, 92, "#FACC15");
+        }
+        boss.specialCd = 4.8;
+      }
+    }
+
+    // 5. 高阶首领召唤机械护卫（深渊母蛛 & 末日帝皇）
+    if ((boss.bossType === "arachnid_mk2" || (boss.bossType === "emperor" && hpRatio < 0.65)) && enemies.length < 4) {
+      boss.summonCd -= dt;
+      if (boss.summonCd <= 0) {
+        spawnEnemyFromArchetype(boss.bossType === "emperor" ? "striker" : "scout", 1.15, false);
+        boss.summonCd = 11.5;
+      }
+    }
+  }
+
+  function stepRegularEnemyAI(e, dt) {
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    const angleToP = Math.atan2(dy, dx);
+    const canSee = hasLineOfSight(e.x, e.y, player.x, player.y);
+
+    // 躲避来袭玩家炮弹
+    let dodgeX = 0;
+    let dodgeY = 0;
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (b.ownerType !== "player") continue;
+      const bdx = e.x - b.x;
+      const bdy = e.y - b.y;
+      const bd = Math.hypot(bdx, bdy);
+      if (bd < 135 && bdx * b.vx + bdy * b.vy > 0) {
+        let px = -b.vy;
+        let py = b.vx;
+        if (px * bdx + py * bdy < 0) {
+          px = -px;
+          py = -py;
+        }
+        const n = Math.hypot(px, py) || 1;
+        dodgeX += (px / n) * (145 - bd);
+        dodgeY += (py / n) * (145 - bd);
+      }
+    }
+
+    let mx = 0;
+    let my = 0;
+    if (Math.hypot(dodgeX, dodgeY) > 25) {
+      const dn = Math.hypot(dodgeX, dodgeY);
+      mx = dodgeX / dn;
+      my = dodgeY / dn;
+    } else if (canSee && dist < 240) {
+      e.repathIn -= dt;
+      if (e.repathIn <= 0) {
+        e.strafeDir = Math.random() < 0.5 ? -1 : 1;
+        e.repathIn = 0.8 + Math.random() * 0.7;
+      }
+      const strafeAng = angleToP + e.strafeDir * (Math.PI / 2.1);
+      mx = Math.cos(strafeAng);
+      my = Math.sin(strafeAng);
+    } else {
+      e.repathIn -= dt;
+      if (!e.waypoint || e.repathIn <= 0) {
+        const er = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(e.y / CELL_SIZE)));
+        const ec = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(e.x / CELL_SIZE)));
+        const pr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(player.y / CELL_SIZE)));
+        const pc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(player.x / CELL_SIZE)));
+        const [nr, nc] = bfsNextCell(er, ec, pr, pc);
+        e.waypoint = [(nc + 0.5) * CELL_SIZE, (nr + 0.5) * CELL_SIZE];
+        e.repathIn = 0.38;
+      }
+      const wdx = e.waypoint[0] - e.x;
+      const wdy = e.waypoint[1] - e.y;
+      const wd = Math.hypot(wdx, wdy) || 1;
+      mx = wdx / wd;
+      my = wdy / wd;
+    }
+
+    e.x += mx * e.speed * dt;
+    e.y += my * e.speed * dt;
+    resolveUnitObstacles(e, false, false);
+
+    if (Math.hypot(mx, my) > 0.05) {
+      const targetBa = Math.atan2(my, mx);
+      const bDiff = shortestAngleDiff(e.ba, targetBa);
+      e.ba += Math.sign(bDiff) * Math.min(Math.abs(bDiff), 8.5 * dt);
+    }
+
+    const tDiff = shortestAngleDiff(e.ta, angleToP);
+    e.ta += Math.sign(tDiff) * Math.min(Math.abs(tDiff), 6.8 * dt);
+
+    e.fireCooldown -= dt;
+    if (canSee && Math.abs(tDiff) < 0.24 && e.fireCooldown <= 0) {
+      const mDist = e.radius + 9;
+      if (hasLineOfSight(e.x, e.y, e.x + Math.cos(e.ta) * 44, e.y + Math.sin(e.ta) * 44)) {
+        if (e.spread === 3) {
+          for (const off of [-0.19, 0, 0.19]) {
+            const ang = e.ta + off;
+            fireBullet("enemy", e.x + Math.cos(ang) * mDist, e.y + Math.sin(ang) * mDist, ang, e.bulletSpeed, 1, 5, "normal");
+          }
+        } else {
+          fireBullet("enemy", e.x + Math.cos(e.ta) * mDist, e.y + Math.sin(e.ta) * mDist, e.ta, e.bulletSpeed, 1, 5, e.laserSight ? "boss_rail" : "normal");
+        }
+        e.recoil = 4.5;
+        if (hooks) hooks.playFireSound();
+        const [cdMin, cdMax] = e.fireCdRange;
+        e.fireCooldown = cdMin + Math.random() * (cdMax - cdMin);
+      }
+    }
+  }
+
+  // ==================== 伤害、油桶爆炸与胜负判定 ====================
+  function damagePlayer(nowSec, amount = 1) {
+    if (!player || player.hp <= 0 || nowSec < player.invulnUntil) return;
+    if (player.shields > 0) {
+      player.shields--;
+      player.invulnUntil = nowSec + 0.55;
+      const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+      if (bTier.shieldRegenSec > 0) {
+        player.shieldRegenTimer = bTier.shieldRegenSec;
+      }
+      if (hooks) {
+        hooks.spawnShieldBreak(player.x, player.y);
+        hooks.playBounceSound();
+      }
+      renderCampaignBottomHud();
+      return;
+    }
+
+    player.hp = Math.max(0, player.hp - amount);
+    player.invulnUntil = nowSec + 0.75;
+    if (hooks) {
+      hooks.spawnShockwave(player.x, player.y, 42, "#EF4444");
+      hooks.playExplosionSound(false);
+    }
+    renderCampaignBottomHud();
+
+    if (player.hp <= 0) {
+      if (hooks) hooks.spawnTankExplosion(player.x, player.y, "green");
+      finishCampaignStage(false);
+    }
+  }
+
+  function damageEnemy(enemy, dmg) {
+    if (enemy.hp <= 0) return;
+    if (enemy.aegisTimer && enemy.aegisTimer > 0) {
+      if (hooks) {
+        hooks.spawnShieldBreak(enemy.x, enemy.y);
+        hooks.playBounceSound();
+      }
+      return;
+    }
+    if (enemy.shields > 0) {
+      enemy.shields--;
+      if (hooks) {
+        hooks.spawnShieldBreak(enemy.x, enemy.y);
+        hooks.playBounceSound();
+      }
+      return;
+    }
+
+    enemy.hp -= dmg;
+    if (enemy.isBoss) {
+      updateBossHud();
+    }
+
+    if (enemy.hp <= 0) {
+      stageKills++;
+      const earned = enemy.reward || 20;
+      stageCoinsEarned += earned;
+      saveData.coins += earned;
+      persistSave();
+      updateCampaignTopHud();
+
+      if (hooks) {
+        if (enemy.isBoss) {
+          hooks.spawnBarrelExplosion(enemy.x, enemy.y, 135);
+          hooks.playExplosionSound(true);
+        } else {
+          hooks.spawnTankExplosion(enemy.x, enemy.y, "orange");
+          hooks.playExplosionSound(false);
+        }
+      }
+
+      const idx = enemies.indexOf(enemy);
+      if (idx !== -1) enemies.splice(idx, 1);
+      if (enemy.isBoss) {
+        currentBoss = null;
+        updateBossHud();
+      }
+      renderCampaignBottomHud();
+    }
+  }
+
+  function triggerBarrelExplosion(barIdx, nowSec) {
+    if (barIdx < 0 || barIdx >= barrels.length) return;
+    const [barrel] = barrels.splice(barIdx, 1);
+    if (hooks) {
+      hooks.spawnBarrelExplosion(barrel.x, barrel.y, BARREL_BLAST_RADIUS);
+      hooks.playExplosionSound(true);
+    }
+
+    for (let i = crates.length - 1; i >= 0; i--) {
+      if (Math.hypot(crates[i].x - barrel.x, crates[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 14) {
+        const [cr] = crates.splice(i, 1);
+        if (hooks) hooks.spawnCrateBreak(cr.x, cr.y);
+      }
+    }
+
+    if (player && player.hp > 0 && Math.hypot(player.x - barrel.x, player.y - barrel.y) <= BARREL_BLAST_RADIUS) {
+      damagePlayer(nowSec, 1);
+    }
+
+    for (const en of [...enemies]) {
+      if (Math.hypot(en.x - barrel.x, en.y - barrel.y) <= BARREL_BLAST_RADIUS + en.radius * 0.5) {
+        damageEnemy(en, en.isBoss ? 8.5 : 6.0);
+      }
+    }
+
+    for (let i = barrels.length - 1; i >= 0; i--) {
+      if (Math.hypot(barrels[i].x - barrel.x, barrels[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 12) {
+        triggerBarrelExplosion(i, nowSec);
+        break;
+      }
+    }
+  }
+
+  function finishCampaignStage(victory) {
+    if (stageSettled) return;
+    stageSettled = true;
+    bullets = [];
+
+    let bonus = 0;
+    let firstClearBonus = 0;
+    if (victory) {
+      bonus = currentStageDef.clearBonus || 50;
+      if (!saveData.clearedStages.includes(currentStageNum)) {
+        saveData.clearedStages.push(currentStageNum);
+        firstClearBonus = currentStageDef.boss ? 80 : 35;
+      }
+      if (currentStageNum < 20 && saveData.unlockedStage <= currentStageNum) {
+        saveData.unlockedStage = currentStageNum + 1;
+      }
+      saveData.coins += bonus + firstClearBonus;
+      persistSave();
+    }
+
+    updateCampaignTopHud();
+    if (hooks) hooks.playResultFanfare(victory ? "victory" : "defeat");
+    showCampaignSettlement(victory, bonus, firstClearBonus);
+  }
+
+  // ==================== 主物理帧更新 ====================
+  function step(dt, nowMs) {
+    if (!active || pausedForArmory || stageSettled || !player) return;
+    const nowSec = nowMs / 1000;
+
+    // 1. 战场补给与波次增援
+    nextPowerupIn -= dt;
+    if (nextPowerupIn <= 0) {
+      spawnPowerup();
+      nextPowerupIn = 6.5 + Math.random() * 2.5;
+    }
+
+    if (spawnQueue.length > 0 && enemies.length < (currentBoss ? 3 : 4)) {
+      nextWaveSpawnIn -= dt;
+      if (nextWaveSpawnIn <= 0) {
+        const nextKind = spawnQueue.shift();
+        const stageHpScale = 1 + (currentStageNum - 1) * 0.065;
+        spawnEnemyFromArchetype(nextKind, stageHpScale, Boolean(currentStageDef.eliteShields));
+        nextWaveSpawnIn = 1.8;
+        renderCampaignBottomHud();
+      }
+    }
+
+    // 2. 玩家战车移动、瞄准、自动充能圣盾与浮游僚机
+    const hTier = UPGRADE_BRANCHES.hull.tiers[saveData.hullLv - 1];
+    const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+
+    const [mx, my] = hooks ? hooks.getMoveVector() : [0, 0];
+    const mag = Math.hypot(mx, my);
+    player.isMoving = mag > 1e-4;
+    player.speedActive = nowSec < player.speedUntil;
+
+    if (player.isMoving) {
+      const nx = mx / mag;
+      const ny = my / mag;
+      const spd = BASE_TANK_SPEED * hTier.speedMult * (player.speedActive ? SPEED_BOOST_MULT : 1.0);
+      for (let s = 0; s < 2; s++) {
+        player.x += nx * spd * (dt * 0.5);
+        player.y += ny * spd * (dt * 0.5);
+        resolveUnitObstacles(player, hTier.ramCrate, saveData.hullLv >= 4);
+      }
+      const targetBa = Math.atan2(ny, nx);
+      const adiff = shortestAngleDiff(player.ba, targetBa);
+      player.ba += Math.sign(adiff) * Math.min(Math.abs(adiff), TANK_TURN_SPEED * dt);
+    }
+
+    if (hooks) {
+      const [aimX, aimY] = hooks.getMouseArena();
+      player.ta = Math.atan2(aimY - player.y, aimX - player.x);
+      if (hooks.consumeFireIntent()) {
+        tryPlayerFire(nowSec);
+      }
+    }
+
+    if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - 24 * dt);
+
+    // 圣盾自动再生
+    const maxShields = bTier.startShields;
+    if (maxShields > 0 && player.shields < maxShields && bTier.shieldRegenSec > 0) {
+      player.shieldRegenTimer -= dt;
+      if (player.shieldRegenTimer <= 0) {
+        player.shields++;
+        player.shieldRegenTimer = bTier.shieldRegenSec;
+        if (hooks) {
+          hooks.spawnPickupBurst(player.x, player.y, "shield");
+          hooks.playPickupSound();
+        }
+        renderCampaignBottomHud();
+      }
+    }
+
+    // Buff Lv.5 苍穹浮游激光僚机自动索敌射击
+    if (bTier.hasDrone) {
+      player.droneAngle += 2.6 * dt;
+      const droneX = player.x + Math.cos(player.droneAngle) * 32;
+      const droneY = player.y + Math.sin(player.droneAngle) * 32;
+      let nearest = null;
+      let bestD = 520;
+      for (const en of enemies) {
+        const d = Math.hypot(en.x - droneX, en.y - droneY);
+        if (d < bestD && hasLineOfSight(droneX, droneY, en.x, en.y)) {
+          bestD = d;
+          nearest = en;
+        }
+      }
+      if (nearest) {
+        player.droneAim = Math.atan2(nearest.y - droneY, nearest.x - droneX);
+        player.droneFireCd -= dt;
+        if (player.droneFireCd <= 0) {
+          fireBullet("player", droneX, droneY, player.droneAim, 430, 0.9, 2, "drone", 3.4);
+          player.droneFireCd = 1.25;
+        }
+      } else {
+        player.droneAim = player.droneAngle + Math.PI * 0.5;
+      }
+    }
+
+    // 拾取战场技能
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const pu = powerups[i];
+      if (Math.hypot(player.x - pu.x, player.y - pu.y) <= TANK_RADIUS + POWERUP_RADIUS) {
+        powerups.splice(i, 1);
+        const durMult = bTier.buffDurMult;
+        if (pu.kind === "shield") {
+          player.shields = Math.min(3, player.shields + 1);
+        } else if (pu.kind === "speed") {
+          player.speedUntil = nowSec + 7.5 * durMult;
+        } else if (pu.kind === "spread") {
+          player.spreadShots += 4;
+        } else if (pu.kind === "laser") {
+          player.laserUntil = nowSec + 9.5 * durMult;
+        }
+        if (bTier.healOnPickup && player.hp < player.maxHp) {
+          player.hp = Math.min(player.maxHp, player.hp + 1);
+        }
+        if (hooks) {
+          hooks.spawnPickupBurst(pu.x, pu.y, pu.kind);
+          hooks.playPickupSound();
+        }
+        renderCampaignBottomHud();
+      }
+    }
+
+    // 3. 敌军与 Boss 步进 + 车体碰撞
+    for (const en of [...enemies]) {
+      if (en.recoil > 0) en.recoil = Math.max(0, en.recoil - 22 * dt);
+      if (en.isBoss) stepBossAI(en, dt, nowSec);
+      else stepRegularEnemyAI(en, dt);
+
+      // 与玩家车体碰撞（Boss 冲锋撞击造成伤害并击退）
+      const minDist = TANK_RADIUS + en.radius;
+      const dx = player.x - en.x;
+      const dy = player.y - en.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minDist) {
+        const ux = dist > 1e-4 ? dx / dist : 1;
+        const uy = dist > 1e-4 ? dy / dist : 0;
+        const push = minDist - dist;
+        player.x += ux * push;
+        player.y += uy * push;
+        resolveUnitObstacles(player, hTier.ramCrate, saveData.hullLv >= 4);
+        if (en.isBoss && en.state === "charging") {
+          damagePlayer(nowSec, saveData.hullLv >= 5 ? 1 : 2);
+        }
+      }
+    }
+
+    // 4. 炮弹步进与碰撞
+    const subSteps = 3;
+    const subDt = dt / subSteps;
+    for (let bi = bullets.length - 1; bi >= 0; bi--) {
+      const b = bullets[bi];
+      b.age += dt;
+      if (b.age > b.maxAge) {
+        bullets.splice(bi, 1);
+        continue;
+      }
+
+      let removed = false;
+      for (let s = 0; s < subSteps && !removed; s++) {
+        b.x += b.vx * subDt;
+        b.y += b.vy * subDt;
+
+        // 墙壁反弹
+        const minR = b.radius + WALL_THICKNESS;
+        let bounced = false;
+        for (let w = 0; w < wallBoxes.length; w++) {
+          const [wx1, wy1, wx2, wy2, minx, miny, maxx, maxy] = wallBoxes[w];
+          if (b.x < minx - minR || b.x > maxx + minR || b.y < miny - minR || b.y > maxy + minR) continue;
+          const [cx, cy] = closestPointOnSeg(b.x, b.y, wx1, wy1, wx2, wy2);
+          const dx = b.x - cx;
+          const dy = b.y - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist < minR) {
+            let nx = dist > 1e-6 ? dx / dist : -(wy2 - wy1) / (Math.hypot(wx2 - wx1, wy2 - wy1) || 1);
+            let ny = dist > 1e-6 ? dy / dist : (wx2 - wx1) / (Math.hypot(wx2 - wx1, wy2 - wy1) || 1);
+            b.x = cx + nx * (minR + 0.4);
+            b.y = cy + ny * (minR + 0.4);
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0 && !bounced) {
+              b.vx -= 2 * vn * nx;
+              b.vy -= 2 * vn * ny;
+              b.bounces++;
+              bounced = true;
+              if (hooks) hooks.spawnBounceSparks(b.x, b.y);
+              if (b.bounces > b.maxBounces) {
+                removed = true;
+                break;
+              }
+            }
+          }
+        }
+        if (removed) break;
+
+        // 击中木箱
+        for (let ci = crates.length - 1; ci >= 0; ci--) {
+          const cr = crates[ci];
+          if (resolveCircleAABB(b.x, b.y, b.radius, cr.x - CRATE_HALF, cr.y - CRATE_HALF, cr.x + CRATE_HALF, cr.y + CRATE_HALF)) {
+            removed = true;
+            cr.hp -= b.dmg >= 1.35 ? 2 : 1;
+            if (cr.hp <= 0) {
+              crates.splice(ci, 1);
+              if (hooks) hooks.spawnCrateBreak(cr.x, cr.y);
+              if (Math.random() < 0.42) spawnPowerup(cr.x, cr.y);
+            } else if (hooks) {
+              hooks.spawnBounceSparks(b.x, b.y);
+            }
+            break;
+          }
+        }
+        if (removed) break;
+
+        // 击中油桶
+        for (let bari = barrels.length - 1; bari >= 0; bari--) {
+          if (Math.hypot(b.x - barrels[bari].x, b.y - barrels[bari].y) <= b.radius + BARREL_RADIUS) {
+            removed = true;
+            triggerBarrelExplosion(bari, nowSec);
+            break;
+          }
+        }
+        if (removed) break;
+
+        // 击中敌坦或玩家（单人闯关玩家炮弹不误伤自己，体验更爽快）
+        if (b.ownerType === "player") {
+          for (const en of [...enemies]) {
+            if (Math.hypot(b.x - en.x, b.y - en.y) <= en.radius + b.radius) {
+              removed = true;
+              damageEnemy(en, b.dmg);
+              break;
+            }
+          }
+        } else if (player && player.hp > 0) {
+          if (Math.hypot(b.x - player.x, b.y - player.y) <= TANK_RADIUS + b.radius - 1) {
+            removed = true;
+            damagePlayer(nowSec, 1);
+            break;
+          }
+        }
+      }
+
+      if (removed) bullets.splice(bi, 1);
+    }
+
+    // 5. 通关判定
+    if (!stageSettled && player.hp > 0 && enemies.length === 0 && spawnQueue.length === 0) {
+      finishCampaignStage(true);
+    }
+  }
+
+  // ==================== 战场与 Boss 高威慑力渲染 ====================
+  function drawEnemyTank(c, e, nowSec) {
+    if (e.isBoss) {
+      drawBossEntity(c, e, nowSec);
+      return;
+    }
+
+    const pal = e.palette;
+    if (e.laserSight && player && player.hp > 0) {
+      c.save();
+      c.strokeStyle = "rgba(139, 92, 246, 0.34)";
+      c.lineWidth = 1.5;
+      c.setLineDash([5, 5]);
+      c.beginPath();
+      c.moveTo(e.x, e.y);
+      c.lineTo(e.x + Math.cos(e.ta) * 320, e.y + Math.sin(e.ta) * 320);
+      c.stroke();
+      c.restore();
+    }
+
+    c.save();
+    c.translate(e.x, e.y);
+    const scale = e.radius / TANK_RADIUS;
+    c.scale(scale, scale);
+
+    c.save();
+    c.rotate(e.ba);
+    c.lineWidth = 1.9;
+    c.strokeStyle = "#181818";
+    for (const ty of [-13.8, 8.2]) {
+      roundRectPath(c, -16, ty, 31, 5.6, 2.4);
+      c.fillStyle = pal.track;
+      c.fill();
+      c.stroke();
+    }
+    roundRectPath(c, -14.2, -9.2, 28.4, 18.4, 4.2);
+    c.fillStyle = pal.body;
+    c.fill();
+    c.stroke();
+    c.restore();
+
+    const rec = e.recoil || 0;
+    c.save();
+    c.rotate(e.ta);
+    c.lineWidth = 1.9;
+    c.strokeStyle = "#181818";
+    if (e.spread === 3) {
+      for (const by of [-4.2, 0.8]) {
+        roundRectPath(c, 3 - rec, by, 18.5, 3.6, 1.2);
+        c.fillStyle = pal.barrel;
+        c.fill();
+        c.stroke();
+      }
+    } else {
+      roundRectPath(c, 3 - rec, -2.6, 19.5, 5.2, 1.5);
+      c.fillStyle = pal.barrel;
+      c.fill();
+      c.stroke();
+    }
+    roundRectPath(c, -7.5 - rec * 0.35, -6.5, 15, 13, 5.2);
+    c.fillStyle = pal.turret;
+    c.fill();
+    c.stroke();
+    c.restore();
+
+    if (e.shields > 0) {
+      c.beginPath();
+      c.arc(0, 0, 22, 0, Math.PI * 2);
+      c.strokeStyle = "#38BDF8";
+      c.lineWidth = 2.2;
+      c.stroke();
+    }
+    c.restore();
+
+    // 敌坦头顶微型血条
+    if (e.hp < e.maxHp || e.maxHp >= 4) {
+      const bw = 32;
+      c.fillStyle = "rgba(0,0,0,0.65)";
+      c.fillRect(e.x - bw / 2, e.y - e.radius - 11, bw, 4.5);
+      c.fillStyle = "#EF4444";
+      c.fillRect(e.x - bw / 2 + 0.8, e.y - e.radius - 10.2, Math.max(0, (bw - 1.6) * (e.hp / e.maxHp)), 3);
+    }
+  }
+
+  function drawBossEntity(c, boss, nowSec) {
+    const sprites = BOSS_SPRITES[boss.spriteKey] || BOSS_SPRITES.crusher;
+    const sz = boss.renderSize || 92;
+
+    // 1. 冲锋预警红毯线 / 电磁蓄力狙击束
+    if (boss.state === "charge_windup") {
+      c.save();
+      c.strokeStyle = "rgba(239, 68, 68, 0.42)";
+      c.lineWidth = boss.radius * 1.75;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(boss.x, boss.y);
+      c.lineTo(boss.x + Math.cos(boss.chargeAngle) * 380, boss.y + Math.sin(boss.chargeAngle) * 380);
+      c.stroke();
+      c.restore();
+    } else if (boss.state === "rail_lock") {
+      c.save();
+      const blink = Math.sin(nowSec * 38) > 0;
+      c.strokeStyle = blink ? "rgba(56, 189, 248, 0.9)" : "rgba(239, 68, 68, 0.9)";
+      c.lineWidth = 3.2;
+      c.setLineDash([10, 5]);
+      c.beginPath();
+      c.moveTo(boss.x, boss.y);
+      c.lineTo(boss.x + Math.cos(boss.ta) * 900, boss.y + Math.sin(boss.ta) * 900);
+      c.stroke();
+      c.restore();
+    }
+
+    c.save();
+    c.translate(boss.x, boss.y);
+
+    // 底部威慑暗影与狂暴二阶段能量光环
+    c.beginPath();
+    c.arc(0, 4, boss.radius + 8, 0, Math.PI * 2);
+    c.fillStyle = "rgba(0, 0, 0, 0.18)";
+    c.fill();
+
+    if (boss.enraged) {
+      const pulseR = boss.radius + 12 + Math.sin(nowSec * 8) * 3.5;
+      c.beginPath();
+      c.arc(0, 0, pulseR, 0, Math.PI * 2);
+      c.fillStyle = "rgba(220, 38, 38, 0.16)";
+      c.fill();
+      c.lineWidth = 2.6;
+      c.setLineDash([10, 6]);
+      c.strokeStyle = "#EF4444";
+      c.stroke();
+      c.setLineDash([]);
+    }
+
+    // 绘制巨型 Boss 底盘 SVG（冥蛛附带机械节肢律动）
+    c.save();
+    const spiderStride = boss.spriteKey === "arachnid" ? Math.sin(nowSec * 11) * 0.065 : 0;
+    c.rotate(boss.ba + spiderStride);
+    if (sprites.hull.complete && sprites.hull.naturalWidth > 0) {
+      c.drawImage(sprites.hull, -sz / 2, -sz / 2, sz, sz);
+    } else {
+      c.beginPath();
+      c.arc(0, 0, boss.radius, 0, Math.PI * 2);
+      c.fillStyle = "#7F1D1D";
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
+
+    // 绘制巨型 Boss 独立旋转重炮塔 SVG（含开火后坐力）
+    c.save();
+    c.rotate(boss.ta);
+    const rec = boss.recoil || 0;
+    c.translate(-rec, 0);
+    if (sprites.turret.complete && sprites.turret.naturalWidth > 0) {
+      c.drawImage(sprites.turret, -sz / 2, -sz / 2, sz, sz);
+    }
+    c.restore();
+
+    // 电磁偏转护盾罩
+    if (boss.aegisTimer > 0) {
+      c.save();
+      c.rotate(-nowSec * 2.5);
+      c.beginPath();
+      c.arc(0, 0, boss.radius + 11, 0, Math.PI * 2);
+      c.fillStyle = "rgba(56, 189, 248, 0.22)";
+      c.fill();
+      c.lineWidth = 3.0;
+      c.setLineDash([12, 5]);
+      c.strokeStyle = "#38BDF8";
+      c.stroke();
+      c.restore();
+    }
+
+    c.restore();
+  }
+
+  function render(ctx, nowMs) {
+    if (!active || !hooks) return;
+    const nowSec = nowMs / 1000;
+
+    ctx.fillStyle = "#EFEFEF";
+    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.032)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = CELL_SIZE; gx < ARENA_W; gx += CELL_SIZE) {
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, ARENA_H);
+    }
+    for (let gy = CELL_SIZE; gy < ARENA_H; gy += CELL_SIZE) {
+      ctx.moveTo(0, gy);
+      ctx.lineTo(ARENA_W, gy);
+    }
+    ctx.stroke();
+
+    hooks.drawTerrainLayer(ctx, nowSec, waterCells, crates, barrels, powerups);
+
+    // 迷宫墙壁
+    ctx.strokeStyle = "#1E1E1E";
+    ctx.lineCap = "square";
+    ctx.lineJoin = "miter";
+    for (const [x1, y1, x2, y2] of walls) {
+      const isBorder =
+        (x1 === 0 && x2 === 0) ||
+        (y1 === 0 && y2 === 0) ||
+        (x1 === ARENA_W && x2 === ARENA_W) ||
+        (y1 === ARENA_H && y2 === ARENA_H);
+      ctx.lineWidth = isBorder ? 5.0 : 3.8;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 5.0;
+    ctx.strokeRect(1.5, 1.5, ARENA_W - 3.0, ARENA_H - 3.0);
+
+    // 炮弹渲染（区分电浆磁轨弹、僚机脉冲弹、剧毒弹与重型Boss炮弹）
+    for (const b of bullets) {
+      ctx.save();
+      if (b.style === "rail" || b.style === "boss_rail") {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius + 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = b.ownerType === "player" ? "rgba(56, 189, 248, 0.35)" : "rgba(239, 68, 68, 0.35)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = b.ownerType === "player" ? "#0284C7" : "#DC2626";
+        ctx.fill();
+      } else if (b.style === "drone") {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#0EA5E9";
+        ctx.fill();
+      } else if (b.style === "venom") {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#10B981";
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "#064E3B";
+        ctx.stroke();
+      } else if (b.style === "boss_heavy") {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#DC2626";
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "#18181B";
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#141414";
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 玩家激光瞄准线（含装备 Buff 核心自带或战场激光道具）
+    if (player && player.hp > 0) {
+      const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+      const hasPickupLaser = nowSec < player.laserUntil;
+      const mode = hasPickupLaser ? 2 : bTier.laserSightMode;
+      if (mode > 0) {
+        const mx = player.x + Math.cos(player.ta) * (TANK_RADIUS + 10);
+        const my = player.y + Math.sin(player.ta) * (TANK_RADIUS + 10);
+        if (mode === 1) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(225, 29, 72, 0.55)";
+          ctx.lineWidth = 1.7;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.lineTo(mx + Math.cos(player.ta) * 230, my + Math.sin(player.ta) * 230);
+          ctx.stroke();
+          ctx.restore();
+        } else if (hooks.traceLaserCustom) {
+          const pts = hooks.traceLaserCustom(mx, my, player.ta, walls, crates);
+          ctx.save();
+          ctx.strokeStyle = "rgba(225, 29, 72, 0.72)";
+          ctx.lineWidth = 1.9;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 受击短暂闪烁保护提示
+      if (nowSec < player.invulnUntil && Math.floor(nowSec * 20) % 2 === 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        drawEvolvedPlayerTank(ctx, player, saveData, nowSec, true);
+        ctx.restore();
+      } else {
+        drawEvolvedPlayerTank(ctx, player, saveData, nowSec, true);
+      }
+    }
+
+    // 敌军与 Boss 渲染
+    for (const en of enemies) {
+      drawEnemyTank(ctx, en, nowSec);
+    }
+
+    hooks.drawBushesLayer(ctx, player && player.hp > 0 ? player : null, bushCells);
+  }
+
+  // ==================== UI 面板与实时改装预览台更新 ====================
+  function updateStartScreenSummary() {
+    const pill = document.getElementById("startCampaignProgressPill");
+    const rankEl = document.getElementById("startTankRankText");
+    const enterBtn = document.getElementById("enterCampaignBtn");
+    if (pill) {
+      pill.textContent = `解锁 ${saveData.unlockedStage}/20 关 · 💰 ${saveData.coins}`;
+    }
+    if (rankEl) {
+      rankEl.textContent = getTankRankTitle(saveData.weaponLv, saveData.hullLv, saveData.buffLv);
+    }
+    if (enterBtn) {
+      enterBtn.textContent =
+        saveData.clearedStages.length > 0 || saveData.unlockedStage > 1
+          ? `继续闯关 (第 ${saveData.unlockedStage} 关)`
+          : "开始闯关 (第 1 关)";
+    }
+  }
+
+  function updateCampaignTopHud() {
+    const stagePill = document.getElementById("campaignStagePill");
+    const coinsEl = document.getElementById("topCoinsValue");
+    if (stagePill) {
+      const isBoss = Boolean(currentStageDef && currentStageDef.boss);
+      stagePill.textContent = isBoss
+        ? `💀 第 ${currentStageNum} / 20 关 [BOSS]`
+        : `第 ${currentStageNum} / 20 关 · ${currentStageDef ? currentStageDef.title : ""}`;
+      stagePill.classList.toggle("is-boss", isBoss);
+    }
+    if (coinsEl) {
+      coinsEl.textContent = String(saveData.coins);
+    }
+    updateStartScreenSummary();
+  }
+
+  function updateBossHud() {
+    const bar = document.getElementById("bossHudBar");
+    if (!bar) return;
+    if (!active || !currentBoss || currentBoss.hp <= 0) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    const nameEl = document.getElementById("bossNameLabel");
+    const phaseEl = document.getElementById("bossPhaseTag");
+    const numEl = document.getElementById("bossHpNumbers");
+    const fillEl = document.getElementById("bossHpFill");
+
+    if (nameEl) nameEl.textContent = `💀 首领：${currentBoss.name}`;
+    if (phaseEl) phaseEl.classList.toggle("hidden", !currentBoss.enraged);
+    const curHp = Math.max(0, Math.ceil(currentBoss.hp));
+    if (numEl) numEl.textContent = `${curHp} / ${currentBoss.maxHp}`;
+    if (fillEl) {
+      const pct = Math.max(0, Math.min(100, (currentBoss.hp / currentBoss.maxHp) * 100));
+      fillEl.style.width = `${pct.toFixed(1)}%`;
+    }
+  }
+
+  let bossWarnTimer = null;
+  function showBossWarningBanner(bossName) {
+    const banner = document.getElementById("bossWarningBanner");
+    const title = document.getElementById("warningBossTitle");
+    if (!banner || !title) return;
+    title.textContent = bossName;
+    banner.classList.remove("hidden");
+    clearTimeout(bossWarnTimer);
+    bossWarnTimer = setTimeout(() => banner.classList.add("hidden"), 2300);
+  }
+
+  function renderCampaignBottomHud() {
+    if (!active) return;
+    const sb = document.getElementById("scoreboard");
+    if (!sb || !player) return;
+
+    let hpHtml = "";
+    for (let i = 0; i < player.maxHp; i++) {
+      hpHtml += `<span class="hp-pip ${i < player.hp ? "" : "empty"}"></span>`;
+    }
+    for (let s = 0; s < player.shields; s++) {
+      hpHtml += `<span class="hp-pip shield-pip" title="圣盾护甲"></span>`;
+    }
+
+    const remaining = enemies.length + spawnQueue.length;
+    sb.innerHTML = `
+      <div class="camp-hud-strip">
+        <span>战车装甲 <span class="hp-hearts">${hpHtml}</span> (${player.hp}/${player.maxHp}${player.shields > 0 ? ` +${player.shields}盾` : ""})</span>
+        <span>·</span>
+        <span>剩余敌军：<strong style="color:#dc2626">${remaining}</strong></span>
+        <span>·</span>
+        <span>当前进化：武器 Lv.${saveData.weaponLv} / 装甲 Lv.${saveData.hullLv} / 核心 Lv.${saveData.buffLv}</span>
+      </div>
+    `;
+  }
+
+  function showCampaignSettlement(victory, clearBonus, firstClearBonus) {
+    const overlay = document.getElementById("campaignSettlementOverlay");
+    const card = document.getElementById("campSettlementCard");
+    const badge = document.getElementById("campSettlementBadge");
+    const title = document.getElementById("campSettlementTitle");
+    const sub = document.getElementById("campSettlementSubtitle");
+    const rewardBox = document.getElementById("campRewardBox");
+    const nextBtn = document.getElementById("campNextStageBtn");
+    if (!overlay) return;
+
+    overlay.classList.remove("hidden");
+    card.classList.remove("victory", "defeat");
+    card.classList.add(victory ? "victory" : "defeat");
+
+    if (victory) {
+      const isFinal = currentStageNum === 20;
+      badge.textContent = isFinal ? "CAMPAIGN COMPLETE · 战役大满贯" : "STAGE CLEAR · 关卡突破";
+      title.textContent = isFinal ? "20关全通 · 终极凯旋！" : `第 ${currentStageNum} 关 通关！`;
+      sub.textContent = currentStageDef.boss
+        ? `成功讨伐威慑首领【${currentStageDef.boss.name}】！`
+        : `全歼第 ${currentStageNum} 关敌军编队，防线已突破！`;
+      const totalEarned = stageCoinsEarned + clearBonus + firstClearBonus;
+      rewardBox.innerHTML = `
+        本关击毁赏金 +${stageCoinsEarned} · 通关悬赏 +${clearBonus}${firstClearBonus > 0 ? ` · 首通奖励 +${firstClearBonus}` : ""}<br/>
+        合计获得 💰 <strong>+${totalEarned}</strong>（当前总战功币：💰 ${saveData.coins}）
+      `;
+      nextBtn.classList.remove("hidden");
+      nextBtn.textContent = currentStageNum < 20 ? `挑战第 ${currentStageNum + 1} 关 (Enter)` : "再战第 20 关 (Enter)";
+    } else {
+      badge.textContent = "MISSION FAILED · 战车损毁";
+      title.textContent = "闯 关 失 败";
+      sub.textContent = "已保留本局击毁敌坦所得战功币，前往改装厂进化装备后再战！";
+      rewardBox.innerHTML = `
+        本局已缴获击毁赏金：💰 <strong>+${stageCoinsEarned}</strong>（当前可用战功币：💰 ${saveData.coins}）
+      `;
+      nextBtn.classList.add("hidden");
+    }
+  }
+
+  function hideCampaignSettlement() {
+    const overlay = document.getElementById("campaignSettlementOverlay");
+    if (overlay) overlay.classList.add("hidden");
+  }
+
+  // ==================== 改装厂升级与 20 关选关中心 ====================
+  function openArmoryModal() {
+    pausedForArmory = true;
+    hoveredUpgradeBranch = null;
+    const modal = document.getElementById("armoryModal");
+    if (modal) modal.classList.remove("hidden");
+    renderArmoryModalUI();
+  }
+
+  function closeArmoryModal() {
+    pausedForArmory = false;
+    hoveredUpgradeBranch = null;
+    const modal = document.getElementById("armoryModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function applyLiveUpgradesToActivePlayer() {
+    if (!player) return;
+    const oldMax = player.maxHp;
+    const hTier = UPGRADE_BRANCHES.hull.tiers[saveData.hullLv - 1];
+    const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+    player.maxHp = hTier.maxHp;
+    if (hTier.maxHp > oldMax) {
+      player.hp += hTier.maxHp - oldMax;
+    }
+    player.shields = Math.max(player.shields, bTier.startShields);
+    renderCampaignBottomHud();
+  }
+
+  function renderArmoryModalUI() {
+    const coinsText = document.getElementById("armoryCoinsText");
+    const cardsEl = document.getElementById("upgradeCardsList");
+    const gridEl = document.getElementById("stageSelectorGrid");
+    const launchBtn = document.getElementById("launchSelectedStageBtn");
+    const rankTitleEl = document.getElementById("previewTankTitle");
+    const statsGridEl = document.getElementById("previewStatsGrid");
+    const previewHintEl = document.getElementById("previewModeHint");
+    if (!cardsEl || !gridEl) return;
+
+    if (coinsText) coinsText.textContent = String(saveData.coins);
+
+    const previewLevels = {
+      weaponLv: saveData.weaponLv,
+      hullLv: saveData.hullLv,
+      buffLv: saveData.buffLv,
+    };
+    if (hoveredUpgradeBranch) {
+      const k = UPGRADE_BRANCHES[hoveredUpgradeBranch].key;
+      if (previewLevels[k] < 5) previewLevels[k]++;
+    }
+
+    if (previewHintEl) {
+      previewHintEl.textContent = hoveredUpgradeBranch
+        ? "✨ 正在实时预览升级后的下一阶战车部件建模！"
+        : "当前战车实时外观（鼠标悬停右侧升级按钮可预览下一阶变形）";
+      previewHintEl.style.color = hoveredUpgradeBranch ? "#15803d" : "#525866";
+    }
+
+    if (rankTitleEl) {
+      rankTitleEl.textContent = getTankRankTitle(previewLevels.weaponLv, previewLevels.hullLv, previewLevels.buffLv);
+    }
+
+    const wT = UPGRADE_BRANCHES.weapon.tiers[previewLevels.weaponLv - 1];
+    const hT = UPGRADE_BRANCHES.hull.tiers[previewLevels.hullLv - 1];
+    const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
+    if (statsGridEl) {
+      const volleyShots = previewLevels.weaponLv >= 4 ? 3 : previewLevels.weaponLv === 3 ? 2 : 1;
+      statsGridEl.innerHTML = `
+        <div class="stat-mini-box"><span>齐射火力</span><strong>${(wT.dmg * volleyShots).toFixed(1)}</strong></div>
+        <div class="stat-mini-box"><span>装甲上限</span><strong>${hT.maxHp} HP</strong></div>
+        <div class="stat-mini-box"><span>机动移速</span><strong>${Math.round(hT.speedMult * 100)}%</strong></div>
+        <div class="stat-mini-box"><span>开局圣盾</span><strong>${bT.startShields} 层${bT.hasDrone ? "+僚机" : ""}</strong></div>
+      `;
+    }
+
+    // 渲染三大进化分支卡片
+    cardsEl.innerHTML = Object.entries(UPGRADE_BRANCHES)
+      .map(([bKey, branch]) => {
+        const curLv = saveData[branch.key];
+        const curTier = branch.tiers[curLv - 1];
+        const nextTier = curLv < 5 ? branch.tiers[curLv] : null;
+        const cost = curLv < 5 ? branch.costs[curLv] : 0;
+        const pips = "●".repeat(curLv) + "○".repeat(5 - curLv);
+        const canAfford = nextTier && saveData.coins >= cost;
+
+        return `
+          <div class="upgrade-item-card">
+            <div class="upgrade-info-left">
+              <div class="upgrade-title-line">
+                <span class="upgrade-branch-name">${branch.title}</span>
+                <span class="upgrade-lv-pips">${pips} Lv.${curLv}/5</span>
+              </div>
+              <div class="upgrade-cur-desc">当前：${curTier.name}（${curTier.desc}）</div>
+              <div class="upgrade-visual-diff">
+                ${nextTier ? `下一阶进化：${nextTier.modelDiff}` : "★ 已进化至终极满阶形态"}
+              </div>
+            </div>
+            <button
+              class="upgrade-buy-btn ${!nextTier ? "maxed" : ""}"
+              data-upgrade-branch="${bKey}"
+              ${!nextTier || !canAfford ? "disabled" : ""}
+            >
+              ${nextTier ? `升级 💰 ${cost}` : "已满级 MAX"}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    cardsEl.querySelectorAll("[data-upgrade-branch]").forEach((btn) => {
+      const bKey = btn.getAttribute("data-upgrade-branch");
+      const card = btn.closest(".upgrade-item-card");
+      if (card) {
+        card.addEventListener("mouseenter", () => {
+          const curLv = saveData[UPGRADE_BRANCHES[bKey].key];
+          if (curLv < 5) {
+            hoveredUpgradeBranch = bKey;
+            renderArmoryPreviewHeaderOnly();
+          }
+        });
+        card.addEventListener("mouseleave", () => {
+          if (hoveredUpgradeBranch === bKey) {
+            hoveredUpgradeBranch = null;
+            renderArmoryPreviewHeaderOnly();
+          }
+        });
+      }
+
+      btn.addEventListener("click", () => {
+        const branch = UPGRADE_BRANCHES[bKey];
+        const curLv = saveData[branch.key];
+        if (curLv >= 5) return;
+        const cost = branch.costs[curLv];
+        if (saveData.coins < cost) return;
+
+        saveData.coins -= cost;
+        saveData[branch.key] = curLv + 1;
+        hoveredUpgradeBranch = null;
+        persistSave();
+        applyLiveUpgradesToActivePlayer();
+        updateCampaignTopHud();
+        if (hooks) {
+          hooks.playPickupSound();
+          hooks.showToast(`✨ 进化成功：${branch.tiers[curLv].name}！`);
+        }
+        renderArmoryModalUI();
+      });
+    });
+
+    // 渲染 20 关选关网格
+    gridEl.innerHTML = CAMPAIGN_STAGES.map((st) => {
+      const unlocked = st.stage <= saveData.unlockedStage;
+      const cleared = saveData.clearedStages.includes(st.stage);
+      const selected = st.stage === saveData.selectedStage;
+      const isBoss = Boolean(st.boss);
+      const subIcon = !unlocked ? "🔒" : isBoss ? (cleared ? "💀★" : "💀") : cleared ? "★" : "·";
+      return `
+        <button
+          class="stage-cell-btn ${isBoss ? "boss-stage" : ""} ${selected ? "selected-stage" : ""}"
+          data-stage-num="${st.stage}"
+          title="第 ${st.stage} 关：${st.title}"
+          ${!unlocked ? "disabled" : ""}
+        >
+          <span>${st.stage}</span>
+          <span class="stage-sub-icon">${subIcon}</span>
+        </button>
+      `;
+    }).join("");
+
+    gridEl.querySelectorAll("[data-stage-num]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const num = Number(btn.getAttribute("data-stage-num"));
+        saveData.selectedStage = num;
+        persistSave();
+        renderArmoryModalUI();
+      });
+    });
+
+    if (launchBtn) {
+      const selDef = CAMPAIGN_STAGES[saveData.selectedStage - 1];
+      launchBtn.textContent = `立即出击：第 ${selDef.stage} 关 · ${selDef.title}`;
+    }
+  }
+
+  function renderArmoryPreviewHeaderOnly() {
+    const rankTitleEl = document.getElementById("previewTankTitle");
+    const statsGridEl = document.getElementById("previewStatsGrid");
+    const previewHintEl = document.getElementById("previewModeHint");
+    const previewLevels = {
+      weaponLv: saveData.weaponLv,
+      hullLv: saveData.hullLv,
+      buffLv: saveData.buffLv,
+    };
+    if (hoveredUpgradeBranch) {
+      const k = UPGRADE_BRANCHES[hoveredUpgradeBranch].key;
+      if (previewLevels[k] < 5) previewLevels[k]++;
+    }
+    if (previewHintEl) {
+      previewHintEl.textContent = hoveredUpgradeBranch
+        ? "✨ 正在实时预览升级后的下一阶战车部件建模！"
+        : "当前战车实时外观（鼠标悬停右侧升级按钮可预览下一阶变形）";
+      previewHintEl.style.color = hoveredUpgradeBranch ? "#15803d" : "#525866";
+    }
+    if (rankTitleEl) {
+      rankTitleEl.textContent = getTankRankTitle(previewLevels.weaponLv, previewLevels.hullLv, previewLevels.buffLv);
+    }
+    const wT = UPGRADE_BRANCHES.weapon.tiers[previewLevels.weaponLv - 1];
+    const hT = UPGRADE_BRANCHES.hull.tiers[previewLevels.hullLv - 1];
+    const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
+    if (statsGridEl) {
+      const volleyShots = previewLevels.weaponLv >= 4 ? 3 : previewLevels.weaponLv === 3 ? 2 : 1;
+      statsGridEl.innerHTML = `
+        <div class="stat-mini-box"><span>齐射火力</span><strong>${(wT.dmg * volleyShots).toFixed(1)}</strong></div>
+        <div class="stat-mini-box"><span>装甲上限</span><strong>${hT.maxHp} HP</strong></div>
+        <div class="stat-mini-box"><span>机动移速</span><strong>${Math.round(hT.speedMult * 100)}%</strong></div>
+        <div class="stat-mini-box"><span>开局圣盾</span><strong>${bT.startShields} 层${bT.hasDrone ? "+僚机" : ""}</strong></div>
+      `;
+    }
+  }
+
+  function resetAllUpgrades() {
+    let refunded = 0;
+    for (const branch of Object.values(UPGRADE_BRANCHES)) {
+      const lv = saveData[branch.key];
+      for (let i = 1; i < lv; i++) refunded += branch.costs[i];
+      saveData[branch.key] = 1;
+    }
+    if (refunded <= 0) {
+      if (hooks) hooks.showToast("当前所有装备均为初始等级 Lv.1");
+      return;
+    }
+    saveData.coins += refunded;
+    persistSave();
+    applyLiveUpgradesToActivePlayer();
+    updateCampaignTopHud();
+    renderArmoryModalUI();
+    if (hooks) hooks.showToast(`已重置改装并全额返还 💰 ${refunded} 战功币`);
+  }
+
+  // 实时绘制启动界面与改装厂中的动态进化战车预览画布
+  function renderPreviewCanvases(nowMs) {
+    const nowSec = nowMs / 1000;
+
+    // 1. 启动页卡片上的动态进化战车小预览
+    const startScreen = document.getElementById("startScreen");
+    if (startScreen && !startScreen.classList.contains("hidden")) {
+      const sc = document.getElementById("startPreviewCanvas");
+      if (sc) {
+        const sctx = sc.getContext("2d");
+        sctx.clearRect(0, 0, sc.width, sc.height);
+        sctx.save();
+        sctx.translate(sc.width * 0.48, sc.height * 0.54);
+        sctx.scale(1.45, 1.45);
+        const bT = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+        drawEvolvedPlayerTank(
+          sctx,
+          {
+            x: 0,
+            y: 0,
+            ba: 0,
+            ta: Math.sin(nowSec * 1.8) * 0.25,
+            isMoving: true,
+            shields: bT.startShields,
+          },
+          saveData,
+          nowSec,
+          false
+        );
+        sctx.restore();
+      }
+    }
+
+    // 2. 改装厂弹窗上的高清实时变形预览台
+    const armoryModal = document.getElementById("armoryModal");
+    if (armoryModal && !armoryModal.classList.contains("hidden")) {
+      const uc = document.getElementById("upgradePreviewCanvas");
+      if (uc) {
+        const uctx = uc.getContext("2d");
+        uctx.clearRect(0, 0, uc.width, uc.height);
+
+        // 战车展台圆盘刻度环
+        uctx.save();
+        uctx.translate(uc.width * 0.5, uc.height * 0.54);
+        uctx.beginPath();
+        uctx.arc(0, 0, 74, 0, Math.PI * 2);
+        uctx.strokeStyle = "rgba(22, 163, 74, 0.22)";
+        uctx.lineWidth = 2;
+        uctx.setLineDash([6, 6]);
+        uctx.stroke();
+        uctx.setLineDash([]);
+
+        const previewLevels = {
+          weaponLv: saveData.weaponLv,
+          hullLv: saveData.hullLv,
+          buffLv: saveData.buffLv,
+        };
+        if (hoveredUpgradeBranch) {
+          const k = UPGRADE_BRANCHES[hoveredUpgradeBranch].key;
+          if (previewLevels[k] < 5) previewLevels[k]++;
+        }
+        const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
+
+        uctx.scale(2.15, 2.15);
+        drawEvolvedPlayerTank(
+          uctx,
+          {
+            x: 0,
+            y: 0,
+            ba: Math.sin(nowSec * 0.7) * 0.22,
+            ta: Math.sin(nowSec * 1.5) * 0.55,
+            isMoving: true,
+            shields: bT.startShields,
+          },
+          previewLevels,
+          nowSec,
+          false
+        );
+        uctx.restore();
+      }
+    }
+  }
+
+  // ==================== 对外导出接口 ====================
+  window.TankCampaign = {
+    init(bridgeHooks) {
+      hooks = bridgeHooks;
+      updateStartScreenSummary();
+
+      const closeArmoryBtn = document.getElementById("closeArmoryBtn");
+      const resetUpgradesBtn = document.getElementById("resetUpgradesBtn");
+      const launchSelectedBtn = document.getElementById("launchSelectedStageBtn");
+      const openArmoryBtn = document.getElementById("openArmoryBtn");
+      const retryStageBtn = document.getElementById("retryStageBtn");
+      const campNextStageBtn = document.getElementById("campNextStageBtn");
+      const campOpenArmoryBtn = document.getElementById("campOpenArmoryBtn");
+      const campRetryBtn = document.getElementById("campRetryBtn");
+
+      if (closeArmoryBtn) closeArmoryBtn.addEventListener("click", closeArmoryModal);
+      if (resetUpgradesBtn) resetUpgradesBtn.addEventListener("click", resetAllUpgrades);
+      if (openArmoryBtn) openArmoryBtn.addEventListener("click", openArmoryModal);
+      if (retryStageBtn) retryStageBtn.addEventListener("click", () => startStage(currentStageNum));
+
+      if (launchSelectedBtn) {
+        launchSelectedBtn.addEventListener("click", () => {
+          closeArmoryModal();
+          if (hooks && hooks.ensureCampaignModeActive) {
+            hooks.ensureCampaignModeActive(saveData.selectedStage);
+          } else {
+            startStage(saveData.selectedStage);
+          }
+        });
+      }
+
+      if (campNextStageBtn) {
+        campNextStageBtn.addEventListener("click", () => {
+          const nextNum = Math.min(20, currentStageNum + 1);
+          startStage(nextNum);
+        });
+      }
+      if (campOpenArmoryBtn) {
+        campOpenArmoryBtn.addEventListener("click", openArmoryModal);
+      }
+      if (campRetryBtn) {
+        campRetryBtn.addEventListener("click", () => startStage(currentStageNum));
+      }
+    },
+    enterCampaign(stageNum = null) {
+      active = true;
+      const target = stageNum || saveData.unlockedStage || 1;
+      startStage(target);
+    },
+    exitCampaign() {
+      active = false;
+      pausedForArmory = false;
+      stageSettled = false;
+      hideCampaignSettlement();
+      const bossBar = document.getElementById("bossHudBar");
+      const warnBanner = document.getElementById("bossWarningBanner");
+      if (bossBar) bossBar.classList.add("hidden");
+      if (warnBanner) warnBanner.classList.add("hidden");
+      updateStartScreenSummary();
+    },
+    isActive() {
+      return active;
+    },
+    isSettled() {
+      return stageSettled;
+    },
+    triggerEnterKeyNext() {
+      if (active && stageSettled && player && player.hp > 0) {
+        startStage(Math.min(20, currentStageNum + 1));
+        return true;
+      }
+      return false;
+    },
+    openArmoryModal,
+    closeArmoryModal,
+    step,
+    render,
+    renderPreviewCanvases,
+    getStages: () => CAMPAIGN_STAGES,
+    getSaveData: () => saveData,
+  };
+})();

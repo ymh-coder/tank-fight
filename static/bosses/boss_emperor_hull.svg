@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="empHullGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#27272A"/>
+      <stop offset="50%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#450A0A"/>
+    </linearGradient>
+    <linearGradient id="empGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <radialGradient id="empCoreGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="40%" stop-color="#FACC15"/>
+      <stop offset="75%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#7F1D1D"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 尾部三联帝皇等离子推进引擎 -->
+  <g stroke="#09090B" stroke-width="3">
+    <rect x="6" y="42" width="18" height="16" rx="3" fill="#3F3F46"/>
+    <rect x="4" y="70" width="20" height="20" rx="4" fill="#3F3F46"/>
+    <rect x="6" y="102" width="18" height="16" rx="3" fill="#3F3F46"/>
+  </g>
+  <circle cx="8" cy="50" r="6" fill="#EF4444"/>
+  <circle cx="6" cy="80" r="8" fill="#FACC15"/>
+  <circle cx="8" cy="110" r="6" fill="#EF4444"/>
+
+  <!-- 超重型四联镶金装甲履带 -->
+  <g stroke="#09090B" stroke-width="3.4">
+    <rect x="18" y="14" width="54" height="24" rx="6" fill="#27272A"/>
+    <rect x="76" y="14" width="56" height="24" rx="6" fill="#27272A"/>
+    <rect x="18" y="122" width="54" height="24" rx="6" fill="#27272A"/>
+    <rect x="76" y="122" width="56" height="24" rx="6" fill="#27272A"/>
+  </g>
+  <!-- 黄金护翼镶边 -->
+  <rect x="22" y="16" width="106" height="5" rx="2" fill="url(#empGoldGrad)"/>
+  <rect x="22" y="139" width="106" height="5" rx="2" fill="url(#empGoldGrad)"/>
+
+  <!-- 末日熔岩巨型前铲獠牙 (+X) -->
+  <polygon points="122,18 156,30 140,52 158,70 144,80 158,90 140,108 156,130 122,142"
+           fill="url(#empGoldGrad)" stroke="#09090B" stroke-width="3.5" stroke-linejoin="miter"/>
+
+  <!-- 终焉要塞主装甲车体 -->
+  <polygon points="20,42 38,28 120,28 134,48 134,112 120,132 38,132 20,118"
+           fill="url(#empHullGrad)" stroke="#09090B" stroke-width="3.8" stroke-linejoin="round"/>
+
+  <!-- 帝皇金边装甲刻线 -->
+  <polygon points="30,48 44,36 114,36 124,52 124,108 114,124 44,124 30,112"
+           fill="none" stroke="url(#empGoldGrad)" stroke-width="2.8"/>
+
+  <!-- 四枚侧舷副炮底座与中央太阳熔炉 -->
+  <circle cx="50" cy="50" r="6.5" fill="#EF4444" stroke="#09090B" stroke-width="2.2"/>
+  <circle cx="50" cy="110" r="6.5" fill="#EF4444" stroke="#09090B" stroke-width="2.2"/>
+  <circle cx="44" cy="80" r="13" fill="url(#empCoreGrad)" stroke="#09090B" stroke-width="2.6"/>
+</svg>

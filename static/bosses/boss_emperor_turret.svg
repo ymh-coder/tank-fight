@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="empTurretGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3F3F46"/>
+      <stop offset="55%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#7F1D1D"/>
+    </linearGradient>
+    <linearGradient id="empGoldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#92400E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 四联装歼星主副火炮阵列 (+X) -->
+  <g stroke="#09090B" stroke-width="3.0">
+    <!-- 外侧副激光炮 -->
+    <rect x="88" y="40" width="48" height="9" rx="2" fill="#D4D4D8"/>
+    <rect x="88" y="111" width="48" height="9" rx="2" fill="#D4D4D8"/>
+    <!-- 中央双联帝皇巨炮 -->
+    <rect x="94" y="56" width="58" height="15" rx="2.5" fill="url(#empGoldTrim)"/>
+    <rect x="94" y="89" width="58" height="15" rx="2.5" fill="url(#empGoldTrim)"/>
+    <!-- 炮口黑金重型制退器 -->
+    <rect x="142" y="53" width="16" height="21" rx="3" fill="#27272A"/>
+    <rect x="142" y="86" width="16" height="21" rx="3" fill="#27272A"/>
+  </g>
+
+  <!-- 帝皇皇冠八角重炮塔 -->
+  <polygon points="34,56 56,36 98,40 112,60 112,100 98,120 56,124 34,104"
+           fill="url(#empTurretGrad)" stroke="#09090B" stroke-width="3.8" stroke-linejoin="round"/>
+  <polygon points="43,60 60,44 94,47 104,63 104,97 94,113 60,116 43,100"
+           fill="none" stroke="url(#empGoldTrim)" stroke-width="2.6"/>
+
+  <!-- 皇冠恶魔督军骷髅徽记 -->
+  <polygon points="52,65 59,53 67,62 74,51 81,62 89,53 96,65" fill="url(#empGoldTrim)" stroke="#09090B" stroke-width="2.2" stroke-linejoin="round"/>
+  <g transform="translate(55, 65) scale(0.074)" fill="#EF4444" stroke="#09090B" stroke-width="26">
+    <path d="M256 16c-120 0-240 60-240 150 0 60 45 90 45 150 0 45-15 45-15 75 0 15 48 32 90 45v60h240v-60s90-28 90-45c-1-28-15-30-15-75 0-30 45-91 45-150 0-90-120-150-240-150z"/>
+    <circle cx="166" cy="256" r="56" fill="#FEF08A"/>
+    <circle cx="346" cy="256" r="56" fill="#FEF08A"/>
+  </g>
+</svg>

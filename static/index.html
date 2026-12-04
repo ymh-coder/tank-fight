@@ -7,20 +7,127 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- ==================== 游戏启动主界面（选择模式后方可开启对应对局） ==================== -->
+  <div id="startScreen" class="start-screen">
+    <div class="start-container">
+      <div class="start-hero">
+        <div class="start-kicker">TACTICAL ARMORED WARFARE · 跨平台网页版</div>
+        <h1 class="start-main-title">坦 克 大 战</h1>
+        <p class="start-subtitle">请选择游戏模式开始对局 · 兼容键盘键鼠 360° 独立炮塔操控</p>
+      </div>
+
+      <div class="mode-cards-grid">
+        <!-- 模式一：多人联机模式 -->
+        <div class="mode-select-card multi-card" id="selectMultiCard">
+          <div class="mode-card-badge green-badge" id="multiInviteHintBadge">ONLINE · 实时联机竞技</div>
+          <div class="mode-visual-stage multi-stage-bg">
+            <svg viewBox="0 0 260 110" class="mode-hero-svg" xmlns="http://www.w3.org/2000/svg">
+              <!-- 迷宫战术墙示意 -->
+              <line x1="130" y1="14" x2="130" y2="52" stroke="#1E1E1E" stroke-width="5" stroke-linecap="square"/>
+              <line x1="95" y1="82" x2="165" y2="82" stroke="#1E1E1E" stroke-width="5" stroke-linecap="square"/>
+              <!-- 反弹轨迹虚线 -->
+              <polyline points="82,46 130,28 178,48" fill="none" stroke="#229A29" stroke-width="2.2" stroke-dasharray="5 4"/>
+              <circle cx="156" cy="38" r="4" fill="#141414"/>
+              <!-- 左侧绿队战车 -->
+              <g transform="translate(56, 52)">
+                <rect x="-22" y="-18" width="42" height="8" rx="3" fill="#3CAE1A" stroke="#181818" stroke-width="2.4"/>
+                <rect x="-22" y="10" width="42" height="8" rx="3" fill="#3CAE1A" stroke="#181818" stroke-width="2.4"/>
+                <rect x="-19" y="-12" width="36" height="24" rx="5" fill="#4BD323" stroke="#181818" stroke-width="2.4"/>
+                <rect x="4" y="-3.5" width="26" height="7" rx="2" fill="#42BE1D" stroke="#181818" stroke-width="2.4"/>
+                <rect x="-10" y="-8.5" width="20" height="17" rx="6" fill="#57DF2E" stroke="#181818" stroke-width="2.4"/>
+              </g>
+              <!-- 右侧灰队与蓝队战车 -->
+              <g transform="translate(204, 38) rotate(180)">
+                <rect x="-20" y="-16" width="38" height="7" rx="3" fill="#494D50" stroke="#181818" stroke-width="2.2"/>
+                <rect x="-20" y="9" width="38" height="7" rx="3" fill="#494D50" stroke="#181818" stroke-width="2.2"/>
+                <rect x="-17" y="-11" width="33" height="22" rx="5" fill="#5E6265" stroke="#181818" stroke-width="2.2"/>
+                <rect x="3" y="-3" width="23" height="6" rx="2" fill="#53575A" stroke="#181818" stroke-width="2.2"/>
+                <rect x="-9" y="-7.5" width="18" height="15" rx="5" fill="#6C7073" stroke="#181818" stroke-width="2.2"/>
+              </g>
+              <g transform="translate(198, 82) rotate(165)">
+                <rect x="-18" y="-14" width="34" height="6.5" rx="3" fill="#207AB0" stroke="#181818" stroke-width="2"/>
+                <rect x="-18" y="7.5" width="34" height="6.5" rx="3" fill="#207AB0" stroke="#181818" stroke-width="2"/>
+                <rect x="-15" y="-9.5" width="29" height="19" rx="4.5" fill="#2D9CDB" stroke="#181818" stroke-width="2"/>
+                <rect x="3" y="-2.8" width="20" height="5.6" rx="1.8" fill="#2589C4" stroke="#181818" stroke-width="2"/>
+                <rect x="-8" y="-6.5" width="16" height="13" rx="4.5" fill="#44AEEC" stroke="#181818" stroke-width="2"/>
+              </g>
+            </svg>
+          </div>
+
+          <h2 class="mode-card-title">多人联机模式</h2>
+          <p class="mode-card-desc">
+            支持最多 <strong>5 人同房实时对战</strong>，分享 4 位房间号即可与好友跨网同台竞技，支持组队对抗、各自混战与 AI 补位。
+          </p>
+          <div class="mode-feature-tags">
+            <span class="feature-tag">组队对抗 1v1~3v2</span>
+            <span class="feature-tag">2~5人各自混战</span>
+            <span class="feature-tag">4位房间号直连</span>
+            <span class="feature-tag">随机地形与技能</span>
+          </div>
+          <div class="mode-card-actions">
+            <button id="enterMultiBtn" class="mode-primary-btn multi-btn">进入多人对战</button>
+          </div>
+        </div>
+
+        <!-- 模式二：单人闯关模式 -->
+        <div class="mode-select-card campaign-card" id="selectCampaignCard">
+          <div class="mode-card-badge boss-badge">CAMPAIGN · 20关战役 + 装备进化</div>
+          <div class="mode-visual-stage boss-stage-bg">
+            <div class="boss-vs-showcase">
+              <div class="showcase-player-side">
+                <canvas id="startPreviewCanvas" width="110" height="96"></canvas>
+                <span class="showcase-caption" id="startTankRankText">进化战车</span>
+              </div>
+              <div class="showcase-vs-mark">VS</div>
+              <div class="showcase-boss-side">
+                <div class="boss-composite-preview">
+                  <img src="/bosses/boss_emperor_hull.svg" alt="Boss底盘" class="boss-preview-hull" />
+                  <img src="/bosses/boss_emperor_turret.svg" alt="Boss炮塔" class="boss-preview-turret" />
+                </div>
+                <span class="showcase-caption boss-caption">威慑级首领 Boss</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-title-row">
+            <h2 class="mode-card-title">单人闯关模式</h2>
+            <span class="campaign-save-pill" id="startCampaignProgressPill">进度 1/20 关 · 💰 0</span>
+          </div>
+          <p class="mode-card-desc">
+            共设 <strong>20 个递进战役关卡</strong>，每 3 关迎战巨型威慑 Boss；击毁敌军赢取战功币，升级<strong>武器、装甲模型与战术核心</strong>并实时进化外观！
+          </p>
+          <div class="mode-feature-tags">
+            <span class="feature-tag warn">每3关威慑Boss战</span>
+            <span class="feature-tag">武器多管轨道进化</span>
+            <span class="feature-tag">重装攻城底盘变形</span>
+            <span class="feature-tag">护盾/雷达/浮游僚机</span>
+          </div>
+          <div class="mode-card-actions split-actions">
+            <button id="enterCampaignBtn" class="mode-primary-btn campaign-btn">开始闯关</button>
+            <button id="openStartArmoryBtn" class="mode-secondary-btn">关卡 &amp; 改装厂</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 游戏主舞台容器（选择模式后显示） ==================== -->
+  <div id="appShell" class="app-shell hidden">
     <!-- 顶部栏：与宽屏竞技场左右边缘严格对齐 -->
     <header class="top-bar">
       <div class="top-left-group">
+        <button id="backToMenuBtn" class="back-menu-btn" title="返回模式选择主菜单">← 主页</button>
         <h1 class="game-title">坦克大战</h1>
         <div class="Map-legend-pills">
-          <span class="legend-chip" title="可击碎木箱（概率掉落技能）">📦 木箱</span>
+          <span class="legend-chip" title="可击碎木箱（概率掉落技能与战功币）">📦 木箱</span>
           <span class="legend-chip" title="射击引爆范围伤害">🛢️ 炸药桶</span>
           <span class="legend-chip" title="阻挡坦克但炮弹可飞跃">🌊 浅滩</span>
           <span class="legend-chip" title="进入草丛隐蔽车身">🌿 草丛</span>
         </div>
       </div>
 
-      <div class="room-controls">
+      <!-- 多人模式专属顶部控制区 -->
+      <div id="multiTopControls" class="room-controls">
         <div class="telemetry-bar" title="实时渲染帧率与服务器网络延迟">
           <span class="telemetry-pill">FPS <strong id="fpsValue">60</strong></span>
           <span class="telemetry-pill">Ping <strong id="topPingValue">--</strong> ms</span>
@@ -31,13 +138,40 @@
         <button id="restartGameBtn" class="restart-top-btn hidden" title="房主专属：重置比分并开启新地图">重新开始</button>
         <button id="inviteBtn" class="invite-btn">邀请好友</button>
       </div>
+
+      <!-- 单人闯关模式专属顶部控制区 -->
+      <div id="campaignTopControls" class="room-controls hidden">
+        <span class="telemetry-pill">FPS <strong id="campFpsValue">60</strong></span>
+        <span class="campaign-stage-pill" id="campaignStagePill">第 1 / 20 关</span>
+        <span class="campaign-coin-pill" title="击毁敌坦与通关可获得战功币升级装备">💰 <strong id="topCoinsValue">0</strong></span>
+        <button id="openArmoryBtn" class="armory-top-btn">🔧 装备升级 / 选关</button>
+        <button id="retryStageBtn" class="restart-top-btn">重玩本关</button>
+      </div>
     </header>
 
     <!-- 22:10 宽屏竞技场容器 -->
     <main class="arena-wrapper" id="arenaWrapper">
       <canvas id="gameCanvas" width="1584" height="720"></canvas>
 
-      <!-- 单人进入时的轻量级快捷引导条 -->
+      <!-- 单人闯关：Boss 顶部巨型装甲血条 -->
+      <div id="bossHudBar" class="boss-hud-bar hidden">
+        <div class="boss-hud-top">
+          <span class="boss-name-label" id="bossNameLabel">💀 首领：碎骨者 · 重装攻城巨兽</span>
+          <span class="boss-phase-tag hidden" id="bossPhaseTag">⚡ 二阶段狂暴</span>
+          <span class="boss-hp-numbers" id="bossHpNumbers">30 / 30</span>
+        </div>
+        <div class="boss-hp-track">
+          <div class="boss-hp-fill" id="bossHpFill" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- 单人闯关：Boss 降临高危警告横幅 -->
+      <div id="bossWarningBanner" class="boss-warning-banner hidden">
+        <div class="warning-stripe">WARNING · 高危首领降临 · WARNING</div>
+        <div class="warning-boss-title" id="warningBossTitle">碎骨者 · 重装攻城巨兽</div>
+      </div>
+
+      <!-- 多人模式：单人等待好友时的轻量级快捷引导条 -->
       <div id="soloBanner" class="solo-banner hidden">
         <span>等待好友加入（最多 5 人）</span>
         <button id="quick2v2Btn" class="banner-action-btn primary">开启 2v2 对战 (AI补位)</button>
@@ -47,7 +181,7 @@
       <!-- 全局轻提示 -->
       <div id="roundToast" class="round-toast hidden"></div>
 
-      <!-- 对局结束：胜利 / 失败 / 平局 结算面板 -->
+      <!-- 多人模式对局结束：胜利 / 失败 / 平局 结算面板 -->
       <div id="settlementOverlay" class="settlement-overlay hidden">
         <div id="settlementCard" class="settlement-card victory">
           <div id="settlementBadge" class="settlement-badge">ROUND CLEAR</div>
@@ -69,14 +203,75 @@
         </div>
       </div>
 
-      <!-- 邀请好友 & 房间联机设置浮层 -->
+      <!-- 单人闯关模式：通关 / 战败 结算与快捷升级面板 -->
+      <div id="campaignSettlementOverlay" class="settlement-overlay hidden">
+        <div id="campSettlementCard" class="settlement-card campaign-settlement-card victory">
+          <div id="campSettlementBadge" class="settlement-badge">STAGE CLEAR</div>
+          <h2 id="campSettlementTitle" class="settlement-title">第 1 关 通关！</h2>
+          <p id="campSettlementSubtitle" class="settlement-subtitle">全歼守关敌军，防线已突破！</p>
+
+          <div id="campRewardBox" class="camp-reward-box"></div>
+
+          <div class="settlement-btn-row wrap-btns">
+            <button id="campNextStageBtn" class="settlement-primary-btn">下一关 (Enter)</button>
+            <button id="campOpenArmoryBtn" class="settlement-armory-btn">🔧 装备进化改装</button>
+            <button id="campRetryBtn" class="settlement-secondary-btn">重玩本关</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 单人闯关模式：装备升级进化军械库 & 20关选关中心 -->
+      <div id="armoryModal" class="armory-modal-backdrop hidden">
+        <div class="armory-modal-panel">
+          <div class="armory-header">
+            <div class="armory-header-left">
+              <span class="armory-title">⚙️ 单人闯关 · 战车进化改装厂 &amp; 战役沙盘</span>
+              <span class="armory-coins-badge">可用战功币：💰 <strong id="armoryCoinsText">0</strong></span>
+            </div>
+            <div class="armory-header-right">
+              <button id="resetUpgradesBtn" class="mini-btn" title="重置所有装备等级并100%返还已消耗战功币">重置改装 (返还金币)</button>
+              <button id="closeArmoryBtn" class="icon-close-btn" aria-label="关闭">✕</button>
+            </div>
+          </div>
+
+          <div class="armory-body-grid">
+            <!-- 左侧：战车实时模型增量进化预览台 -->
+            <div class="armory-preview-col">
+              <div class="preview-stage-box">
+                <div class="preview-tag" id="previewModeHint">当前战车实时外观（鼠标悬停升级按钮可预览下一阶形态）</div>
+                <canvas id="upgradePreviewCanvas" width="290" height="205"></canvas>
+                <div class="preview-rank-name" id="previewTankTitle">新锐侦察坦 Mk.I</div>
+                <div class="preview-stats-grid" id="previewStatsGrid"></div>
+              </div>
+              <button id="launchSelectedStageBtn" class="mode-primary-btn campaign-btn full-width-btn">
+                出击：第 1 关
+              </button>
+            </div>
+
+            <!-- 右侧：三大装备进化树 + 20关关卡选择 -->
+            <div class="armory-controls-col">
+              <div class="section-label">
+                <span>三维装备升级（每次升级均直接改变战车部件建模与火力属性）</span>
+              </div>
+              <div class="upgrade-cards-list" id="upgradeCardsList"></div>
+
+              <div class="section-label stage-grid-header">
+                <span>战役关卡选择（共 20 关 · 每 3 关及终局第 20 关为威慑 Boss 战）</span>
+                <span class="stage-legend-hint">💀 Boss关 · ★ 已通关</span>
+              </div>
+              <div class="stage-selector-grid" id="stageSelectorGrid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 多人模式：邀请好友 & 房间联机设置浮层 -->
       <div id="roomModal" class="room-modal hidden">
         <div class="modal-header">
           <span class="modal-title">房间与多人联机设置（最多 5 人）</span>
           <button id="closeModalBtn" class="icon-close-btn" aria-label="关闭">✕</button>
         </div>
 
-        <!-- 免费公网云服务器状态与线路选择（云端独立 Web 部署模式下自动隐藏） -->
         <div id="mqttClusterSection" class="modal-section">
           <div class="section-label">
             <span>免费公网云服务器线路（异地跨网输入同一 4 位房间号即可联机）</span>
@@ -88,7 +283,6 @@
           </div>
         </div>
 
-        <!-- 邀请链接复制区 -->
         <div class="modal-section">
           <div class="section-label">邀请 Windows / Mac 好友同房对战</div>
           <div class="invite-copy-row">
@@ -100,7 +294,6 @@
           </div>
         </div>
 
-        <!-- 加入其他房间或远程主机 -->
         <div class="modal-section">
           <div class="section-label">加入房间 / 修改昵称</div>
           <div class="join-row">
@@ -111,7 +304,6 @@
           </div>
         </div>
 
-        <!-- 对战模式与地图控制 -->
         <div class="modal-section two-col">
           <div>
             <div class="section-label">对战模式</div>
@@ -131,7 +323,6 @@
           </div>
         </div>
 
-        <!-- AI 陪练管理 -->
         <div class="modal-section">
           <div class="section-label">AI 坦克补位（真人好友加入时自动让位）</div>
           <div class="btn-group wrap">
@@ -145,7 +336,6 @@
           </div>
         </div>
 
-        <!-- 当前房间成员列表 -->
         <div class="modal-section">
           <div class="section-label">
             <span>当前房间成员 (<span id="playerCountText">1</span>/5)</span>
@@ -173,6 +363,7 @@
   <!-- 顶部轻提示 Toast -->
   <div id="copyToast" class="copy-toast hidden">已复制房间邀请链接！</div>
 
+  <script src="/campaign.js"></script>
   <script src="/game.js"></script>
 </body>
 </html>

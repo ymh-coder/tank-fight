@@ -5,7 +5,7 @@
   let ARENA_H = 720;
   const CELL_SIZE = 72;
 
-  // 与服务端严格一致的物理常量（用于 0ms 客户端移动与道具拾取预测）
+  // 与服务端严格一致的物理常量（用于多人模式 0ms 客户端移动与道具拾取预测）
   const TANK_RADIUS = 15.5;
   const WALL_THICKNESS = 2.5;
   const TANK_SPEED = 178.0;
@@ -74,7 +74,7 @@
     spread: {
       aura: "rgba(238, 75, 43, 0.36)",
       spark: "#FB7185",
-      toast: "获得三联散射炮 (3次齐射)！",
+      toast: "获得三联散射炮！",
       src: "/icons/spread.svg",
     },
     laser: {
@@ -94,9 +94,20 @@
   }
 
   // ==================== DOM 引用 ====================
+  const startScreen = document.getElementById("startScreen");
+  const appShell = document.getElementById("appShell");
+  const multiInviteHintBadge = document.getElementById("multiInviteHintBadge");
+  const enterMultiBtn = document.getElementById("enterMultiBtn");
+  const enterCampaignBtn = document.getElementById("enterCampaignBtn");
+  const openStartArmoryBtn = document.getElementById("openStartArmoryBtn");
+  const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const multiTopControls = document.getElementById("multiTopControls");
+  const campaignTopControls = document.getElementById("campaignTopControls");
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const fpsValueEl = document.getElementById("fpsValue");
+  const campFpsValueEl = document.getElementById("campFpsValue");
   const topPingValueEl = document.getElementById("topPingValue");
   const roomCodeBtn = document.getElementById("roomCodeBtn");
   const roomCodeText = document.getElementById("roomCodeText");
@@ -109,7 +120,7 @@
   const roundToast = document.getElementById("roundToast");
   const copyToast = document.getElementById("copyToast");
 
-  // 结算面板 DOM
+  // 多人结算面板 DOM
   const settlementOverlay = document.getElementById("settlementOverlay");
   const settlementCard = document.getElementById("settlementCard");
   const settlementBadge = document.getElementById("settlementBadge");
@@ -148,6 +159,10 @@
   const pingText = document.getElementById("pingText");
   const playerListEl = document.getElementById("playerList");
   const scoreboardEl = document.getElementById("scoreboard");
+
+  // ==================== 当前激活的游戏大模式 ====================
+  // "start" (启动主界面) | "multiplayer" (多人联机模式) | "campaign" (单人闯关模式)
+  let activeAppMode = "start";
 
   // ==================== Web Audio 轻量合成音效 ====================
   let audioCtx = null;
@@ -269,6 +284,9 @@
   // ==================== 客户端运行与预测状态 ====================
   const initParams = new URLSearchParams(window.location.search);
   let desiredRoomCode = (initParams.get("room") || "").replace(/\D/g, "").slice(0, 4);
+  if (desiredRoomCode && multiInviteHintBadge) {
+    multiInviteHintBadge.textContent = `已收到好友房间邀请：房间 ${desiredRoomCode}`;
+  }
   let playerName = "";
 
   let ws = null;
@@ -291,8 +309,7 @@
   let barrels = [];
   let powerups = [];
 
-  // 本地 0ms 乐观拾取记录表：触碰瞬间立即隐藏技能并激活本地预览，彻底消除消失延迟
-  const consumedPowerupIds = new Map(); // powerupId -> timestampMs
+  const consumedPowerupIds = new Map();
   const optimisticBuffUntil = {
     shield: 0,
     speed: 0,
@@ -333,7 +350,102 @@
   let mouseInside = false;
   let mouseDown = false;
   let pendingFireClick = false;
+  let campaignFirePulse = false;
   let myAimAngle = 0;
+
+  // ==================== 模式切换核心逻辑 ====================
+  function enterMultiplayerMode() {
+    ensureAudio();
+    if (window.TankCampaign) {
+      window.TankCampaign.closeArmoryModal();
+      window.TankCampaign.exitCampaign();
+    }
+    activeAppMode = "multiplayer";
+    startScreen.classList.add("hidden");
+    appShell.classList.remove("hidden");
+    multiTopControls.classList.remove("hidden");
+    campaignTopControls.classList.add("hidden");
+    lastScoreSignature = "";
+    particles.length = 0;
+    shockwaves.length = 0;
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      connectWebSocket();
+    });
+  }
+
+  function enterCampaignMode(stageNum = null) {
+    ensureAudio();
+    disconnectWebSocket();
+    activeAppMode = "campaign";
+    startScreen.classList.add("hidden");
+    appShell.classList.remove("hidden");
+    multiTopControls.classList.add("hidden");
+    campaignTopControls.classList.remove("hidden");
+    roomModal.classList.add("hidden");
+    settlementOverlay.classList.add("hidden");
+    soloBanner.classList.add("hidden");
+    lastScoreSignature = "";
+    particles.length = 0;
+    shockwaves.length = 0;
+
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      if (window.TankCampaign) {
+        window.TankCampaign.enterCampaign(stageNum);
+      }
+    });
+  }
+
+  function returnToStartMenu() {
+    ensureAudio();
+    disconnectWebSocket();
+    if (window.TankCampaign) {
+      window.TankCampaign.closeArmoryModal();
+      window.TankCampaign.exitCampaign();
+    }
+    activeAppMode = "start";
+    keys.clear();
+    mouseDown = false;
+    pendingFireClick = false;
+    campaignFirePulse = false;
+    roomModal.classList.add("hidden");
+    settlementOverlay.classList.add("hidden");
+    soloBanner.classList.add("hidden");
+    appShell.classList.add("hidden");
+    startScreen.classList.remove("hidden");
+  }
+
+  function disconnectWebSocket() {
+    clearTimeout(reconnectTimer);
+    if (ws) {
+      try {
+        ws.onclose = null;
+        ws.close();
+      } catch (_) {}
+      ws = null;
+    }
+    settlementState = null;
+    renderTanks.clear();
+    renderBullets.clear();
+    resetRoundPredictionCaches();
+  }
+
+  if (enterMultiBtn) {
+    enterMultiBtn.addEventListener("click", enterMultiplayerMode);
+  }
+  if (enterCampaignBtn) {
+    enterCampaignBtn.addEventListener("click", () => enterCampaignMode(null));
+  }
+  if (openStartArmoryBtn) {
+    openStartArmoryBtn.addEventListener("click", () => {
+      ensureAudio();
+      if (window.TankCampaign) window.TankCampaign.openArmoryModal();
+    });
+  }
+  if (backToMenuBtn) {
+    backToMenuBtn.addEventListener("click", returnToStartMenu);
+  }
 
   function rebuildWallBoxes() {
     wallBoxes = walls.map(([x1, y1, x2, y2]) => [
@@ -565,7 +677,7 @@
     return null;
   }
 
-  function traceLaserSight(ox, oy, angle) {
+  function traceLaserSightCustom(ox, oy, angle, wallList, crateList) {
     const pts = [[ox, oy]];
     let curX = ox;
     let curY = oy;
@@ -575,15 +687,15 @@
 
     for (let bounce = 0; bounce < 2 && remaining > 10; bounce++) {
       let best = null;
-      for (let i = 0; i < walls.length; i++) {
-        const [x1, y1, x2, y2] = walls[i];
+      for (let i = 0; i < wallList.length; i++) {
+        const [x1, y1, x2, y2] = wallList[i];
         const hit = raySegmentHit(curX, curY, dx, dy, x1, y1, x2, y2);
         if (hit && hit.t < remaining && (!best || hit.t < best.t)) {
           best = hit;
         }
       }
-      for (let i = 0; i < crates.length; i++) {
-        const cr = crates[i];
+      for (let i = 0; i < crateList.length; i++) {
+        const cr = crateList[i];
         const x0 = cr.x - CRATE_HALF;
         const y0 = cr.y - CRATE_HALF;
         const x1 = cr.x + CRATE_HALF;
@@ -617,10 +729,15 @@
     return pts;
   }
 
+  function traceLaserSight(ox, oy, angle) {
+    return traceLaserSightCustom(ox, oy, angle, walls, crates);
+  }
+
   // ==================== 画布高分屏自适应 ====================
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.25);
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.25);
     const pxW = Math.max(960, Math.round(rect.width * dpr));
     const pxH = Math.max(440, Math.round(rect.height * dpr));
     if (canvas.width !== pxW || canvas.height !== pxH) {
@@ -629,7 +746,6 @@
     }
   }
   window.addEventListener("resize", resizeCanvas);
-  resizeCanvas();
 
   // ==================== 辅助 UI 与结算画面渲染 ====================
   let toastTimeout = null;
@@ -661,6 +777,7 @@
   }
 
   function updateSettlementOverlay(settlement, tanksList) {
+    if (activeAppMode !== "multiplayer") return;
     settlementState = settlement || null;
     if (!settlement) {
       settlementOverlay.classList.add("hidden");
@@ -671,7 +788,6 @@
     settlementOverlay.classList.remove("hidden");
     const me = tanksList.find((t) => t.id === myId);
 
-    // 判定对于本地玩家是 胜利 / 失败 / 平局
     let outcome = "draw";
     if (settlement.mode === "team") {
       if (settlement.winnerTeam === "draw") {
@@ -831,7 +947,6 @@
     showCopyToast("请按 Ctrl+C / Cmd+C 复制邀请信息");
   }
 
-  // ==================== 侧面轮廓小坦克图标 ====================
   function createSideTankSVG(colorKey) {
     const p = PALETTES[colorKey] || PALETTES.green;
     return `
@@ -850,6 +965,7 @@
   }
 
   function renderScoreboard(tanksList) {
+    if (activeAppMode !== "multiplayer") return;
     let sig = "";
     if (gameMode === "team") {
       sig = `team:${teamScores.green}:${modeLabel}:${teamScores.gray}`;
@@ -886,7 +1002,7 @@
 
   function updateRoomModalUI(tanksList) {
     if (restartGameBtn) {
-      restartGameBtn.classList.toggle("hidden", !myId || hostId !== myId);
+      restartGameBtn.classList.toggle("hidden", activeAppMode !== "multiplayer" || !myId || hostId !== myId);
     }
     playerCountText.textContent = String(tanksList.length);
     modeTeamBtn.classList.toggle("active", gameMode === "team");
@@ -925,6 +1041,10 @@
   }
 
   // ==================== 特效粒子与冲击波系统 ====================
+  function spawnShockwave(x, y, maxR, color) {
+    shockwaves.push({ x, y, r: 10, maxR: maxR || 48, alpha: 0.9, color: color || "#FF5722" });
+  }
+
   function spawnMuzzleFlash(x, y, angle) {
     for (let i = 0; i < 6; i++) {
       const spread = angle + (Math.random() - 0.5) * 0.65;
@@ -1053,7 +1173,7 @@
     }
   }
 
-  // ==================== 本地 0ms 乐观开火预测 ====================
+  // ==================== 本地 0ms 乐观开火预测（多人模式） ====================
   function tryPredictLocalFire() {
     if (settlementState) return 0;
     const me = renderTanks.get(myId);
@@ -1115,6 +1235,7 @@
   }
 
   function connectWebSocket() {
+    if (activeAppMode !== "multiplayer") return;
     if (ws) {
       try {
         ws.onclose = null;
@@ -1137,6 +1258,7 @@
     };
 
     ws.onmessage = (ev) => {
+      if (activeAppMode !== "multiplayer") return;
       let msg;
       try {
         msg = JSON.parse(ev.data);
@@ -1187,13 +1309,15 @@
     };
 
     ws.onclose = () => {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(connectWebSocket, 1000);
+      if (activeAppMode === "multiplayer") {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connectWebSocket, 1000);
+      }
     };
   }
 
   function sendWs(obj) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (activeAppMode === "multiplayer" && ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(obj));
     }
   }
@@ -1214,7 +1338,6 @@
     if (st.crates) crates = st.crates;
     if (st.barrels) barrels = st.barrels;
 
-    // 清理过期的本地已拾取 ID 缓存，并过滤掉本地已经 0ms 乐观拾取过的技能图标
     for (const [cid, ts] of Array.from(consumedPowerupIds.entries())) {
       if (nowMs - ts > 4000) consumedPowerupIds.delete(cid);
     }
@@ -1386,7 +1509,6 @@
         spawnBarrelExplosion(ev.x, ev.y, ev.r);
         playExplosionSound(true);
       } else if (ev.type === "pickup") {
-        // 若本地尚未通过 0ms 预测触发过该次拾取特效（例如其他玩家拾取），则正常播放
         if (ev.owner !== myId) {
           spawnPickupBurst(ev.x, ev.y, ev.kind);
           playPickupSound();
@@ -1408,8 +1530,7 @@
   }
 
   // ==================== 事件驱动零延迟输入派发 ====================
-  function getMoveVector() {
-    if (settlementState) return [0, 0];
+  function getRawMoveVector() {
     let mx = 0;
     let my = 0;
     if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
@@ -1419,7 +1540,13 @@
     return [mx, my];
   }
 
+  function getMoveVector() {
+    if (activeAppMode === "multiplayer" && settlementState) return [0, 0];
+    return getRawMoveVector();
+  }
+
   function dispatchInputNow(forceSend = false) {
+    if (activeAppMode !== "multiplayer") return;
     if (!ws || ws.readyState !== WebSocket.OPEN || !myId || settlementState) return;
     const [mx, my] = getMoveVector();
     const me = renderTanks.get(myId);
@@ -1476,13 +1603,18 @@
     if (isTypingInInput()) return;
     const code = e.code;
 
-    // 结算界面下房主按 Enter 键快捷开启下一局
-    if (code === "Enter" && settlementState) {
-      if (myId && (hostId === myId || Array.from(renderTanks.values()).filter((t) => !t.isBot).length <= 1)) {
+    if (code === "Enter") {
+      if (activeAppMode === "campaign" && window.TankCampaign && window.TankCampaign.triggerEnterKeyNext()) {
         e.preventDefault();
-        sendWs({ type: "next_round" });
+        return;
       }
-      return;
+      if (activeAppMode === "multiplayer" && settlementState) {
+        if (myId && (hostId === myId || Array.from(renderTanks.values()).filter((t) => !t.isBot).length <= 1)) {
+          e.preventDefault();
+          sendWs({ type: "next_round" });
+        }
+        return;
+      }
     }
 
     if (
@@ -1495,24 +1627,31 @@
       code === "ArrowLeft" ||
       code === "ArrowRight"
     ) {
+      if (activeAppMode === "start") return;
       const had = keys.has(code);
       keys.add(code);
       e.preventDefault();
-      if (!had) dispatchInputNow(true);
+      if (!had && activeAppMode === "multiplayer") dispatchInputNow(true);
     } else if (code === "Space") {
+      if (activeAppMode === "start") return;
       e.preventDefault();
-      if (!e.repeat && !settlementState) {
-        pendingFireClick = true;
-        pendingFireFid = tryPredictLocalFire();
-        dispatchInputNow(true);
+      if (!e.repeat) {
+        if (activeAppMode === "campaign") {
+          campaignFirePulse = true;
+        } else if (!settlementState) {
+          pendingFireClick = true;
+          pendingFireFid = tryPredictLocalFire();
+          dispatchInputNow(true);
+        }
       }
     } else if (code === "Escape") {
       roomModal.classList.add("hidden");
+      if (window.TankCampaign) window.TankCampaign.closeArmoryModal();
     }
   });
 
   window.addEventListener("keyup", (e) => {
-    if (keys.delete(e.code)) {
+    if (keys.delete(e.code) && activeAppMode === "multiplayer") {
       dispatchInputNow(true);
     }
   });
@@ -1521,7 +1660,8 @@
     if (keys.size > 0 || mouseDown) {
       keys.clear();
       mouseDown = false;
-      dispatchInputNow(true);
+      campaignFirePulse = false;
+      if (activeAppMode === "multiplayer") dispatchInputNow(true);
     }
   });
 
@@ -1538,6 +1678,13 @@
   canvas.addEventListener("mousedown", (e) => {
     ensureAudio();
     if (e.button === 0) {
+      if (activeAppMode === "campaign") {
+        updateMouseCoords(e);
+        mouseDown = true;
+        campaignFirePulse = true;
+        return;
+      }
+      if (activeAppMode !== "multiplayer") return;
       if (!roomModal.classList.contains("hidden")) {
         roomModal.classList.add("hidden");
         return;
@@ -1558,7 +1705,7 @@
   window.addEventListener("mouseup", (e) => {
     if (e.button === 0 && mouseDown) {
       mouseDown = false;
-      dispatchInputNow(true);
+      if (activeAppMode === "multiplayer") dispatchInputNow(true);
     }
   });
 
@@ -1567,7 +1714,9 @@
   setInterval(() => dispatchInputNow(false), 1000 / 30);
 
   setInterval(() => {
-    sendWs({ type: "ping", t: performance.now() });
+    if (activeAppMode === "multiplayer") {
+      sendWs({ type: "ping", t: performance.now() });
+    }
   }, 1500);
 
   setInterval(() => {
@@ -1632,25 +1781,9 @@
       sendWs({ type: "rename", name: newName });
     }
 
-    const rawHost = targetServerInput.value.trim();
     const code = targetRoomInput.value.trim();
-
     if (code && !/^\d{4}$/.test(code)) {
       showCopyToast("请输入 4 位数字房间号（如 4826）");
-      return;
-    }
-
-    if (
-      rawHost &&
-      /^[a-zA-Z0-9.-]+(:\d{2,5})?$/.test(rawHost) &&
-      rawHost !== window.location.host
-    ) {
-      const isDomain = /[a-zA-Z]/.test(rawHost) && !rawHost.startsWith("localhost");
-      const scheme = isDomain && !rawHost.includes(":") ? "https" : "http";
-      const targetHost =
-        rawHost.includes(":") || isDomain ? rawHost : `${rawHost}:8765`;
-      const roomSuffix = code ? `?room=${code}` : "";
-      window.location.assign(`${scheme}://${targetHost}/${roomSuffix}`);
       return;
     }
 
@@ -1714,9 +1847,9 @@
     c.closePath();
   }
 
-  function drawWaterCells(c, nowSec) {
-    for (let i = 0; i < waterCells.length; i++) {
-      const [wc, wr] = waterCells[i];
+  function drawWaterCells(c, nowSec, list = waterCells) {
+    for (let i = 0; i < list.length; i++) {
+      const [wc, wr] = list[i];
       const x = wc * CELL_SIZE + 3;
       const y = wr * CELL_SIZE + 3;
       const sz = CELL_SIZE - 6;
@@ -1741,9 +1874,9 @@
     }
   }
 
-  function drawCrates(c) {
-    for (let i = 0; i < crates.length; i++) {
-      const cr = crates[i];
+  function drawCrates(c, list = crates) {
+    for (let i = 0; i < list.length; i++) {
+      const cr = list[i];
       const x = cr.x - CRATE_HALF;
       const y = cr.y - CRATE_HALF;
       const w = CRATE_HALF * 2;
@@ -1778,10 +1911,10 @@
     }
   }
 
-  function drawBarrels(c, nowSec) {
+  function drawBarrels(c, nowSec, list = barrels) {
     const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.0);
-    for (let i = 0; i < barrels.length; i++) {
-      const b = barrels[i];
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
       c.save();
       c.translate(b.x, b.y);
 
@@ -1809,10 +1942,10 @@
     }
   }
 
-  function drawPowerups(c, nowSec) {
-    for (let i = 0; i < powerups.length; i++) {
-      const pu = powerups[i];
-      if (consumedPowerupIds.has(pu.id)) continue;
+  function drawPowerups(c, nowSec, list = powerups, ignoreConsumed = false) {
+    for (let i = 0; i < list.length; i++) {
+      const pu = list[i];
+      if (!ignoreConsumed && consumedPowerupIds.has(pu.id)) continue;
 
       const meta = POWERUP_META[pu.kind] || POWERUP_META.shield;
       const img = SKILL_IMAGES[pu.kind];
@@ -1820,7 +1953,6 @@
       const pulseScale = 1 + 0.1 * Math.sin(nowSec * 5.2 + pu.id);
 
       c.save();
-      // 地面悬浮软阴影
       c.fillStyle = "rgba(0, 0, 0, 0.14)";
       c.beginPath();
       c.ellipse(pu.x, pu.y + 15.5, 13 - bob * 0.4, 4.5, 0, 0, Math.PI * 2);
@@ -1828,13 +1960,11 @@
 
       c.translate(pu.x, pu.y + bob);
 
-      // 呼吸能量光晕圈
       c.beginPath();
       c.arc(0, 0, 19.5 * pulseScale, 0, Math.PI * 2);
       c.fillStyle = meta.aura;
       c.fill();
 
-      // 绘制高精多层 SVG 技能徽章素材
       if (img && img.complete && img.naturalWidth > 0) {
         c.drawImage(img, -17, -17, 34, 34);
       } else {
@@ -1851,14 +1981,14 @@
     }
   }
 
-  function drawBushes(c, meTank) {
-    for (let i = 0; i < bushCells.length; i++) {
-      const [bc, br] = bushCells[i];
+  function drawBushes(c, meTank, list = bushCells) {
+    for (let i = 0; i < list.length; i++) {
+      const [bc, br] = list[i];
       const cx = (bc + 0.5) * CELL_SIZE;
       const cy = (br + 0.5) * CELL_SIZE;
 
       let alpha = 0.88;
-      if (meTank && meTank.alive && Math.hypot(meTank.x - cx, meTank.y - cy) < 46) {
+      if (meTank && Math.hypot(meTank.x - cx, meTank.y - cy) < 46) {
         alpha = 0.42;
       }
 
@@ -2001,6 +2131,87 @@
     c.restore();
   }
 
+  function stepAndDrawParticles(c, dt) {
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.r += (sw.maxR - sw.r) * (1 - Math.pow(0.0008, dt));
+      sw.alpha -= 2.6 * dt;
+      if (sw.alpha <= 0) {
+        shockwaves.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = Math.max(0, sw.alpha);
+      c.strokeStyle = sw.color;
+      c.lineWidth = 3.5;
+      c.beginPath();
+      c.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.pow(0.18, dt);
+      p.vy *= Math.pow(0.18, dt);
+      p.alpha -= p.decay * dt;
+      if (p.alpha <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = Math.max(0, p.alpha);
+      c.fillStyle = p.color;
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
+
+  // ==================== 初始化单人闯关引擎桥接 ====================
+  if (window.TankCampaign) {
+    window.TankCampaign.init({
+      drawTerrainLayer(c, nowSec, wList, cList, bList, pList) {
+        drawWaterCells(c, nowSec, wList);
+        drawCrates(c, cList);
+        drawBarrels(c, nowSec, bList);
+        drawPowerups(c, nowSec, pList, true);
+      },
+      drawBushesLayer(c, meTank, bList) {
+        drawBushes(c, meTank, bList);
+      },
+      traceLaserCustom: traceLaserSightCustom,
+      spawnMuzzleFlash,
+      spawnBounceSparks,
+      spawnPickupBurst,
+      spawnCrateBreak,
+      spawnShieldBreak,
+      spawnBarrelExplosion,
+      spawnTankExplosion,
+      spawnShockwave,
+      playFireSound,
+      playBounceSound,
+      playPickupSound,
+      playExplosionSound,
+      playResultFanfare,
+      showToast: showCopyToast,
+      getMoveVector: getRawMoveVector,
+      getMouseArena: () => [mouseArenaX, mouseArenaY],
+      consumeFireIntent() {
+        const fired = campaignFirePulse || mouseDown;
+        campaignFirePulse = false;
+        return fired;
+      },
+      ensureCampaignModeActive(stageNum) {
+        enterCampaignMode(stageNum);
+      },
+    });
+  }
+
+  // ==================== 主渲染循环 ====================
   let lastFrameTime = performance.now();
 
   function renderLoop(now) {
@@ -2008,6 +2219,7 @@
     if (now - fpsLastSample >= 400) {
       const fps = Math.round((fpsFrameCount * 1000) / (now - fpsLastSample));
       if (fpsValueEl) fpsValueEl.textContent = String(fps);
+      if (campFpsValueEl) campFpsValueEl.textContent = String(fps);
       fpsFrameCount = 0;
       fpsLastSample = now;
     }
@@ -2016,7 +2228,41 @@
     lastFrameTime = now;
     const nowSec = now / 1000;
 
-    // 1. 本地玩家 0ms 物理移动预测 + 0ms 乐观技能拾取预测
+    // 实时驱动启动界面与改装厂中的动态进化战车预览画布
+    if (window.TankCampaign) {
+      window.TankCampaign.renderPreviewCanvases(now);
+    }
+
+    if (activeAppMode === "start") {
+      requestAnimationFrame(renderLoop);
+      return;
+    }
+
+    if (activeAppMode === "campaign" && window.TankCampaign) {
+      window.TankCampaign.step(dt, now);
+
+      const scaleX = canvas.width / ARENA_W;
+      const scaleY = canvas.height / ARENA_H;
+      ctx.save();
+      ctx.scale(scaleX, scaleY);
+
+      if (screenShake > 0.1) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+        screenShake *= Math.pow(0.04, dt);
+      } else {
+        screenShake = 0;
+      }
+
+      window.TankCampaign.render(ctx, now);
+      stepAndDrawParticles(ctx, dt);
+      ctx.restore();
+      requestAnimationFrame(renderLoop);
+      return;
+    }
+
+    // ---------- 多人联机模式 0ms 物理预测与渲染 ----------
     const me = renderTanks.get(myId);
     if (me && me.alive && !settlementState) {
       const [mx, my] = getMoveVector();
@@ -2037,7 +2283,6 @@
         }
       }
 
-      // 0ms 本地技能拾取判定：坦克触碰瞬间立即隐藏图标并激活光效与音效
       const pickupRange = TANK_RADIUS + POWERUP_RADIUS;
       for (let i = powerups.length - 1; i >= 0; i--) {
         const pu = powerups[i];
@@ -2190,53 +2435,12 @@
       }
     }
 
-    drawBushes(ctx, me);
-
-    for (let i = shockwaves.length - 1; i >= 0; i--) {
-      const sw = shockwaves[i];
-      sw.r += (sw.maxR - sw.r) * (1 - Math.pow(0.0008, dt));
-      sw.alpha -= 2.6 * dt;
-      if (sw.alpha <= 0) {
-        shockwaves.splice(i, 1);
-        continue;
-      }
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, sw.alpha);
-      ctx.strokeStyle = sw.color;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      ctx.stroke();
-      cFallbackNoop();
-      ctx.restore();
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= Math.pow(0.18, dt);
-      p.vy *= Math.pow(0.18, dt);
-      p.alpha -= p.decay * dt;
-      if (p.alpha <= 0) {
-        particles.splice(i, 1);
-        continue;
-      }
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, p.alpha);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    drawBushes(ctx, me && me.alive ? me : null);
+    stepAndDrawParticles(ctx, dt);
 
     ctx.restore();
     requestAnimationFrame(renderLoop);
   }
 
-  function cFallbackNoop() {}
-
-  connectWebSocket();
   requestAnimationFrame(renderLoop);
 })();

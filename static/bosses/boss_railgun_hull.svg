@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="rgHullGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="rgCyanGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 悬浮超导重型履带舱 -->
+  <g stroke="#090D16" stroke-width="3.4">
+    <polygon points="18,22 126,20 142,36 122,44 24,44" fill="#334155"/>
+    <polygon points="24,116 122,116 142,124 126,140 18,138" fill="#334155"/>
+  </g>
+  <!-- 履带侧翼蓝光磁悬浮导流槽 -->
+  <line x1="28" y1="31" x2="124" y2="31" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="28" y1="129" x2="124" y2="129" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- 隐身战机式棱角分体装甲底盘 -->
+  <polygon points="16,54 40,38 114,38 144,58 130,80 144,102 114,122 40,122 16,106 26,80"
+           fill="url(#rgHullGrad)" stroke="#090D16" stroke-width="3.6" stroke-linejoin="round"/>
+
+  <!-- 四角特斯拉护盾电容柱 -->
+  <g fill="url(#rgCyanGlow)" stroke="#090D16" stroke-width="2.6">
+    <circle cx="46" cy="52" r="7"/>
+    <circle cx="110" cy="52" r="7"/>
+    <circle cx="46" cy="108" r="7"/>
+    <circle cx="110" cy="108" r="7"/>
+  </g>
+
+  <!-- 装甲高科技导能刻线 -->
+  <path d="M36 80 L122 80 M52 58 L98 58 M52 102 L98 102" stroke="#0EA5E9" stroke-width="2.2" opacity="0.85"/>
+</svg>

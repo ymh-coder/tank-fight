@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="arTurretGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7E22CE"/>
+      <stop offset="60%" stop-color="#4C1D95"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 两侧六联装剧毒蜂巢导弹舱 -->
+  <rect x="60" y="38" width="34" height="16" rx="4" fill="#312E81" stroke="#121216" stroke-width="3"/>
+  <rect x="60" y="106" width="34" height="16" rx="4" fill="#312E81" stroke="#121216" stroke-width="3"/>
+  <g fill="#10B981">
+    <circle cx="68" cy="46" r="2.6"/><circle cx="77" cy="46" r="2.6"/><circle cx="86" cy="46" r="2.6"/>
+    <circle cx="68" cy="114" r="2.6"/><circle cx="77" cy="114" r="2.6"/><circle cx="86" cy="114" r="2.6"/>
+  </g>
+
+  <!-- 三管旋转加特林毒能机炮 (+X) -->
+  <g stroke="#121216" stroke-width="2.8" fill="#CBD5E1">
+    <rect x="96" y="67" width="52" height="7" rx="2"/>
+    <rect x="98" y="76.5" width="56" height="7" rx="2"/>
+    <rect x="96" y="86" width="52" height="7" rx="2"/>
+    <!-- 加特林固定环箍 -->
+    <rect x="116" y="64" width="7" height="32" rx="2" fill="#6D28D9"/>
+    <rect x="136" y="64" width="8" height="32" rx="2" fill="#10B981"/>
+  </g>
+
+  <!-- 冥蛛棱面主炮塔 -->
+  <polygon points="52,62 72,50 98,56 106,80 98,104 72,110 52,98"
+           fill="url(#arTurretGrad)" stroke="#121216" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- 能量核芯 -->
+  <circle cx="78" cy="80" r="12" fill="#10B981" stroke="#121216" stroke-width="2.8"/>
+  <circle cx="78" cy="80" r="5.5" fill="#ECFDF5"/>
+</svg>
