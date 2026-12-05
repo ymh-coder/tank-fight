@@ -129,6 +129,12 @@
   const startBgCtx = startBgCanvas ? startBgCanvas.getContext("2d") : null;
   const startBgmBtn = document.getElementById("startBgmBtn");
   const topBgmBtn = document.getElementById("topBgmBtn");
+  const namePromptModal = document.getElementById("namePromptModal");
+  const playerNameModalInput = document.getElementById("playerNameModalInput");
+  const playerNameError = document.getElementById("playerNameError");
+  const confirmNameModalBtn = document.getElementById("confirmNameModalBtn");
+  const cancelNameModalBtn = document.getElementById("cancelNameModalBtn");
+  const closeNameModalBtn = document.getElementById("closeNameModalBtn");
   const appShell = document.getElementById("appShell");
   const enterMultiBtn = document.getElementById("enterMultiBtn");
   const enterCampaignBtn = document.getElementById("enterCampaignBtn");
@@ -568,6 +574,7 @@
   }
 
   // ==================== 客户端运行与预测状态 ====================
+  const PLAYER_NAME_STORAGE_KEY = "tank_fight_player_name";
   const initParams = new URLSearchParams(window.location.search);
   let desiredRoomCode = (initParams.get("room") || "").replace(/\D/g, "").slice(0, 4);
   let playerName = "";
@@ -781,8 +788,62 @@
     }
   }
 
-  // ==================== 模式切换核心逻辑 ====================
+  // ==================== 多人模式前置必填用户名弹窗与模式切换逻辑 ====================
+  function openMultiplayerNamePrompt() {
+    ensureAudio();
+    if (!namePromptModal || !playerNameModalInput) return;
+    let cachedName = playerName;
+    if (!cachedName) {
+      try {
+        cachedName = (window.localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || "").trim();
+      } catch (_) {}
+    }
+    playerNameModalInput.value = cachedName.slice(0, 12);
+    playerNameModalInput.classList.remove("input-error");
+    if (playerNameError) playerNameError.classList.add("hidden");
+    namePromptModal.classList.remove("hidden");
+    requestAnimationFrame(() => {
+      playerNameModalInput.focus();
+      playerNameModalInput.select();
+    });
+  }
+
+  function closeMultiplayerNamePrompt() {
+    if (!namePromptModal) return;
+    namePromptModal.classList.add("hidden");
+    if (playerNameModalInput) playerNameModalInput.classList.remove("input-error");
+    if (playerNameError) playerNameError.classList.add("hidden");
+  }
+
+  function confirmMultiplayerName() {
+    ensureAudio();
+    const rawVal = playerNameModalInput ? playerNameModalInput.value : "";
+    const clean = rawVal.trim().slice(0, 12);
+    if (!clean) {
+      if (playerNameError) playerNameError.classList.remove("hidden");
+      if (playerNameModalInput) {
+        playerNameModalInput.classList.remove("input-error");
+        void playerNameModalInput.offsetWidth;
+        playerNameModalInput.classList.add("input-error");
+        playerNameModalInput.focus();
+      }
+      return false;
+    }
+    playerName = clean;
+    try {
+      window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, playerName);
+    } catch (_) {}
+    if (nicknameInput) nicknameInput.value = playerName;
+    closeMultiplayerNamePrompt();
+    enterMultiplayerMode();
+    return true;
+  }
+
   function enterMultiplayerMode() {
+    if (!playerName || !playerName.trim()) {
+      openMultiplayerNamePrompt();
+      return;
+    }
     ensureAudio();
     if (window.TankCampaign) {
       window.TankCampaign.closeArmoryModal();
@@ -794,6 +855,7 @@
     appShell.classList.remove("hidden");
     multiTopControls.classList.remove("hidden");
     campaignTopControls.classList.add("hidden");
+    if (nicknameInput) nicknameInput.value = playerName;
     lastScoreSignature = "";
     particles.length = 0;
     shockwaves.length = 0;
@@ -805,6 +867,7 @@
 
   function enterCampaignMode(stageNum = null) {
     ensureAudio();
+    closeMultiplayerNamePrompt();
     disconnectWebSocket();
     activeAppMode = "campaign";
     syncBgmGainTarget();
@@ -829,6 +892,7 @@
 
   function returnToStartMenu() {
     ensureAudio();
+    closeMultiplayerNamePrompt();
     disconnectWebSocket();
     if (window.TankCampaign) {
       window.TankCampaign.closeArmoryModal();
@@ -864,7 +928,38 @@
 
   if (enterMultiBtn) {
     enterMultiBtn.addEventListener("mouseenter", playUiHoverTick);
-    enterMultiBtn.addEventListener("click", enterMultiplayerMode);
+    enterMultiBtn.addEventListener("click", openMultiplayerNamePrompt);
+  }
+  if (confirmNameModalBtn) {
+    confirmNameModalBtn.addEventListener("click", confirmMultiplayerName);
+  }
+  if (cancelNameModalBtn) {
+    cancelNameModalBtn.addEventListener("click", closeMultiplayerNamePrompt);
+  }
+  if (closeNameModalBtn) {
+    closeNameModalBtn.addEventListener("click", closeMultiplayerNamePrompt);
+  }
+  if (namePromptModal) {
+    namePromptModal.addEventListener("click", (e) => {
+      if (e.target === namePromptModal) closeMultiplayerNamePrompt();
+    });
+  }
+  if (playerNameModalInput) {
+    playerNameModalInput.addEventListener("input", () => {
+      playerNameModalInput.classList.remove("input-error");
+      if (playerNameError) playerNameError.classList.add("hidden");
+    });
+    playerNameModalInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        confirmMultiplayerName();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMultiplayerNamePrompt();
+      }
+    });
   }
   if (enterCampaignBtn) {
     enterCampaignBtn.addEventListener("mouseenter", playUiHoverTick);
@@ -1432,11 +1527,14 @@
     if (activeAppMode !== "multiplayer") return;
     let sig = "";
     if (gameMode === "team") {
-      sig = `team:${teamScores.green}:${modeLabel}:${teamScores.gray}`;
+      const greenHumans = tanksList.filter((t) => !t.isBot && t.team === "green").map((t) => t.name).join(" / ");
+      const grayHumans = tanksList.filter((t) => !t.isBot && t.team === "gray").map((t) => t.name).join(" / ");
+      sig = `team:${teamScores.green}:${modeLabel}:${teamScores.gray}:${greenHumans}:${grayHumans}`;
       if (sig === lastScoreSignature) return;
       lastScoreSignature = sig;
       scoreboardEl.innerHTML = `
         <div class="score-unit">
+          ${greenHumans ? `<span class="score-player-name">${escapeHtml(greenHumans)}</span>` : ""}
           ${createSideTankSVG("green")}
           <span class="score-num">${Number(teamScores.green) || 0}</span>
         </div>
@@ -1444,10 +1542,11 @@
         <div class="score-unit">
           ${createSideTankSVG("gray")}
           <span class="score-num">${Number(teamScores.gray) || 0}</span>
+          ${grayHumans ? `<span class="score-player-name">${escapeHtml(grayHumans)}</span>` : ""}
         </div>
       `;
     } else {
-      sig = "ffa:" + tanksList.map((t) => `${t.id}:${t.color}:${t.score}`).join("|");
+      sig = "ffa:" + tanksList.map((t) => `${t.id}:${t.name}:${t.color}:${t.score}`).join("|");
       if (sig === lastScoreSignature) return;
       lastScoreSignature = sig;
       scoreboardEl.innerHTML =
@@ -1456,6 +1555,7 @@
             (t) => `
           <div class="score-unit" title="${escapeHtml(t.name)}">
             ${createSideTankSVG(t.color)}
+            <span class="score-player-name">${escapeHtml(t.name)}</span>
             <span class="score-num">${Number(t.score) || 0}</span>
           </div>
         `
@@ -2229,6 +2329,7 @@
         }
       }
     } else if (code === "Escape") {
+      closeMultiplayerNamePrompt();
       roomModal.classList.add("hidden");
       if (window.TankCampaign) window.TankCampaign.closeArmoryModal();
     }
@@ -2359,9 +2460,12 @@
   });
 
   joinRoomBtn.addEventListener("click", () => {
-    const newName = nicknameInput.value.trim();
+    const newName = nicknameInput.value.trim().slice(0, 12);
     if (newName) {
       playerName = newName;
+      try {
+        window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, newName);
+      } catch (_) {}
       sendWs({ type: "rename", name: newName });
     }
 
@@ -2372,15 +2476,20 @@
     }
 
     desiredRoomCode = code;
-    sendWs({ type: "join_room", room: code, name: newName });
+    sendWs({ type: "join_room", room: code, name: newName || playerName });
     showCopyToast(code ? `已切换至房间 ${code}` : "已创建新房间");
   });
 
   nicknameInput.addEventListener("change", () => {
-    const nm = nicknameInput.value.trim();
+    const nm = nicknameInput.value.trim().slice(0, 12);
     if (nm) {
       playerName = nm;
+      try {
+        window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, nm);
+      } catch (_) {}
       sendWs({ type: "rename", name: nm });
+    } else if (playerName) {
+      nicknameInput.value = playerName;
     }
   });
 
@@ -3445,26 +3554,34 @@
       c.restore();
     }
 
-    // ---------- 4. 清晰悬浮铭牌 ----------
-    if (isMe || (!tank.isBot && humanCount > 1)) {
-      const label = isMe ? "你" : tank.name;
+    // ---------- 4. 清晰悬浮玩家用户名铭牌 ----------
+    if (isMe || !tank.isBot) {
+      const label = (isMe ? (tank.name || playerName) : tank.name) || "玩家";
       c.font =
-        (isMe ? "800 13px " : "700 12px ") +
+        (isMe ? "800 12.5px " : "700 12px ") +
         '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
       const tw = c.measureText(label).width;
-      const pw = tw + 12;
-      const ph = 18;
-      roundRectPath(c, -pw * 0.5, -26 - ph, pw, ph, 9);
-      c.fillStyle = isMe ? "rgba(15, 23, 42, 0.84)" : "rgba(255, 255, 255, 0.86)";
+      const dotSpace = 10;
+      const pw = tw + 16 + dotSpace;
+      const ph = 19;
+      const py = -26 - ph;
+      roundRectPath(c, -pw * 0.5, py, pw, ph, 9.5);
+      c.fillStyle = isMe ? "rgba(15, 23, 42, 0.88)" : "rgba(255, 255, 255, 0.90)";
       c.fill();
-      c.lineWidth = 1.2;
-      c.strokeStyle = isMe ? pal.tracer : "#CBD5E1";
+      c.lineWidth = isMe ? 1.4 : 1.2;
+      c.strokeStyle = isMe ? pal.tracer : pal.body;
       c.stroke();
+
+      // 左侧阵营识别微光圆点
+      c.beginPath();
+      c.arc(-pw * 0.5 + 8.5, py + ph * 0.5, 3.1, 0, Math.PI * 2);
+      c.fillStyle = isMe ? pal.tracer : pal.body;
+      c.fill();
 
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillStyle = isMe ? "#FFFBEB" : "#1E293B";
-      c.fillText(label, 0, -26 - ph * 0.5 + 0.5);
+      c.fillStyle = isMe ? "#FFFBEB" : "#0F172A";
+      c.fillText(label, dotSpace * 0.42, py + ph * 0.5 + 0.5);
     }
 
     c.restore();

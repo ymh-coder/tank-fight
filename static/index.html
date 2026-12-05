@@ -19,6 +19,30 @@
         <button id="enterCampaignBtn" class="start-menu-btn">单人闯关模式</button>
       </div>
     </div>
+
+    <!-- 进入多人联机模式前必填用户名提示框 -->
+    <div id="namePromptModal" class="name-prompt-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="namePromptTitle">
+      <div class="name-prompt-card">
+        <div class="name-prompt-header">
+          <h2 id="namePromptTitle" class="name-prompt-title">填写对战用户名</h2>
+          <button id="closeNameModalBtn" class="name-prompt-close" aria-label="关闭">✕</button>
+        </div>
+        <p class="name-prompt-desc">请输入你的用户名，对局中将实时显示在你的坦克上方与战绩榜中</p>
+        <input
+          id="playerNameModalInput"
+          type="text"
+          maxlength="12"
+          placeholder="请输入用户名（1~12个字符）"
+          autocomplete="off"
+          class="name-prompt-input"
+        />
+        <div id="playerNameError" class="name-prompt-error hidden">请先填写用户名才能进入多人对战</div>
+        <div class="name-prompt-actions">
+          <button id="cancelNameModalBtn" type="button" class="name-prompt-btn cancel">取消</button>
+          <button id="confirmNameModalBtn" type="button" class="name-prompt-btn confirm">开始游戏</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== 游戏主舞台容器（选择模式后显示） ==================== -->
@@ -208,7 +232,7 @@
         <div class="modal-section">
           <div class="section-label">加入房间 / 修改昵称</div>
           <div class="join-row">
-            <input id="nicknameInput" type="text" maxlength="10" placeholder="你的昵称" class="text-input small-input" />
+            <input id="nicknameInput" type="text" maxlength="12" placeholder="你的昵称" class="text-input small-input" />
             <input id="targetRoomInput" type="text" maxlength="4" placeholder="4位房间号" class="text-input small-input" />
             <input id="targetServerInput" type="text" placeholder="可选: 指定服务器地址" class="text-input flex-input" />
             <button id="joinRoomBtn" class="outline-btn">加入</button>
