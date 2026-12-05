@@ -256,24 +256,30 @@
   }
 
   function getOrCreateAudioCtx() {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && !bgmMasterGain) {
-      bgmMasterGain = audioCtx.createGain();
-      bgmMasterGain.gain.value = bgmEnabled ? 0.25 : 0.0001;
-      bgmMasterGain.connect(audioCtx.destination);
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && !bgmMasterGain) {
+        bgmMasterGain = audioCtx.createGain();
+        bgmMasterGain.gain.value = bgmEnabled ? 0.25 : 0.0001;
+        bgmMasterGain.connect(audioCtx.destination);
+      }
+    } catch (_) {
+      return null;
     }
     return audioCtx;
   }
 
   function syncBgmGainTarget() {
     if (!audioCtx || !bgmMasterGain) return;
-    const now = audioCtx.currentTime;
-    const target = !bgmEnabled ? 0.0001 : activeAppMode === "start" ? 0.26 : 0.15;
-    bgmMasterGain.gain.cancelScheduledValues(now);
-    bgmMasterGain.gain.setTargetAtTime(target, now, 0.08);
+    try {
+      const now = audioCtx.currentTime;
+      const target = !bgmEnabled ? 0.0001 : activeAppMode === "start" ? 0.26 : 0.15;
+      bgmMasterGain.gain.cancelScheduledValues(now);
+      bgmMasterGain.gain.setTargetAtTime(target, now, 0.08);
+    } catch (_) {}
   }
 
   function updateBgmButtonsUI() {
@@ -413,15 +419,17 @@
     if (bgmTimerId !== null) return;
     bgmNextStepTime = ac.currentTime + 0.04;
     bgmTimerId = setInterval(() => {
-      if (!bgmEnabled || !audioCtx || audioCtx.state !== "running") return;
-      if (bgmNextStepTime < audioCtx.currentTime - 0.2) {
-        bgmNextStepTime = audioCtx.currentTime + 0.02;
-      }
-      while (bgmNextStepTime < audioCtx.currentTime + 0.14) {
-        scheduleBgmStep(audioCtx, bgmStepIndex, bgmNextStepTime);
-        bgmStepIndex = (bgmStepIndex + 1) % 128;
-        bgmNextStepTime += BGM_STEP_SEC;
-      }
+      try {
+        if (!bgmEnabled || !audioCtx || audioCtx.state !== "running") return;
+        if (bgmNextStepTime < audioCtx.currentTime - 0.2) {
+          bgmNextStepTime = audioCtx.currentTime + 0.02;
+        }
+        while (bgmNextStepTime < audioCtx.currentTime + 0.14) {
+          scheduleBgmStep(audioCtx, bgmStepIndex, bgmNextStepTime);
+          bgmStepIndex = (bgmStepIndex + 1) % 128;
+          bgmNextStepTime += BGM_STEP_SEC;
+        }
+      } catch (_) {}
     }, 40);
   }
 
@@ -447,130 +455,150 @@
   }
 
   function playUiHoverTick() {
-    if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(680, now);
-    osc.frequency.exponentialRampToValueAtTime(920, now + 0.028);
-    g.gain.setValueAtTime(0.05, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-    osc.connect(g);
-    g.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + 0.035);
+    try {
+      if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+      const now = audioCtx.currentTime;
+      const osc = acCreateOsc(audioCtx);
+      const g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.028);
+      g.gain.setValueAtTime(0.05, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
+    } catch (_) {}
+  }
+
+  function acCreateOsc(ac) {
+    return ac.createOscillator();
   }
 
   function ensureAudio() {
-    const ac = getOrCreateAudioCtx();
-    if (ac && ac.state === "suspended") {
-      ac.resume().catch(() => {});
+    try {
+      const ac = getOrCreateAudioCtx();
+      if (ac && ac.state === "suspended") {
+        ac.resume().catch(() => {});
+      }
+      if (bgmEnabled) startBgmScheduler();
+      if (!soundEnabled) return null;
+      return ac;
+    } catch (_) {
+      return null;
     }
-    if (bgmEnabled) startBgmScheduler();
-    if (!soundEnabled) return null;
-    return ac;
   }
 
   function playFireSound() {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(215, now);
-    osc.frequency.exponentialRampToValueAtTime(58, now + 0.09);
-    gain.gain.setValueAtTime(0.15, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + 0.1);
-  }
-
-  function playBounceSound() {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(540, now);
-    osc.frequency.exponentialRampToValueAtTime(840, now + 0.035);
-    gain.gain.setValueAtTime(0.045, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + 0.045);
-  }
-
-  function playPickupSound() {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(980, now + 0.12);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + 0.14);
-  }
-
-  function playResultFanfare(outcome) {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const notes =
-      outcome === "victory"
-        ? [523.25, 659.25, 783.99, 1046.5]
-        : outcome === "draw"
-        ? [440, 440, 523.25]
-        : [392.0, 349.23, 293.66];
-    notes.forEach((freq, idx) => {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
       const osc = ac.createOscillator();
       const gain = ac.createGain();
       osc.type = "triangle";
-      const start = now + idx * 0.09;
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.12, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+      osc.frequency.setValueAtTime(215, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.09);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
       osc.connect(gain);
       gain.connect(ac.destination);
-      osc.start(start);
-      osc.stop(start + 0.26);
-    });
+      osc.start(now);
+      osc.stop(now + 0.1);
+    } catch (_) {}
+  }
+
+  function playBounceSound() {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(540, now);
+      osc.frequency.exponentialRampToValueAtTime(840, now + 0.035);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } catch (_) {}
+  }
+
+  function playPickupSound() {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.12);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } catch (_) {}
+  }
+
+  function playResultFanfare(outcome) {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const notes =
+        outcome === "victory"
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : outcome === "draw"
+          ? [440, 440, 523.25]
+          : [392.0, 349.23, 293.66];
+      notes.forEach((freq, idx) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "triangle";
+        const start = now + idx * 0.09;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.12, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(start);
+        osc.stop(start + 0.26);
+      });
+    } catch (_) {}
   }
 
   function playExplosionSound(heavy = false) {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const dur = heavy ? 0.38 : 0.24;
-    const bufferSize = Math.floor(ac.sampleRate * dur);
-    const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * (heavy ? 0.11 : 0.07)));
-    }
-    const noise = ac.createBufferSource();
-    noise.buffer = buffer;
-    const filter = ac.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(heavy ? 360 : 480, now);
-    const gain = ac.createGain();
-    gain.gain.setValueAtTime(heavy ? 0.38 : 0.26, now);
-    gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ac.destination);
-    noise.start(now);
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const dur = heavy ? 0.38 : 0.24;
+      const bufferSize = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * (heavy ? 0.11 : 0.07)));
+      }
+      const noise = ac.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ac.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(heavy ? 360 : 480, now);
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(heavy ? 0.38 : 0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      noise.start(now);
+    } catch (_) {}
   }
 
   // ==================== 客户端运行与预测状态 ====================
@@ -865,6 +893,16 @@
     });
   }
 
+  function resetCombatTransientState() {
+    particles.length = 0;
+    shockwaves.length = 0;
+    screenShake = 0;
+    mouseDown = false;
+    pendingFireClick = false;
+    campaignFirePulse = false;
+    clearBattlefieldDecals();
+  }
+
   function enterCampaignMode(stageNum = null) {
     ensureAudio();
     closeMultiplayerNamePrompt();
@@ -879,15 +917,13 @@
     settlementOverlay.classList.add("hidden");
     soloBanner.classList.add("hidden");
     lastScoreSignature = "";
-    particles.length = 0;
-    shockwaves.length = 0;
-
-    requestAnimationFrame(() => {
-      resizeCanvas();
-      if (window.TankCampaign) {
-        window.TankCampaign.enterCampaign(stageNum);
-      }
-    });
+    resetCombatTransientState();
+    ensureRenderLoopRunning();
+    resizeCanvas();
+    if (window.TankCampaign) {
+      window.TankCampaign.enterCampaign(stageNum);
+    }
+    requestAnimationFrame(resizeCanvas);
   }
 
   function returnToStartMenu() {
@@ -901,14 +937,13 @@
     activeAppMode = "start";
     syncBgmGainTarget();
     keys.clear();
-    mouseDown = false;
-    pendingFireClick = false;
-    campaignFirePulse = false;
+    resetCombatTransientState();
     roomModal.classList.add("hidden");
     settlementOverlay.classList.add("hidden");
     soloBanner.classList.add("hidden");
     appShell.classList.add("hidden");
     startScreen.classList.remove("hidden");
+    ensureRenderLoopRunning();
   }
 
   function disconnectWebSocket() {
@@ -963,19 +998,29 @@
   }
   if (enterCampaignBtn) {
     enterCampaignBtn.addEventListener("mouseenter", playUiHoverTick);
-    enterCampaignBtn.addEventListener("click", () => enterCampaignMode(null));
+    enterCampaignBtn.addEventListener("click", () => {
+      enterCampaignBtn.blur();
+      enterCampaignMode(null);
+    });
   }
   if (backToMenuBtn) {
-    backToMenuBtn.addEventListener("click", returnToStartMenu);
+    backToMenuBtn.addEventListener("click", () => {
+      backToMenuBtn.blur();
+      returnToStartMenu();
+    });
   }
   if (startBgmBtn) {
     startBgmBtn.addEventListener("click", (e) => {
       e.stopPropagation();
+      startBgmBtn.blur();
       toggleBgm();
     });
   }
   if (topBgmBtn) {
-    topBgmBtn.addEventListener("click", toggleBgm);
+    topBgmBtn.addEventListener("click", () => {
+      topBgmBtn.blur();
+      toggleBgm();
+    });
   }
 
   // 页面加载即同步音乐按钮状态并尝试启动 BGM；若受浏览器自动播放策略挂起则在首次点击/按键瞬间解锁
@@ -3711,6 +3756,7 @@
       drawProjectile: drawStylizedProjectile,
       recordTankTread,
       clearBattlefieldDecals,
+      resetCombatTransientState,
       traceLaserCustom: traceLaserSightCustom,
       spawnMuzzleFlash,
       spawnBounceSparks,
@@ -3734,204 +3780,230 @@
         return fired;
       },
       ensureCampaignModeActive(stageNum) {
-        enterCampaignMode(stageNum);
+        if (activeAppMode !== "campaign") {
+          enterCampaignMode(stageNum);
+        } else {
+          resetCombatTransientState();
+          ensureRenderLoopRunning();
+          resizeCanvas();
+          if (window.TankCampaign) {
+            window.TankCampaign.enterCampaign(stageNum);
+          }
+        }
       },
     });
   }
 
-  // ==================== 主渲染循环 ====================
+  // ==================== 主渲染循环（前置 RAF 保活 + 异常隔离 + 矩阵栈保护） ====================
   let lastFrameTime = performance.now();
+  let rafScheduled = false;
+
+  function ensureRenderLoopRunning() {
+    if (!rafScheduled) {
+      rafScheduled = true;
+      requestAnimationFrame(renderLoop);
+    }
+  }
 
   function renderLoop(now) {
-    fpsFrameCount++;
-    if (now - fpsLastSample >= 400) {
-      const fps = Math.round((fpsFrameCount * 1000) / (now - fpsLastSample));
-      if (fpsValueEl) fpsValueEl.textContent = String(fps);
-      if (campFpsValueEl) campFpsValueEl.textContent = String(fps);
-      fpsFrameCount = 0;
-      fpsLastSample = now;
-    }
+    rafScheduled = false;
+    ensureRenderLoopRunning();
 
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
-    lastFrameTime = now;
-    const nowSec = now / 1000;
+    try {
+      fpsFrameCount++;
+      if (now - fpsLastSample >= 400) {
+        const fps = Math.round((fpsFrameCount * 1000) / (now - fpsLastSample));
+        if (fpsValueEl) fpsValueEl.textContent = String(fps);
+        if (campFpsValueEl) campFpsValueEl.textContent = String(fps);
+        fpsFrameCount = 0;
+        fpsLastSample = now;
+      }
 
-    // 实时驱动启动界面与改装厂中的动态进化战车预览画布
-    if (window.TankCampaign) {
-      window.TankCampaign.renderPreviewCanvases(now);
-    }
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+      const nowSec = now / 1000;
 
-    if (activeAppMode === "start") {
-      renderStartScreenBg(dt, nowSec);
-      requestAnimationFrame(renderLoop);
-      return;
-    }
+      // 实时驱动启动界面与改装厂中的动态进化战车预览画布
+      if (window.TankCampaign) {
+        window.TankCampaign.renderPreviewCanvases(now);
+      }
 
-    if (activeAppMode === "campaign" && window.TankCampaign) {
-      window.TankCampaign.step(dt, now);
+      if (activeAppMode === "start") {
+        renderStartScreenBg(dt, nowSec);
+        return;
+      }
+
+      if (activeAppMode === "campaign" && window.TankCampaign) {
+        window.TankCampaign.step(dt, now);
+
+        const scaleX = canvas.width / ARENA_W;
+        const scaleY = canvas.height / ARENA_H;
+        ctx.save();
+        try {
+          ctx.scale(scaleX, scaleY);
+
+          if (screenShake > 0.1) {
+            const sx = (Math.random() - 0.5) * screenShake;
+            const sy = (Math.random() - 0.5) * screenShake;
+            ctx.translate(sx, sy);
+            screenShake *= Math.pow(0.04, dt);
+          } else {
+            screenShake = 0;
+          }
+
+          window.TankCampaign.render(ctx, now, dt);
+          stepAndDrawParticles(ctx, dt);
+        } finally {
+          ctx.restore();
+        }
+        return;
+      }
+
+      // ---------- 多人联机模式 0ms 物理预测与渲染 ----------
+      const me = renderTanks.get(myId);
+      if (me && me.alive && !settlementState) {
+        const [mx, my] = getMoveVector();
+        const speedActive = hasEffectiveBuff(me, true, "speed", now);
+        stepTankPhysicsClient(me, mx, my, dt, speedActive);
+
+        for (const other of renderTanks.values()) {
+          if (other.id === myId || !other.alive) continue;
+          const dx = me.x - other.x;
+          const dy = me.y - other.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = TANK_RADIUS * 2.0;
+          if (dist > 1e-4 && dist < minDist) {
+            const push = minDist - dist;
+            me.x += (dx / dist) * push;
+            me.y += (dy / dist) * push;
+            resolveTankObstaclesClient(me);
+          }
+        }
+
+        const pickupRange = TANK_RADIUS + POWERUP_RADIUS;
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const pu = powerups[i];
+          if (consumedPowerupIds.has(pu.id)) continue;
+          if (Math.hypot(me.x - pu.x, me.y - pu.y) <= pickupRange) {
+            consumedPowerupIds.set(pu.id, now);
+            powerups.splice(i, 1);
+            optimisticBuffUntil[pu.kind] = now + 650;
+            spawnPickupBurst(pu.x, pu.y, pu.kind);
+            playPickupSound();
+            const meta = POWERUP_META[pu.kind];
+            if (meta && meta.toast) showCopyToast(meta.toast);
+          }
+        }
+
+        if (mx !== 0 || my !== 0 || pendingInputs.length > 0) {
+          pendingInputs.push({ seq: inputSeq + 1, mx, my, dt });
+          if (pendingInputs.length > 90) pendingInputs.shift();
+        }
+
+        if (me.errX || me.errY) {
+          const corr = 1 - Math.pow(0.0005, dt);
+          me.x += me.errX * corr;
+          me.y += me.errY * corr;
+          me.errX *= 1 - corr;
+          me.errY *= 1 - corr;
+          if (Math.abs(me.errX) < 0.05) me.errX = 0;
+          if (Math.abs(me.errY) < 0.05) me.errY = 0;
+        }
+
+        if (mouseInside) {
+          myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
+        }
+      }
 
       const scaleX = canvas.width / ARENA_W;
       const scaleY = canvas.height / ARENA_H;
       ctx.save();
-      ctx.scale(scaleX, scaleY);
+      try {
+        ctx.scale(scaleX, scaleY);
 
-      if (screenShake > 0.1) {
-        const sx = (Math.random() - 0.5) * screenShake;
-        const sy = (Math.random() - 0.5) * screenShake;
-        ctx.translate(sx, sy);
-        screenShake *= Math.pow(0.04, dt);
-      } else {
-        screenShake = 0;
-      }
-
-      window.TankCampaign.render(ctx, now, dt);
-      stepAndDrawParticles(ctx, dt);
-      ctx.restore();
-      requestAnimationFrame(renderLoop);
-      return;
-    }
-
-    // ---------- 多人联机模式 0ms 物理预测与渲染 ----------
-    const me = renderTanks.get(myId);
-    if (me && me.alive && !settlementState) {
-      const [mx, my] = getMoveVector();
-      const speedActive = hasEffectiveBuff(me, true, "speed", now);
-      stepTankPhysicsClient(me, mx, my, dt, speedActive);
-
-      for (const other of renderTanks.values()) {
-        if (other.id === myId || !other.alive) continue;
-        const dx = me.x - other.x;
-        const dy = me.y - other.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = TANK_RADIUS * 2.0;
-        if (dist > 1e-4 && dist < minDist) {
-          const push = minDist - dist;
-          me.x += (dx / dist) * push;
-          me.y += (dy / dist) * push;
-          resolveTankObstaclesClient(me);
+        if (screenShake > 0.1) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+          screenShake *= Math.pow(0.04, dt);
+        } else {
+          screenShake = 0;
         }
-      }
 
-      const pickupRange = TANK_RADIUS + POWERUP_RADIUS;
-      for (let i = powerups.length - 1; i >= 0; i--) {
-        const pu = powerups[i];
-        if (consumedPowerupIds.has(pu.id)) continue;
-        if (Math.hypot(me.x - pu.x, me.y - pu.y) <= pickupRange) {
-          consumedPowerupIds.set(pu.id, now);
-          powerups.splice(i, 1);
-          optimisticBuffUntil[pu.kind] = now + 650;
-          spawnPickupBurst(pu.x, pu.y, pu.kind);
-          playPickupSound();
-          const meta = POWERUP_META[pu.kind];
-          if (meta && meta.toast) showCopyToast(meta.toast);
+        drawGroundAndDecals(ctx, dt);
+        drawWaterCells(ctx, nowSec);
+        drawCrates(ctx);
+        drawBarrels(ctx, nowSec);
+        drawPowerups(ctx, nowSec);
+        drawArenaWalls(ctx, walls);
+
+        if (!settlementState) {
+          const bulletBlend = 1 - Math.pow(0.001, dt);
+
+          for (const b of renderBullets.values()) {
+            const targetRef = { x: b.tx, y: b.ty, vx: b.vx, vy: b.vy, bounces: 0 };
+            stepBulletPhysicsClient(b, dt);
+            stepBulletPhysicsClient(targetRef, dt);
+            b.tx = targetRef.x;
+            b.ty = targetRef.y;
+            b.x += (b.tx - b.x) * bulletBlend;
+            b.y += (b.ty - b.y) * bulletBlend;
+            const ownerTank = renderTanks.get(b.owner);
+            b.colorKey = ownerTank ? ownerTank.color : "gray";
+            drawStylizedProjectile(ctx, b);
+          }
+
+          for (const [fid, pb] of Array.from(predictedBullets.entries())) {
+            if (now - pb.createdAt > 750 || pb.bounces > BULLET_MAX_BOUNCES) {
+              predictedBullets.delete(fid);
+              continue;
+            }
+            stepBulletPhysicsClient(pb, dt);
+            drawStylizedProjectile(ctx, pb);
+          }
         }
-      }
 
-      if (mx !== 0 || my !== 0 || pendingInputs.length > 0) {
-        pendingInputs.push({ seq: inputSeq + 1, mx, my, dt });
-        if (pendingInputs.length > 90) pendingInputs.shift();
-      }
-
-      if (me.errX || me.errY) {
-        const corr = 1 - Math.pow(0.0005, dt);
-        me.x += me.errX * corr;
-        me.y += me.errY * corr;
-        me.errX *= 1 - corr;
-        me.errY *= 1 - corr;
-        if (Math.abs(me.errX) < 0.05) me.errX = 0;
-        if (Math.abs(me.errY) < 0.05) me.errY = 0;
-      }
-
-      if (mouseInside) {
-        myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
-      }
-    }
-
-    const scaleX = canvas.width / ARENA_W;
-    const scaleY = canvas.height / ARENA_H;
-    ctx.save();
-    ctx.scale(scaleX, scaleY);
-
-    if (screenShake > 0.1) {
-      const sx = (Math.random() - 0.5) * screenShake;
-      const sy = (Math.random() - 0.5) * screenShake;
-      ctx.translate(sx, sy);
-      screenShake *= Math.pow(0.04, dt);
-    } else {
-      screenShake = 0;
-    }
-
-    drawGroundAndDecals(ctx, dt);
-    drawWaterCells(ctx, nowSec);
-    drawCrates(ctx);
-    drawBarrels(ctx, nowSec);
-    drawPowerups(ctx, nowSec);
-    drawArenaWalls(ctx, walls);
-
-    if (!settlementState) {
-      const bulletBlend = 1 - Math.pow(0.001, dt);
-
-      for (const b of renderBullets.values()) {
-        const targetRef = { x: b.tx, y: b.ty, vx: b.vx, vy: b.vy, bounces: 0 };
-        stepBulletPhysicsClient(b, dt);
-        stepBulletPhysicsClient(targetRef, dt);
-        b.tx = targetRef.x;
-        b.ty = targetRef.y;
-        b.x += (b.tx - b.x) * bulletBlend;
-        b.y += (b.ty - b.y) * bulletBlend;
-        const ownerTank = renderTanks.get(b.owner);
-        b.colorKey = ownerTank ? ownerTank.color : "gray";
-        drawStylizedProjectile(ctx, b);
-      }
-
-      for (const [fid, pb] of Array.from(predictedBullets.entries())) {
-        if (now - pb.createdAt > 750 || pb.bounces > BULLET_MAX_BOUNCES) {
-          predictedBullets.delete(fid);
-          continue;
+        const remoteSmooth = 1 - Math.pow(0.0002, dt);
+        const angSmooth = 1 - Math.pow(0.0004, dt);
+        let humanCount = 0;
+        for (const t of renderTanks.values()) {
+          if (!t.isBot) humanCount++;
         }
-        stepBulletPhysicsClient(pb, dt);
-        drawStylizedProjectile(ctx, pb);
-      }
-    }
 
-    const remoteSmooth = 1 - Math.pow(0.0002, dt);
-    const angSmooth = 1 - Math.pow(0.0004, dt);
-    let humanCount = 0;
-    for (const t of renderTanks.values()) {
-      if (!t.isBot) humanCount++;
-    }
-
-    for (const t of renderTanks.values()) {
-      if (t.id !== myId) {
-        if (t.alive && !settlementState && (t.vx || t.vy)) {
-          t.tx += t.vx * dt;
-          t.ty += t.vy * dt;
-          resolveTankObstaclesClient({
-            get x() { return t.tx; },
-            set x(v) { t.tx = v; },
-            get y() { return t.ty; },
-            set y(v) { t.ty = v; },
-          });
+        for (const t of renderTanks.values()) {
+          if (t.id !== myId) {
+            if (t.alive && !settlementState && (t.vx || t.vy)) {
+              t.tx += t.vx * dt;
+              t.ty += t.vy * dt;
+              resolveTankObstaclesClient({
+                get x() { return t.tx; },
+                set x(v) { t.tx = v; },
+                get y() { return t.ty; },
+                set y(v) { t.ty = v; },
+              });
+            }
+            t.x += (t.tx - t.x) * remoteSmooth;
+            t.y += (t.ty - t.y) * remoteSmooth;
+            t.ba = lerpAngle(t.ba, t.tba, angSmooth);
+            t.ta = lerpAngle(t.ta, t.tta, angSmooth);
+          }
+          if (t.recoil > 0) {
+            t.recoil = Math.max(0, t.recoil - 24 * dt);
+          }
+          if (t.alive) {
+            drawTopDownTank(ctx, t, t.id === myId, humanCount, nowSec, now);
+          }
         }
-        t.x += (t.tx - t.x) * remoteSmooth;
-        t.y += (t.ty - t.y) * remoteSmooth;
-        t.ba = lerpAngle(t.ba, t.tba, angSmooth);
-        t.ta = lerpAngle(t.ta, t.tta, angSmooth);
+
+        drawBushes(ctx, me && me.alive ? me : null, bushCells, nowSec);
+        stepAndDrawParticles(ctx, dt);
+      } finally {
+        ctx.restore();
       }
-      if (t.recoil > 0) {
-        t.recoil = Math.max(0, t.recoil - 24 * dt);
-      }
-      if (t.alive) {
-        drawTopDownTank(ctx, t, t.id === myId, humanCount, nowSec, now);
-      }
+    } catch (err) {
+      console.error("[TankFight] renderLoop error:", err);
     }
-
-    drawBushes(ctx, me && me.alive ? me : null, bushCells, nowSec);
-    stepAndDrawParticles(ctx, dt);
-
-    ctx.restore();
-    requestAnimationFrame(renderLoop);
   }
 
-  requestAnimationFrame(renderLoop);
+  ensureRenderLoopRunning();
 })();

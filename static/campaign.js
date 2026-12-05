@@ -1463,12 +1463,22 @@
     saveData.selectedStage = clamped;
     persistSave();
 
+    active = true;
     currentStageDef = CAMPAIGN_STAGES[clamped - 1];
     stageSettled = false;
     pausedForArmory = false;
+    hoveredUpgradeBranch = null;
     stageCoinsEarned = 0;
     stageKills = 0;
-    if (hooks && hooks.clearBattlefieldDecals) {
+
+    const armoryEl = document.getElementById("armoryModal");
+    if (armoryEl) armoryEl.classList.add("hidden");
+    const warnBanner = document.getElementById("bossWarningBanner");
+    if (warnBanner) warnBanner.classList.add("hidden");
+
+    if (hooks && hooks.resetCombatTransientState) {
+      hooks.resetCombatTransientState();
+    } else if (hooks && hooks.clearBattlefieldDecals) {
       hooks.clearBattlefieldDecals();
     }
 
@@ -2087,6 +2097,7 @@
   function triggerBarrelExplosion(barIdx, nowSec) {
     if (barIdx < 0 || barIdx >= barrels.length) return;
     const [barrel] = barrels.splice(barIdx, 1);
+    if (!barrel) return;
     if (hooks) {
       hooks.spawnBarrelExplosion(barrel.x, barrel.y, BARREL_BLAST_RADIUS);
       hooks.playExplosionSound(true);
@@ -2095,7 +2106,7 @@
     for (let i = crates.length - 1; i >= 0; i--) {
       if (Math.hypot(crates[i].x - barrel.x, crates[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 14) {
         const [cr] = crates.splice(i, 1);
-        if (hooks) hooks.spawnCrateBreak(cr.x, cr.y);
+        if (hooks && cr) hooks.spawnCrateBreak(cr.x, cr.y);
       }
     }
 
@@ -2109,11 +2120,16 @@
       }
     }
 
-    for (let i = barrels.length - 1; i >= 0; i--) {
-      if (Math.hypot(barrels[i].x - barrel.x, barrels[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 12) {
-        triggerBarrelExplosion(i, nowSec);
-        break;
+    while (barrels.length > 0) {
+      let chainIdx = -1;
+      for (let i = barrels.length - 1; i >= 0; i--) {
+        if (Math.hypot(barrels[i].x - barrel.x, barrels[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 12) {
+          chainIdx = i;
+          break;
+        }
       }
+      if (chainIdx === -1) break;
+      triggerBarrelExplosion(chainIdx, nowSec);
     }
   }
 
@@ -2267,6 +2283,8 @@
 
     // 3. 敌军与 Boss 步进 + 车体碰撞
     for (const en of [...enemies]) {
+      if (stageSettled || !player || player.hp <= 0) break;
+      if (en.hp <= 0 || !enemies.includes(en)) continue;
       if (en.recoil > 0) en.recoil = Math.max(0, en.recoil - 22 * dt);
       if (en.isBoss) stepBossAI(en, dt, nowSec);
       else stepRegularEnemyAI(en, dt);
@@ -2288,12 +2306,17 @@
         }
       }
     }
+    if (stageSettled || !player || player.hp <= 0) return;
 
-    // 4. 炮弹步进与碰撞
+    // 4. 炮弹步进与碰撞（注意：命中玩家阵亡会立即触发结算并清空 bullets，必须每步判空防止越界崩溃）
     const subSteps = 3;
     const subDt = dt / subSteps;
     for (let bi = bullets.length - 1; bi >= 0; bi--) {
+      if (stageSettled || !player || player.hp <= 0) break;
+      if (bi >= bullets.length) continue;
       const b = bullets[bi];
+      if (!b) continue;
+
       b.age += dt;
       if (b.age > b.maxAge) {
         bullets.splice(bi, 1);
@@ -2301,7 +2324,7 @@
       }
 
       let removed = false;
-      for (let s = 0; s < subSteps && !removed; s++) {
+      for (let s = 0; s < subSteps && !removed && !stageSettled; s++) {
         b.x += b.vx * subDt;
         b.y += b.vy * subDt;
 
@@ -2362,7 +2385,7 @@
             break;
           }
         }
-        if (removed) break;
+        if (removed || stageSettled) break;
 
         // 击中敌坦或玩家（单人闯关玩家炮弹不误伤自己，体验更爽快）
         if (b.ownerType === "player") {
@@ -2382,7 +2405,11 @@
         }
       }
 
-      if (removed) bullets.splice(bi, 1);
+      if (stageSettled) break;
+      if (removed) {
+        const curIdx = bullets[bi] === b ? bi : bullets.indexOf(b);
+        if (curIdx !== -1) bullets.splice(curIdx, 1);
+      }
     }
 
     // 5. 通关判定
@@ -2904,6 +2931,7 @@
     const sub = document.getElementById("campSettlementSubtitle");
     const rewardBox = document.getElementById("campRewardBox");
     const nextBtn = document.getElementById("campNextStageBtn");
+    const retryBtn = document.getElementById("campRetryBtn");
     if (!overlay) return;
 
     overlay.classList.remove("hidden");
@@ -2924,6 +2952,7 @@
       `;
       nextBtn.classList.remove("hidden");
       nextBtn.textContent = currentStageNum < 20 ? `挑战第 ${currentStageNum + 1} 关 (Enter)` : "再战第 20 关 (Enter)";
+      if (retryBtn) retryBtn.textContent = "重玩本关";
     } else {
       badge.textContent = "MISSION FAILED · 战车损毁";
       title.textContent = "闯 关 失 败";
@@ -2932,6 +2961,7 @@
         本局已缴获击毁赏金：💰 <strong>+${stageCoinsEarned}</strong>（当前可用战功币：💰 ${saveData.coins}）
       `;
       nextBtn.classList.add("hidden");
+      if (retryBtn) retryBtn.textContent = "重玩本关 (Enter)";
     }
   }
 
@@ -3268,13 +3298,23 @@
       const campOpenArmoryBtn = document.getElementById("campOpenArmoryBtn");
       const campRetryBtn = document.getElementById("campRetryBtn");
 
-      if (closeArmoryBtn) closeArmoryBtn.addEventListener("click", closeArmoryModal);
-      if (resetUpgradesBtn) resetUpgradesBtn.addEventListener("click", resetAllUpgrades);
-      if (openArmoryBtn) openArmoryBtn.addEventListener("click", openArmoryModal);
-      if (retryStageBtn) retryStageBtn.addEventListener("click", () => startStage(currentStageNum));
+      if (closeArmoryBtn) closeArmoryBtn.addEventListener("click", () => { closeArmoryBtn.blur(); closeArmoryModal(); });
+      if (resetUpgradesBtn) resetUpgradesBtn.addEventListener("click", () => { resetUpgradesBtn.blur(); resetAllUpgrades(); });
+      if (openArmoryBtn) openArmoryBtn.addEventListener("click", () => { openArmoryBtn.blur(); openArmoryModal(); });
+      if (retryStageBtn) {
+        retryStageBtn.addEventListener("click", () => {
+          retryStageBtn.blur();
+          if (hooks && hooks.ensureCampaignModeActive) {
+            hooks.ensureCampaignModeActive(currentStageNum);
+          } else {
+            startStage(currentStageNum);
+          }
+        });
+      }
 
       if (launchSelectedBtn) {
         launchSelectedBtn.addEventListener("click", () => {
+          launchSelectedBtn.blur();
           closeArmoryModal();
           if (hooks && hooks.ensureCampaignModeActive) {
             hooks.ensureCampaignModeActive(saveData.selectedStage);
@@ -3286,15 +3326,30 @@
 
       if (campNextStageBtn) {
         campNextStageBtn.addEventListener("click", () => {
+          campNextStageBtn.blur();
           const nextNum = Math.min(20, currentStageNum + 1);
-          startStage(nextNum);
+          if (hooks && hooks.ensureCampaignModeActive) {
+            hooks.ensureCampaignModeActive(nextNum);
+          } else {
+            startStage(nextNum);
+          }
         });
       }
       if (campOpenArmoryBtn) {
-        campOpenArmoryBtn.addEventListener("click", openArmoryModal);
+        campOpenArmoryBtn.addEventListener("click", () => {
+          campOpenArmoryBtn.blur();
+          openArmoryModal();
+        });
       }
       if (campRetryBtn) {
-        campRetryBtn.addEventListener("click", () => startStage(currentStageNum));
+        campRetryBtn.addEventListener("click", () => {
+          campRetryBtn.blur();
+          if (hooks && hooks.ensureCampaignModeActive) {
+            hooks.ensureCampaignModeActive(currentStageNum);
+          } else {
+            startStage(currentStageNum);
+          }
+        });
       }
     },
     enterCampaign(stageNum = null) {
@@ -3306,6 +3361,10 @@
       active = false;
       pausedForArmory = false;
       stageSettled = false;
+      bullets = [];
+      enemies = [];
+      spawnQueue = [];
+      currentBoss = null;
       hideCampaignSettlement();
       const bossBar = document.getElementById("bossHudBar");
       const warnBanner = document.getElementById("bossWarningBanner");
@@ -3320,11 +3379,13 @@
       return stageSettled;
     },
     triggerEnterKeyNext() {
-      if (active && stageSettled && player && player.hp > 0) {
+      if (!active || pausedForArmory || !stageSettled || !player) return false;
+      if (player.hp > 0) {
         startStage(Math.min(20, currentStageNum + 1));
         return true;
       }
-      return false;
+      startStage(currentStageNum);
+      return true;
     },
     openArmoryModal,
     closeArmoryModal,
