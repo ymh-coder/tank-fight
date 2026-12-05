@@ -153,6 +153,7 @@
   const inviteBtn = document.getElementById("inviteBtn");
 
   const soloBanner = document.getElementById("soloBanner");
+  const openLobbyRoomsBtn = document.getElementById("openLobbyRoomsBtn");
   const quick2v2Btn = document.getElementById("quick2v2Btn");
   const quickFfaBtn = document.getElementById("quickFfaBtn");
   const roundToast = document.getElementById("roundToast");
@@ -173,6 +174,10 @@
 
   const roomModal = document.getElementById("roomModal");
   const closeModalBtn = document.getElementById("closeModalBtn");
+  const activeRoomCountText = document.getElementById("activeRoomCountText");
+  const refreshRoomsBtn = document.getElementById("refreshRoomsBtn");
+  const createNewRoomBtn = document.getElementById("createNewRoomBtn");
+  const activeRoomsListEl = document.getElementById("activeRoomsList");
   const mqttClusterSection = document.getElementById("mqttClusterSection");
   const cloudStatusBadge = document.getElementById("cloudStatusBadge");
   const clusterGlobalBtn = document.getElementById("clusterGlobalBtn");
@@ -612,6 +617,8 @@
   let myId = null;
   let hostId = null;
   let roomCode = "----";
+  let activeRooms = [];
+  let lastRenderedActiveRoomsKey = "";
   let currentRound = 1;
   let lanIps = [];
   let publicUrl = "";
@@ -1360,9 +1367,9 @@
   function updatePingDisplay(ms) {
     if (topPingValueEl) {
       topPingValueEl.textContent = String(ms);
-      if (ms < 80) topPingValueEl.style.color = "#188620";
-      else if (ms < 160) topPingValueEl.style.color = "#c97a08";
-      else topPingValueEl.style.color = "#d0342c";
+      if (ms < 80) topPingValueEl.style.color = "#4ade80";
+      else if (ms < 160) topPingValueEl.style.color = "#fbbf24";
+      else topPingValueEl.style.color = "#f87171";
     }
     if (pingText) {
       pingText.textContent = `延迟 ${ms} ms`;
@@ -1486,7 +1493,7 @@
       cloudStatusBadge.textContent = cloudConnected
         ? "● 已连接免费公网服"
         : "○ 公网服重连中...";
-      cloudStatusBadge.style.color = cloudConnected ? "#229a29" : "#d97706";
+      cloudStatusBadge.style.color = cloudConnected ? "#4ade80" : "#fbbf24";
     }
     if (clusterGlobalBtn && clusterCnBtn) {
       clusterGlobalBtn.classList.toggle("active", cloudCluster === "global");
@@ -1641,6 +1648,113 @@
         `;
       })
       .join("");
+  }
+
+  function syncActiveRooms(list) {
+    activeRooms = Array.isArray(list) ? list : [];
+    renderActiveRoomsList();
+  }
+
+  function renderActiveRoomsList() {
+    if (!activeRoomsListEl) return;
+    if (activeRoomCountText) {
+      activeRoomCountText.textContent = String(activeRooms.length);
+    }
+    const renderKey =
+      `${roomCode}|` +
+      activeRooms
+        .map(
+          (r) =>
+            `${r.code}:${r.hostName || ""}:${r.humans ?? r.count ?? 0}:${r.bots || 0}:${r.max || 5}:${r.joinable}:${r.modeLabel || r.mode || ""}:${r.round || 1}:${r.inSettlement ? 1 : 0}`
+        )
+        .join(";");
+    if (renderKey === lastRenderedActiveRoomsKey) return;
+    lastRenderedActiveRoomsKey = renderKey;
+
+    if (activeRooms.length === 0) {
+      activeRoomsListEl.innerHTML =
+        '<li class="empty-rooms-hint">暂无活跃公开房间，点击右上方「+ 新建房间」即可创建</li>';
+      return;
+    }
+
+    activeRoomsListEl.innerHTML = activeRooms
+      .map((r) => {
+        const codeStr = String(r.code || "");
+        const isCurrent = codeStr === String(roomCode);
+        const humans = Number(r.humans !== undefined ? r.humans : r.count || 0);
+        const bots = Number(r.bots || 0);
+        const maxP = Number(r.max || 5);
+        const joinable = r.joinable !== undefined ? Boolean(r.joinable) : humans < maxP;
+        const popText = bots > 0 ? `真人 ${humans}/${maxP} · +${bots}AI` : `真人 ${humans}/${maxP}`;
+        const modeText = escapeHtml(r.modeLabel || (r.mode === "ffa" ? "各自混战" : "组队对抗"));
+        const hostLabel = r.hostName ? `房主: ${escapeHtml(r.hostName)}` : "公开房间";
+
+        let actionHtml = "";
+        if (isCurrent) {
+          actionHtml = '<button type="button" class="room-join-action-btn current-tag" disabled>当前所在</button>';
+        } else if (joinable) {
+          actionHtml = `<button type="button" class="room-join-action-btn" data-join-room="${escapeHtml(codeStr)}">一键加入</button>`;
+        } else {
+          actionHtml = '<button type="button" class="room-join-action-btn" disabled>已满员</button>';
+        }
+
+        return `
+          <li class="active-room-item${isCurrent ? " is-current" : ""}">
+            <div class="room-row-main">
+              <span class="room-code-pill">#${escapeHtml(codeStr)}</span>
+              <span class="room-host-text">${hostLabel}</span>
+              <span class="room-meta-tag">${modeText}</span>
+              <span class="room-meta-tag">${popText}</span>
+            </div>
+            ${actionHtml}
+          </li>
+        `;
+      })
+      .join("");
+  }
+
+  function requestActiveRooms(showManualToast = false) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      sendWs({ type: "list_rooms" });
+      if (showManualToast) showCopyToast("已刷新活跃公开房间列表");
+      return;
+    }
+    fetch("/api/info", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.activeRooms)) {
+          syncActiveRooms(data.activeRooms);
+        }
+        if (showManualToast) showCopyToast("已刷新活跃公开房间列表");
+      })
+      .catch(() => {});
+  }
+
+  function joinPublicRoomByCode(code) {
+    ensureAudio();
+    const cleanCode = String(code || "").trim();
+    if (cleanCode && cleanCode === String(roomCode)) {
+      showCopyToast(`你已在房间 ${cleanCode} 中`);
+      return;
+    }
+    const typedName = nicknameInput ? nicknameInput.value.trim().slice(0, 12) : "";
+    if (typedName) {
+      playerName = typedName;
+      try {
+        window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, typedName);
+      } catch (_) {}
+    }
+    desiredRoomCode = cleanCode;
+    if (targetRoomInput) {
+      targetRoomInput.value = cleanCode;
+    }
+    sendWs({ type: "join_room", room: cleanCode, name: playerName });
+    if (cleanCode) {
+      roomModal.classList.add("hidden");
+      showCopyToast(`已加入公开房间 ${cleanCode}`);
+    } else {
+      showCopyToast("已创建并切换至新公开房间");
+    }
   }
 
   function escapeHtml(str) {
@@ -2007,13 +2121,23 @@
         resetRoundPredictionCaches();
         roomCodeText.textContent = roomCode;
         targetRoomInput.value = roomCode;
+        if (nicknameInput && playerName) {
+          nicknameInput.value = playerName;
+        }
 
         const newUrl = `${window.location.pathname}?room=${roomCode}`;
         window.history.replaceState({}, "", newUrl);
 
         updateInviteDisplay();
+        if (Array.isArray(msg.activeRooms)) {
+          syncActiveRooms(msg.activeRooms);
+        } else {
+          renderActiveRoomsList();
+        }
         if (msg.state) handleServerState(msg.state);
         sendWs({ type: "ping", t: performance.now() });
+      } else if (msg.type === "room_list") {
+        syncActiveRooms(msg.activeRooms);
       } else if (msg.type === "cloud_status") {
         updateCloudUI(msg);
         updateInviteDisplay();
@@ -2031,6 +2155,9 @@
         showCopyToast(msg.message || "加入房间失败");
       } else if (msg.type === "pong" && msg.t) {
         updateCloudUI(msg);
+        if (Array.isArray(msg.activeRooms)) {
+          syncActiveRooms(msg.activeRooms);
+        }
         updateInviteDisplay();
         const ms = Math.max(1, Math.round(performance.now() - msg.t));
         updatePingDisplay(ms);
@@ -2078,6 +2205,7 @@
       roomCode = st.room;
       roomCodeText.textContent = roomCode;
       updateInviteDisplay();
+      renderActiveRoomsList();
     }
     gameMode = st.mode || "team";
     modeLabel = st.modeLabel || "1v1";
@@ -2475,16 +2603,62 @@
     });
   }
 
+  function toggleOrOpenRoomModal(forceOpen = false) {
+    if (forceOpen) {
+      roomModal.classList.remove("hidden");
+    } else {
+      roomModal.classList.toggle("hidden");
+    }
+    if (!roomModal.classList.contains("hidden")) {
+      if (nicknameInput && playerName && !nicknameInput.value.trim()) {
+        nicknameInput.value = playerName;
+      }
+      renderActiveRoomsList();
+      requestActiveRooms(false);
+    }
+  }
+
   inviteBtn.addEventListener("click", () => {
     ensureAudio();
     copyInviteToClipboard();
-    roomModal.classList.toggle("hidden");
+    toggleOrOpenRoomModal(false);
   });
 
   roomCodeBtn.addEventListener("click", () => {
     ensureAudio();
-    roomModal.classList.toggle("hidden");
+    toggleOrOpenRoomModal(false);
   });
+
+  if (openLobbyRoomsBtn) {
+    openLobbyRoomsBtn.addEventListener("click", () => {
+      ensureAudio();
+      toggleOrOpenRoomModal(true);
+    });
+  }
+
+  if (refreshRoomsBtn) {
+    refreshRoomsBtn.addEventListener("click", () => {
+      ensureAudio();
+      requestActiveRooms(true);
+    });
+  }
+
+  if (createNewRoomBtn) {
+    createNewRoomBtn.addEventListener("click", () => {
+      joinPublicRoomByCode("");
+    });
+  }
+
+  if (activeRoomsListEl) {
+    activeRoomsListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-join-room]");
+      if (!btn || btn.disabled) return;
+      const targetCode = btn.getAttribute("data-join-room") || "";
+      if (targetCode) {
+        joinPublicRoomByCode(targetCode);
+      }
+    });
+  }
 
   closeModalBtn.addEventListener("click", () => {
     roomModal.classList.add("hidden");

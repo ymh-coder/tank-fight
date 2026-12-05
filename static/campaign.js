@@ -2916,7 +2916,7 @@
       <div class="camp-hud-strip">
         <span>战车装甲 <span class="hp-hearts">${hpHtml}</span> (${player.hp}/${player.maxHp}${player.shields > 0 ? ` +${player.shields}盾` : ""})</span>
         <span>·</span>
-        <span>剩余敌军：<strong style="color:#dc2626">${remaining}</strong></span>
+        <span>剩余敌军：<strong style="color:#f87171">${remaining}</strong></span>
         <span>·</span>
         <span>当前进化：武器 Lv.${saveData.weaponLv} / 装甲 Lv.${saveData.hullLv} / 核心 Lv.${saveData.buffLv}</span>
       </div>
@@ -3025,7 +3025,7 @@
       previewHintEl.textContent = hoveredUpgradeBranch
         ? "✨ 正在实时预览升级后的下一阶战车部件建模！"
         : "当前战车实时外观（鼠标悬停右侧升级按钮可预览下一阶变形）";
-      previewHintEl.style.color = hoveredUpgradeBranch ? "#15803d" : "#525866";
+      previewHintEl.style.color = hoveredUpgradeBranch ? "#4ade80" : "#94a3b8";
     }
 
     if (rankTitleEl) {
@@ -3171,7 +3171,7 @@
       previewHintEl.textContent = hoveredUpgradeBranch
         ? "✨ 正在实时预览升级后的下一阶战车部件建模！"
         : "当前战车实时外观（鼠标悬停右侧升级按钮可预览下一阶变形）";
-      previewHintEl.style.color = hoveredUpgradeBranch ? "#15803d" : "#525866";
+      previewHintEl.style.color = hoveredUpgradeBranch ? "#4ade80" : "#94a3b8";
     }
     if (rankTitleEl) {
       rankTitleEl.textContent = getTankRankTitle(previewLevels.weaponLv, previewLevels.hullLv, previewLevels.buffLv);
@@ -3224,9 +3224,9 @@
 
         // 全息机库金属圆盘与反向双层刻度环
         const padGrad = uctx.createRadialGradient(0, 0, 12, 0, 0, 82);
-        padGrad.addColorStop(0, "rgba(34, 197, 94, 0.16)");
-        padGrad.addColorStop(0.7, "rgba(15, 23, 42, 0.06)");
-        padGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+        padGrad.addColorStop(0, "rgba(56, 189, 248, 0.24)");
+        padGrad.addColorStop(0.65, "rgba(34, 197, 94, 0.10)");
+        padGrad.addColorStop(1, "rgba(9, 14, 24, 0)");
         uctx.fillStyle = padGrad;
         uctx.beginPath();
         uctx.arc(0, 0, 82, 0, Math.PI * 2);
@@ -3236,7 +3236,7 @@
         uctx.rotate(nowSec * 0.45);
         uctx.beginPath();
         uctx.arc(0, 0, 74, 0, Math.PI * 2);
-        uctx.strokeStyle = "rgba(22, 163, 74, 0.35)";
+        uctx.strokeStyle = "rgba(74, 222, 128, 0.48)";
         uctx.lineWidth = 2;
         uctx.setLineDash([8, 6]);
         uctx.stroke();
@@ -3246,8 +3246,8 @@
         uctx.rotate(-nowSec * 0.3);
         uctx.beginPath();
         uctx.arc(0, 0, 62, 0, Math.PI * 2);
-        uctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-        uctx.lineWidth = 1.4;
+        uctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+        uctx.lineWidth = 1.5;
         uctx.setLineDash([4, 8]);
         uctx.stroke();
         uctx.restore();

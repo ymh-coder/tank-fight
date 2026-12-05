@@ -1294,6 +1294,44 @@ def get_cloud_status_dict():
     }
 
 
+def serialize_active_rooms():
+    items = []
+    for r in list(ROOMS.values()):
+        humans = r.human_count()
+        if humans <= 0:
+            continue
+        bots = sum(1 for p in r.players.values() if p.is_bot)
+        host_p = r.players.get(r.host_id)
+        if host_p is None or host_p.is_bot:
+            host_p = next((p for p in r.players.values() if not p.is_bot), None)
+        host_name = host_p.name if host_p else "玩家"
+        if r.mode == "team":
+            greens = sum(1 for p in r.players.values() if p.team == "green")
+            grays = sum(1 for p in r.players.values() if p.team == "gray")
+            mode_label = f"组队 {max(1, greens)}v{max(1, grays)}" if len(r.players) >= 2 else "组队对抗"
+        else:
+            mode_label = f"{len(r.players)}人混战" if len(r.players) >= 2 else "各自混战"
+        joinable = humans < MAX_PLAYERS
+        items.append({
+            "code": r.code,
+            "hostName": host_name,
+            "humans": humans,
+            "bots": bots,
+            "count": len(r.players),
+            "max": MAX_PLAYERS,
+            "joinable": joinable,
+            "mode": r.mode,
+            "modeLabel": mode_label,
+            "round": r.round_num,
+            "inSettlement": bool(r.settlement),
+            "_lastActivity": r.last_activity,
+        })
+    items.sort(key=lambda it: (not it["joinable"], -it["humans"], -it["_lastActivity"]))
+    for it in items:
+        it.pop("_lastActivity", None)
+    return items
+
+
 def set_public_url(url):
     global PUBLIC_URL
     PUBLIC_URL = (url or "").strip().rstrip("/")
@@ -1594,11 +1632,7 @@ async def handle_http_request(method, path, writer, server_port):
             "lanIps": get_lan_ips(),
             "publicUrl": PUBLIC_URL,
             **get_cloud_status_dict(),
-            "activeRooms": [
-                {"code": r.code, "count": len(r.players), "max": MAX_PLAYERS, "mode": r.mode}
-                for r in ROOMS.values()
-                if len(r.players) > 0
-            ],
+            "activeRooms": serialize_active_rooms(),
         }, ensure_ascii=False).encode("utf-8")
         headers = (
             "HTTP/1.1 200 OK\r\n"
@@ -1767,6 +1801,7 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
             "lanIps": get_lan_ips(),
             "publicUrl": PUBLIC_URL,
             **get_cloud_status_dict(),
+            "activeRooms": serialize_active_rooms(),
             "port": server_port,
             "arenaW": ARENA_W,
             "arenaH": ARENA_H,
@@ -1805,6 +1840,12 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
                 pname = str(msg.get("name", session_name or (player.name if player else ""))).strip()
                 await join_target_room(target_code if target_code else None, pname)
 
+            elif mtype == "list_rooms":
+                await ws_send_json(writer, {
+                    "type": "room_list",
+                    "activeRooms": serialize_active_rooms(),
+                })
+
             elif mtype == "set_cloud_cluster" and CLOUD_BRIDGE is not None:
                 cluster = str(msg.get("cluster", "global")).strip()
                 if cluster in PUBLIC_CLUSTERS:
@@ -1829,7 +1870,12 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
                 })
 
             elif mtype == "ping":
-                await ws_send_json(writer, {"type": "pong", "t": msg.get("t"), **get_cloud_status_dict()})
+                await ws_send_json(writer, {
+                    "type": "pong",
+                    "t": msg.get("t"),
+                    **get_cloud_status_dict(),
+                    "activeRooms": serialize_active_rooms(),
+                })
 
             elif player and current_room:
                 await apply_player_command(current_room, player, msg)
