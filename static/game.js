@@ -11,6 +11,10 @@
   const TANK_SPEED = 178.0;
   const SPEED_BOOST_MULT = 1.38;
   const TANK_TURN_SPEED = 11.0;
+  const DASH_DURATION_SEC = 0.18;
+  const DASH_COOLDOWN_SEC = 3.5;
+  const DASH_SPEED_MULT = 2.85;
+  const HE_SPEED_MULT = 1.32;
   const CRATE_HALF = 22.0;
   const BARREL_RADIUS = 13.5;
   const POWERUP_RADIUS = 14.0;
@@ -112,6 +116,18 @@
       spark: "#F472B6",
       toast: "获得光学激光瞄准镜！",
       src: "/icons/laser.svg",
+    },
+    emp: {
+      aura: "rgba(99, 102, 241, 0.42)",
+      spark: "#67E8F9",
+      toast: "释放电磁脉冲 EMP！范围内敌坦碎盾并瘫痪熄火",
+      src: "/icons/emp.svg",
+    },
+    he: {
+      aura: "rgba(239, 68, 68, 0.40)",
+      spark: "#FB923C",
+      toast: "装填穿甲高爆弹！一击贯穿木箱并触发范围破片爆轰",
+      src: "/icons/he.svg",
     },
   };
 
@@ -606,6 +622,44 @@
     } catch (_) {}
   }
 
+  function playEmpSound() {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.002, now + 0.3);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.31);
+    } catch (_) {}
+  }
+
+  function playDashSound() {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.11);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.002, now + 0.14);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (_) {}
+  }
+
   // ==================== 客户端运行与预测状态 ====================
   const PLAYER_NAME_STORAGE_KEY = "tank_fight_player_name";
   const initParams = new URLSearchParams(window.location.search);
@@ -640,6 +694,7 @@
     speed: 0,
     spread: 0,
     laser: 0,
+    he: 0,
   };
 
   let settlementState = null;
@@ -654,6 +709,7 @@
   const predictedBullets = new Map();
   const particles = [];
   const shockwaves = [];
+  const dashGhosts = [];
   let screenShake = 0;
   let lastScoreSignature = "";
 
@@ -669,13 +725,20 @@
   let lastLocalFireAt = 0;
   let pendingFireFid = 0;
 
+  let localDashUntil = 0;
+  let localDashCdUntil = 0;
+  let localDashDirX = 1;
+  let localDashDirY = 0;
+
   const keys = new Set();
   let mouseArenaX = ARENA_W * 0.5;
   let mouseArenaY = ARENA_H * 0.5;
   let mouseInside = false;
   let mouseDown = false;
   let pendingFireClick = false;
+  let pendingDashClick = false;
   let campaignFirePulse = false;
+  let campaignDashPulse = false;
   let myAimAngle = 0;
 
   // ==================== 开始界面动态战场粒子与炮火特效 ====================
@@ -903,10 +966,15 @@
   function resetCombatTransientState() {
     particles.length = 0;
     shockwaves.length = 0;
+    dashGhosts.length = 0;
     screenShake = 0;
     mouseDown = false;
     pendingFireClick = false;
+    pendingDashClick = false;
     campaignFirePulse = false;
+    campaignDashPulse = false;
+    localDashUntil = 0;
+    localDashCdUntil = 0;
     clearBattlefieldDecals();
   }
 
@@ -1177,13 +1245,24 @@
     }
   }
 
-  function stepTankPhysicsClient(st, mx, my, dt, hasSpeedBoost = false) {
+  function stepTankPhysicsClient(st, mx, my, dt, hasSpeedBoost = false, isEmp = false, dashVec = null) {
+    if (dashVec) {
+      const dashSpd = TANK_SPEED * DASH_SPEED_MULT;
+      for (let sub = 0; sub < 4; sub++) {
+        st.x += dashVec[0] * dashSpd * (dt * 0.25);
+        st.y += dashVec[1] * dashSpd * (dt * 0.25);
+        resolveTankObstaclesClient(st);
+      }
+      st.ba = Math.atan2(dashVec[1], dashVec[0]);
+      return;
+    }
     const mag = Math.hypot(mx, my);
     if (mag > 1e-4) {
       const nx = mx / mag;
       const ny = my / mag;
       const scale = Math.min(1.0, mag);
-      const spd = TANK_SPEED * (hasSpeedBoost ? SPEED_BOOST_MULT : 1.0);
+      const empMult = isEmp ? 0.28 : 1.0;
+      const spd = TANK_SPEED * (hasSpeedBoost ? SPEED_BOOST_MULT : 1.0) * empMult;
       for (let sub = 0; sub < 2; sub++) {
         st.x += nx * spd * scale * (dt * 0.5);
         st.y += ny * spd * scale * (dt * 0.5);
@@ -1191,7 +1270,7 @@
       }
       const targetBa = Math.atan2(ny, nx);
       const adiff = shortestAngleDiff(st.ba, targetBa);
-      const maxStep = TANK_TURN_SPEED * dt;
+      const maxStep = TANK_TURN_SPEED * empMult * dt;
       if (Math.abs(adiff) <= maxStep) {
         st.ba = targetBa;
       } else {
@@ -2014,11 +2093,94 @@
     }
   }
 
-  // ==================== 本地 0ms 乐观开火预测（多人模式） ====================
+  function spawnEmpBlast(x, y, blastR) {
+    screenShake = Math.max(screenShake, 6.5);
+    shockwaves.push({ x, y, r: 16, maxR: blastR || 340, alpha: 0.95, color: "#67E8F9", width: 4.5 });
+    shockwaves.push({ x, y, r: 8, maxR: (blastR || 340) * 0.72, alpha: 0.85, color: "#818CF8", width: 2.8 });
+    for (let i = 0; i < 24; i++) {
+      const ang = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.18;
+      const spd = 150 + Math.random() * 240;
+      sparkStreaks.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        alpha: 1.0,
+        decay: 3.1,
+        color: i % 2 === 0 ? "#67E8F9" : "#A5B4FC",
+      });
+    }
+  }
+
+  function spawnHeExplosion(x, y, blastR) {
+    screenShake = Math.max(screenShake, 8.0);
+    addScorchCrater(x, y, 22);
+    shockwaves.push({ x, y, r: 10, maxR: blastR || 58, alpha: 0.96, color: "#F97316", width: 4.2 });
+    shockwaves.push({ x, y, r: 5, maxR: (blastR || 58) * 0.65, alpha: 0.9, color: "#FEF08A", width: 2.6 });
+    particles.push({ x, y, vx: 0, vy: 0, r: 15, grow: 30, alpha: 0.92, decay: 7.2, color: "#FFFBEB" });
+    for (let i = 0; i < 22; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 165;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 2.5 + Math.random() * 4.0,
+        grow: 0,
+        alpha: 0.96,
+        decay: 2.1,
+        color: i % 3 === 0 ? "#FEF08A" : i % 2 === 0 ? "#F97316" : "#EF4444",
+      });
+    }
+  }
+
+  function spawnDashBurst(x, y, angle, colorStr = "#38BDF8") {
+    dashGhosts.push({ x, y, ba: angle, alpha: 0.58, color: colorStr });
+    if (dashGhosts.length > 36) dashGhosts.shift();
+    shockwaves.push({ x, y, r: 8, maxR: 34, alpha: 0.78, color: colorStr, width: 2.6 });
+    for (let i = 0; i < 10; i++) {
+      const spread = angle + Math.PI + (Math.random() - 0.5) * 0.85;
+      const spd = 65 + Math.random() * 115;
+      particles.push({
+        x: x - Math.cos(angle) * 10,
+        y: y - Math.sin(angle) * 10,
+        vx: Math.cos(spread) * spd,
+        vy: Math.sin(spread) * spd,
+        r: 2.2 + Math.random() * 2.4,
+        grow: 0,
+        alpha: 0.9,
+        decay: 3.6,
+        color: i % 2 === 0 ? "#67E8F9" : "#FFFBEB",
+      });
+    }
+  }
+
+  function drawEmpArcs(c, radius, nowSec) {
+    c.save();
+    c.strokeStyle = Math.floor(nowSec * 16) % 2 === 0 ? "#67E8F9" : "#A5B4FC";
+    c.lineWidth = 1.8;
+    for (let k = 0; k < 3; k++) {
+      const base = nowSec * 5.2 + (k * Math.PI * 2) / 3;
+      c.beginPath();
+      for (let s = 0; s <= 4; s++) {
+        const a = base + s * 0.28;
+        const rr = radius + (s % 2 === 0 ? -2.5 : 3.2);
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (s === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // ==================== 本地 0ms 乐观开火与战术冲刺预测（多人模式） ====================
   function tryPredictLocalFire() {
     if (settlementState) return 0;
     const me = renderTanks.get(myId);
-    if (!me || !me.alive) return 0;
+    if (!me || !me.alive || me.emp) return 0;
 
     const nowMs = performance.now();
     if (nowMs - lastLocalFireAt < FIRE_COOLDOWN_MS) return 0;
@@ -2036,22 +2198,50 @@
     const muzzleDist = TANK_RADIUS + 8.5;
     const bx = me.x + Math.cos(ang) * muzzleDist;
     const by = me.y + Math.sin(ang) * muzzleDist;
+    const useHe = (me.he || 0) > 0 || optimisticBuffUntil.he > nowMs;
+    const bSpd = BULLET_SPEED * (useHe ? HE_SPEED_MULT : 1.0);
 
     predictedBullets.set(fid, {
       fid,
       x: bx,
       y: by,
-      vx: Math.cos(ang) * BULLET_SPEED,
-      vy: Math.sin(ang) * BULLET_SPEED,
+      vx: Math.cos(ang) * bSpd,
+      vy: Math.sin(ang) * bSpd,
       createdAt: nowMs,
       bounces: 0,
+      style: useHe ? "he" : "normal",
       colorKey: me.color || "green",
     });
 
-    me.recoil = 4.8;
+    me.recoil = useHe ? 6.2 : 4.8;
     spawnMuzzleFlash(bx, by, ang);
     playFireSound();
     return fid;
+  }
+
+  function tryPredictLocalDash() {
+    if (settlementState) return false;
+    const me = renderTanks.get(myId);
+    if (!me || !me.alive || me.emp) return false;
+    const nowMs = performance.now();
+    if (nowMs < localDashCdUntil || (me.dashCd && me.dashCd > 0.12)) return false;
+
+    const [mx, my] = getMoveVector();
+    const mag = Math.hypot(mx, my);
+    if (mag > 1e-4) {
+      localDashDirX = mx / mag;
+      localDashDirY = my / mag;
+    } else {
+      localDashDirX = Math.cos(myAimAngle);
+      localDashDirY = Math.sin(myAimAngle);
+    }
+    const dashAng = Math.atan2(localDashDirY, localDashDirX);
+    me.ba = dashAng;
+    localDashUntil = nowMs + DASH_DURATION_SEC * 1000;
+    localDashCdUntil = nowMs + DASH_COOLDOWN_SEC * 1000;
+    spawnDashBurst(me.x, me.y, dashAng, "#38BDF8");
+    playDashSound();
+    return true;
   }
 
   // ==================== 同源 WebSocket 联机通信 ====================
@@ -2070,11 +2260,15 @@
     pendingInputs.length = 0;
     predictedBullets.clear();
     consumedPowerupIds.clear();
+    dashGhosts.length = 0;
     clearBattlefieldDecals();
+    localDashUntil = 0;
+    localDashCdUntil = 0;
     optimisticBuffUntil.shield = 0;
     optimisticBuffUntil.speed = 0;
     optimisticBuffUntil.spread = 0;
     optimisticBuffUntil.laser = 0;
+    optimisticBuffUntil.he = 0;
   }
 
   function connectWebSocket() {
@@ -2226,7 +2420,7 @@
           const speedActive = Boolean(t.speed) || optimisticBuffUntil.speed > nowMs;
           for (let i = 0; i < pendingInputs.length; i++) {
             const inp = pendingInputs[i];
-            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt, speedActive);
+            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt, speedActive, Boolean(t.emp), inp.dashVec || null);
           }
         }
 
@@ -2261,6 +2455,10 @@
           existing.speed = t.speed;
           existing.laser = t.laser;
           existing.spread = t.spread;
+          existing.he = t.he;
+          existing.emp = t.emp;
+          existing.dash = t.dash;
+          existing.dashCd = t.dashCd;
           existing.errX = recon.x - existing.x;
           existing.errY = recon.y - existing.y;
           existing.tba = recon.ba;
@@ -2293,6 +2491,10 @@
           existing.speed = t.speed;
           existing.laser = t.laser;
           existing.spread = t.spread;
+          existing.he = t.he;
+          existing.emp = t.emp;
+          existing.dash = t.dash;
+          existing.dashCd = t.dashCd;
           existing.tx = t.x;
           existing.ty = t.y;
           existing.vx = t.vx || 0;
@@ -2309,6 +2511,7 @@
     const seenBullets = new Set();
     for (const b of st.bullets || []) {
       seenBullets.add(b.id);
+      const bStyle = b.he ? "he" : "normal";
       if (b.owner === myId && b.fid && predictedBullets.has(b.fid)) {
         const pb = predictedBullets.get(b.fid);
         predictedBullets.delete(b.fid);
@@ -2319,6 +2522,7 @@
           ty: b.y,
           vx: b.vx,
           vy: b.vy,
+          style: bStyle,
           owner: b.owner,
         });
         continue;
@@ -2332,6 +2536,7 @@
           ty: b.y,
           vx: b.vx,
           vy: b.vy,
+          style: bStyle,
           owner: b.owner,
         });
       } else {
@@ -2339,6 +2544,7 @@
         eb.ty = b.y;
         eb.vx = b.vx;
         eb.vy = b.vy;
+        eb.style = bStyle;
       }
     }
     for (const bid of Array.from(renderBullets.keys())) {
@@ -2351,7 +2557,7 @@
         spawnMuzzleFlash(ev.x, ev.y, ev.angle);
         playFireSound();
         const shooter = renderTanks.get(ev.owner);
-        if (shooter) shooter.recoil = 4.5;
+        if (shooter) shooter.recoil = ev.he ? 6.0 : 4.5;
       } else if (ev.type === "bounce") {
         spawnBounceSparks(ev.x, ev.y);
         playBounceSound();
@@ -2365,6 +2571,17 @@
       } else if (ev.type === "barrel_explode") {
         spawnBarrelExplosion(ev.x, ev.y, ev.r);
         playExplosionSound(true);
+      } else if (ev.type === "emp_blast") {
+        spawnEmpBlast(ev.x, ev.y, ev.r);
+        playEmpSound();
+      } else if (ev.type === "he_explode") {
+        spawnHeExplosion(ev.x, ev.y, ev.r);
+        playExplosionSound(false);
+      } else if (ev.type === "dash") {
+        if (ev.owner !== myId) {
+          spawnDashBurst(ev.x, ev.y, ev.angle, "#38BDF8");
+          playDashSound();
+        }
       } else if (ev.type === "pickup") {
         if (ev.owner !== myId) {
           spawnPickupBurst(ev.x, ev.y, ev.kind);
@@ -2418,8 +2635,9 @@
 
     const aimChanged = Math.abs(shortestAngleDiff(lastSentTa, myAimAngle)) > 0.02;
     const shouldFire = pendingFireClick || mouseDown;
+    const shouldDash = pendingDashClick;
 
-    if (!forceSend && !isMoving && stopTailFrames <= 0 && !shouldFire && !aimChanged) {
+    if (!forceSend && !isMoving && stopTailFrames <= 0 && !shouldFire && !shouldDash && !aimChanged) {
       return;
     }
 
@@ -2446,9 +2664,11 @@
       fireHeld: mouseDown,
     };
     if (fid > 0) pkt.fid = fid;
+    if (shouldDash) pkt.dash = true;
 
     sendWs(pkt);
     pendingFireClick = false;
+    pendingDashClick = false;
   }
 
   function isTypingInInput() {
@@ -2489,6 +2709,19 @@
       keys.add(code);
       e.preventDefault();
       if (!had && activeAppMode === "multiplayer") dispatchInputNow(true);
+    } else if (code === "ShiftLeft" || code === "ShiftRight") {
+      if (activeAppMode === "start") return;
+      e.preventDefault();
+      if (!e.repeat) {
+        if (activeAppMode === "campaign") {
+          campaignDashPulse = true;
+        } else if (activeAppMode === "multiplayer" && !settlementState) {
+          if (tryPredictLocalDash()) {
+            pendingDashClick = true;
+            dispatchInputNow(true);
+          }
+        }
+      }
     } else if (code === "Space") {
       if (activeAppMode === "start") return;
       e.preventDefault();
@@ -2519,6 +2752,7 @@
       keys.clear();
       mouseDown = false;
       campaignFirePulse = false;
+      campaignDashPulse = false;
       if (activeAppMode === "multiplayer") dispatchInputNow(true);
     }
   });
@@ -2535,6 +2769,26 @@
 
   canvas.addEventListener("mousedown", (e) => {
     ensureAudio();
+    if (e.button === 2) {
+      e.preventDefault();
+      if (activeAppMode === "campaign") {
+        updateMouseCoords(e);
+        campaignDashPulse = true;
+        return;
+      }
+      if (activeAppMode === "multiplayer" && !settlementState) {
+        updateMouseCoords(e);
+        const me = renderTanks.get(myId);
+        if (me) {
+          myAimAngle = Math.atan2(mouseArenaY - me.y, mouseArenaX - me.x);
+        }
+        if (tryPredictLocalDash()) {
+          pendingDashClick = true;
+          dispatchInputNow(true);
+        }
+      }
+      return;
+    }
     if (e.button === 0) {
       if (activeAppMode === "campaign") {
         updateMouseCoords(e);
@@ -3409,15 +3663,19 @@
     const vx = b.vx || 0;
     const vy = b.vy || 0;
     const ang = Math.atan2(vy, vx);
-    const r = b.radius || 4.3;
     const style = b.style || "normal";
+    const r = style === "he" ? (b.radius || 5.1) : (b.radius || 4.3);
 
     const coreCol = "#FFFBEB";
     let jacketCol = "#F59E0B";
     let tailCol = "rgba(251, 191, 36, 0.55)";
     let tailLen = 19;
 
-    if (style === "rail") {
+    if (style === "he") {
+      jacketCol = "#F97316";
+      tailCol = "rgba(239, 68, 68, 0.84)";
+      tailLen = 29;
+    } else if (style === "rail") {
       jacketCol = "#38BDF8";
       tailCol = "rgba(56, 189, 248, 0.78)";
       tailLen = 30;
@@ -3773,6 +4031,41 @@
       c.restore();
     }
 
+    // 穿甲高爆弹装填红金能量光环
+    if ((tank.he || 0) > 0 || (isMe && optimisticBuffUntil.he > nowMs)) {
+      c.beginPath();
+      c.arc(0, 0, 21.0, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(249, 115, 22, 0.85)";
+      c.lineWidth = 1.9;
+      c.stroke();
+    }
+
+    // EMP 电磁瘫痪电弧
+    if (tank.emp) {
+      drawEmpArcs(c, 21.5, nowSec);
+    }
+
+    // 战术冲刺流光残影采样与自身冷却条
+    if (tank.dash || (isMe && nowMs < localDashUntil)) {
+      if (Math.random() < 0.65) {
+        dashGhosts.push({ x: tank.x, y: tank.y, ba: tank.ba, alpha: 0.42, color: "#38BDF8" });
+        if (dashGhosts.length > 36) dashGhosts.shift();
+      }
+    }
+
+    if (isMe) {
+      const cdRemSec = Math.max((localDashCdUntil - nowMs) / 1000, Number(tank.dashCd) || 0);
+      if (cdRemSec > 0.04) {
+        const ratio = Math.max(0, Math.min(1, 1 - cdRemSec / DASH_COOLDOWN_SEC));
+        roundRectPath(c, -14, 20.5, 28, 4.2, 2.1);
+        c.fillStyle = "rgba(15, 23, 42, 0.82)";
+        c.fill();
+        roundRectPath(c, -13, 21.3, 26 * ratio, 2.6, 1.3);
+        c.fillStyle = "#38BDF8";
+        c.fill();
+      }
+    }
+
     // ---------- 4. 清晰悬浮玩家用户名铭牌 ----------
     if (isMe || !tank.isBot) {
       const label = (isMe ? (tank.name || playerName) : tank.name) || "玩家";
@@ -3807,6 +4100,24 @@
   }
 
   function stepAndDrawParticles(c, dt) {
+    // 0. 战术冲刺全息残影
+    for (let i = dashGhosts.length - 1; i >= 0; i--) {
+      const dg = dashGhosts[i];
+      dg.alpha -= 2.8 * dt;
+      if (dg.alpha <= 0) {
+        dashGhosts.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = Math.max(0, dg.alpha);
+      c.translate(dg.x, dg.y);
+      c.rotate(dg.ba);
+      roundRectPath(c, -15.5, -11.5, 31, 23, 4.5);
+      c.fillStyle = dg.color || "#38BDF8";
+      c.fill();
+      c.restore();
+    }
+
     // 1. 炮口方向性烈焰闪光
     for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
       const mf = muzzleFlashes[i];
@@ -3939,11 +4250,17 @@
       spawnShieldBreak,
       spawnBarrelExplosion,
       spawnTankExplosion,
+      spawnEmpBlast,
+      spawnHeExplosion,
+      spawnDashBurst,
+      drawEmpArcs,
       spawnShockwave,
       playFireSound,
       playBounceSound,
       playPickupSound,
       playExplosionSound,
+      playEmpSound,
+      playDashSound,
       playResultFanfare,
       showToast: showCopyToast,
       getMoveVector: getRawMoveVector,
@@ -3952,6 +4269,11 @@
         const fired = campaignFirePulse || mouseDown;
         campaignFirePulse = false;
         return fired;
+      },
+      consumeDashIntent() {
+        const dashed = campaignDashPulse;
+        campaignDashPulse = false;
+        return dashed;
       },
       ensureCampaignModeActive(stageNum) {
         if (activeAppMode !== "campaign") {
@@ -4038,7 +4360,8 @@
       if (me && me.alive && !settlementState) {
         const [mx, my] = getMoveVector();
         const speedActive = hasEffectiveBuff(me, true, "speed", now);
-        stepTankPhysicsClient(me, mx, my, dt, speedActive);
+        const activeDashVec = now < localDashUntil ? [localDashDirX, localDashDirY] : null;
+        stepTankPhysicsClient(me, mx, my, dt, speedActive, Boolean(me.emp), activeDashVec);
 
         for (const other of renderTanks.values()) {
           if (other.id === myId || !other.alive) continue;
@@ -4061,16 +4384,23 @@
           if (Math.hypot(me.x - pu.x, me.y - pu.y) <= pickupRange) {
             consumedPowerupIds.set(pu.id, now);
             powerups.splice(i, 1);
-            optimisticBuffUntil[pu.kind] = now + 650;
-            spawnPickupBurst(pu.x, pu.y, pu.kind);
-            playPickupSound();
+            if (optimisticBuffUntil[pu.kind] !== undefined) {
+              optimisticBuffUntil[pu.kind] = now + 650;
+            }
+            if (pu.kind === "emp") {
+              spawnEmpBlast(pu.x, pu.y, 340);
+              playEmpSound();
+            } else {
+              spawnPickupBurst(pu.x, pu.y, pu.kind);
+              playPickupSound();
+            }
             const meta = POWERUP_META[pu.kind];
             if (meta && meta.toast) showCopyToast(meta.toast);
           }
         }
 
-        if (mx !== 0 || my !== 0 || pendingInputs.length > 0) {
-          pendingInputs.push({ seq: inputSeq + 1, mx, my, dt });
+        if (mx !== 0 || my !== 0 || activeDashVec || pendingInputs.length > 0) {
+          pendingInputs.push({ seq: inputSeq + 1, mx, my, dt, dashVec: activeDashVec });
           if (pendingInputs.length > 90) pendingInputs.shift();
         }
 

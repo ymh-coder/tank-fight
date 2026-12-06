@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bgHe" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FDBA74"/>
+      <stop offset="52%" stop-color="#DC2626"/>
+      <stop offset="100%" stop-color="#450A0A"/>
+    </radialGradient>
+    <linearGradient id="shellGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#B91C1C"/>
+    </linearGradient>
+  </defs>
+  <!-- 外置战术金属底座 -->
+  <circle cx="32" cy="32" r="29" fill="url(#bgHe)" stroke="#181818" stroke-width="3.2"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.5"/>
+  <!-- 破片爆轰星芒背光 -->
+  <path d="M32 11 L36 21 L47 16 L41 26 L52 31 L41 36 L46 46 L35 42 L31 52 L27 42 L17 46 L22 36 L12 31 L22 26 L17 16 L28 21 Z"
+        fill="rgba(254,240,138,0.28)" stroke="#FDE047" stroke-width="1.3" stroke-linejoin="round"/>
+  <!-- 斜向重型穿甲高爆弹头主体 -->
+  <g transform="translate(32 32) rotate(-42)">
+    <rect x="-15" y="-5.8" width="21" height="11.6" rx="2.2" fill="url(#shellGrad)" stroke="#18181B" stroke-width="2.4"/>
+    <path d="M6 -5.8 C13.5 -5.6 18.5 -2.4 20.5 0 C18.5 2.4 13.5 5.6 6 5.8 Z"
+          fill="#FEF9C3" stroke="#18181B" stroke-width="2.4" stroke-linejoin="round"/>
+    <!-- 穿甲弹黄金定心箍环与尾翼 -->
+    <rect x="0.5" y="-5.2" width="3.4" height="10.4" fill="#FACC15"/>
+    <path d="M-15 -5.8 L-19.5 -9.2 V9.2 L-15 5.8 Z" fill="#334155" stroke="#18181B" stroke-width="2"/>
+  </g>
+</svg>

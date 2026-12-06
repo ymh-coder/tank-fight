@@ -20,7 +20,11 @@
   const BASE_BULLET_SPEED = 325.0;
   const STORAGE_KEY = "tank_fight_campaign_v1";
 
-  const POWERUP_TYPES = ["shield", "speed", "spread", "laser"];
+  const POWERUP_TYPES = ["shield", "speed", "spread", "laser", "emp", "he"];
+  const DASH_DURATION_SEC = 0.18;
+  const DASH_SPEED_MULT = 2.85;
+  const EMP_BLAST_RADIUS = 360.0;
+  const HE_BLAST_RADIUS = 64.0;
 
   // ==================== 预加载威慑级 Boss 双层矢量贴图素材 ====================
   const BOSS_SPRITE_KEYS = ["crusher", "arachnid", "railgun", "emperor"];
@@ -1506,6 +1510,11 @@
       speedUntil: 0,
       laserUntil: 0,
       spreadShots: 0,
+      heShots: 0,
+      dashUntil: 0,
+      dashCdUntil: 0,
+      dashDirX: 1,
+      dashDirY: 0,
       lastFireAt: -999,
       invulnUntil: 0,
       recoil: 0,
@@ -1647,20 +1656,24 @@
     if (nowSec - player.lastFireAt < wTier.cooldown) return;
 
     player.lastFireAt = nowSec;
-    player.recoil = 5.0;
+    const useHe = player.heShots > 0;
+    if (useHe) player.heShots--;
+    player.recoil = useHe ? 6.4 : 5.0;
 
     const baseAng = player.ta;
-    const spd = BASE_BULLET_SPEED * wTier.bulletSpeedMult;
+    const spd = BASE_BULLET_SPEED * wTier.bulletSpeedMult * (useHe ? 1.28 : 1.0);
+    const shotDmg = wTier.dmg * (useHe ? 1.85 : 1.0);
     const bounces = 6 + wTier.extraBounce;
     const wLv = saveData.weaponLv;
-    const style = wLv >= 5 ? "rail" : "normal";
+    const style = useHe ? "he" : wLv >= 5 ? "rail" : "normal";
+    const bRad = useHe ? 5.2 : 4.2;
     const muzzleDist = TANK_RADIUS + 10.0;
 
     if (wLv <= 2) {
       const angles = player.spreadShots > 0 ? [baseAng, baseAng - 0.19, baseAng + 0.19] : [baseAng];
       if (player.spreadShots > 0) player.spreadShots--;
       for (const ang of angles) {
-        fireBullet("player", player.x + Math.cos(ang) * muzzleDist, player.y + Math.sin(ang) * muzzleDist, ang, spd, wTier.dmg, bounces, style);
+        fireBullet("player", player.x + Math.cos(ang) * muzzleDist, player.y + Math.sin(ang) * muzzleDist, ang, spd, shotDmg, bounces, style, bRad);
       }
     } else if (wLv === 3) {
       // 双联并列双弹道
@@ -1668,12 +1681,12 @@
       const perpY = Math.cos(baseAng) * 4.2;
       const bx = player.x + Math.cos(baseAng) * muzzleDist;
       const by = player.y + Math.sin(baseAng) * muzzleDist;
-      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, wTier.dmg, bounces, style);
-      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, wTier.dmg, bounces, style);
+      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, shotDmg, bounces, style, bRad);
+      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, shotDmg, bounces, style, bRad);
       if (player.spreadShots > 0) {
         player.spreadShots--;
-        fireBullet("player", bx, by, baseAng - 0.22, spd, wTier.dmg, bounces, style);
-        fireBullet("player", bx, by, baseAng + 0.22, spd, wTier.dmg, bounces, style);
+        fireBullet("player", bx, by, baseAng - 0.22, spd, shotDmg, bounces, style, bRad);
+        fireBullet("player", bx, by, baseAng + 0.22, spd, shotDmg, bounces, style, bRad);
       }
     } else if (wLv === 4) {
       // 双联主弹 + 交替斜向高爆副弹
@@ -1681,28 +1694,30 @@
       const perpY = Math.cos(baseAng) * 4.5;
       const bx = player.x + Math.cos(baseAng) * muzzleDist;
       const by = player.y + Math.sin(baseAng) * muzzleDist;
-      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, wTier.dmg, bounces, style);
-      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, wTier.dmg, bounces, style);
+      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, shotDmg, bounces, style, bRad);
+      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, shotDmg, bounces, style, bRad);
       const sideSign = (entitySeq % 2 === 0 ? 1 : -1) * 0.13;
-      fireBullet("player", bx, by, baseAng + sideSign, spd * 0.96, wTier.dmg, bounces, style);
+      fireBullet("player", bx, by, baseAng + sideSign, spd * 0.96, shotDmg, bounces, style, bRad);
       if (player.spreadShots > 0) {
         player.spreadShots--;
-        fireBullet("player", bx, by, baseAng - 0.24, spd, wTier.dmg, bounces, style);
-        fireBullet("player", bx, by, baseAng + 0.24, spd, wTier.dmg, bounces, style);
+        fireBullet("player", bx, by, baseAng - 0.24, spd, shotDmg, bounces, style, bRad);
+        fireBullet("player", bx, by, baseAng + 0.24, spd, shotDmg, bounces, style, bRad);
       }
     } else {
       // Lv.5 天启三联超导轨道弹幕
       const bx = player.x + Math.cos(baseAng) * (muzzleDist + 4);
       const by = player.y + Math.sin(baseAng) * (muzzleDist + 4);
-      fireBullet("player", bx, by, baseAng, spd, wTier.dmg, bounces, "rail", 5.0);
-      fireBullet("player", bx, by, baseAng - 0.09, spd * 0.97, wTier.dmg * 0.95, bounces, "rail", 4.5);
-      fireBullet("player", bx, by, baseAng + 0.09, spd * 0.97, wTier.dmg * 0.95, bounces, "rail", 4.5);
+      const topStyle = useHe ? "he" : "rail";
+      fireBullet("player", bx, by, baseAng, spd, shotDmg, bounces, topStyle, useHe ? 5.4 : 5.0);
+      fireBullet("player", bx, by, baseAng - 0.09, spd * 0.97, shotDmg * 0.95, bounces, topStyle, useHe ? 5.0 : 4.5);
+      fireBullet("player", bx, by, baseAng + 0.09, spd * 0.97, shotDmg * 0.95, bounces, topStyle, useHe ? 5.0 : 4.5);
       if (player.spreadShots > 0) {
         player.spreadShots--;
-        fireBullet("player", bx, by, baseAng - 0.24, spd, wTier.dmg, bounces, "rail", 4.5);
-        fireBullet("player", bx, by, baseAng + 0.24, spd, wTier.dmg, bounces, "rail", 4.5);
+        fireBullet("player", bx, by, baseAng - 0.24, spd, shotDmg, bounces, topStyle, 4.5);
+        fireBullet("player", bx, by, baseAng + 0.24, spd, shotDmg, bounces, topStyle, 4.5);
       }
     }
+    if (useHe) renderCampaignBottomHud();
 
     if (hooks) {
       hooks.spawnMuzzleFlash(
@@ -1728,6 +1743,10 @@
 
     if (boss.aegisTimer > 0) {
       boss.aegisTimer = Math.max(0, boss.aegisTimer - dt);
+    }
+    if (boss.empTimer && boss.empTimer > 0) {
+      boss.empTimer = Math.max(0, boss.empTimer - dt);
+      dt *= 0.42;
     }
 
     const dxToP = player.x - boss.x;
@@ -1978,21 +1997,29 @@
       my = wdy / wd;
     }
 
-    e.x += mx * e.speed * dt;
-    e.y += my * e.speed * dt;
+    const isEmpStunned = e.empTimer && e.empTimer > 0;
+    if (isEmpStunned) {
+      e.empTimer = Math.max(0, e.empTimer - dt);
+    }
+    const empSpdMult = isEmpStunned ? 0.22 : 1.0;
+
+    e.x += mx * e.speed * empSpdMult * dt;
+    e.y += my * e.speed * empSpdMult * dt;
     resolveUnitObstacles(e, false, false);
 
     if (Math.hypot(mx, my) > 0.05) {
       const targetBa = Math.atan2(my, mx);
       const bDiff = shortestAngleDiff(e.ba, targetBa);
-      e.ba += Math.sign(bDiff) * Math.min(Math.abs(bDiff), 8.5 * dt);
+      e.ba += Math.sign(bDiff) * Math.min(Math.abs(bDiff), 8.5 * empSpdMult * dt);
     }
 
     const tDiff = shortestAngleDiff(e.ta, angleToP);
-    e.ta += Math.sign(tDiff) * Math.min(Math.abs(tDiff), 6.8 * dt);
+    e.ta += Math.sign(tDiff) * Math.min(Math.abs(tDiff), 6.8 * empSpdMult * dt);
 
-    e.fireCooldown -= dt;
-    if (canSee && Math.abs(tDiff) < 0.24 && e.fireCooldown <= 0) {
+    if (!isEmpStunned) {
+      e.fireCooldown -= dt;
+    }
+    if (!isEmpStunned && canSee && Math.abs(tDiff) < 0.24 && e.fireCooldown <= 0) {
       const mDist = e.radius + 9;
       if (hasLineOfSight(e.x, e.y, e.x + Math.cos(e.ta) * 44, e.y + Math.sin(e.ta) * 44)) {
         if (e.spread === 3) {
@@ -2190,7 +2217,40 @@
     player.isMoving = mag > 1e-4;
     player.speedActive = nowSec < player.speedUntil;
 
-    if (player.isMoving) {
+    if (hooks) {
+      const [aimX, aimY] = hooks.getMouseArena();
+      player.ta = Math.atan2(aimY - player.y, aimX - player.x);
+      if (hooks.consumeDashIntent && hooks.consumeDashIntent()) {
+        if (nowSec >= player.dashCdUntil) {
+          const dashCd = Math.max(2.2, 3.5 - (saveData.buffLv - 1) * 0.28);
+          if (mag > 1e-4) {
+            player.dashDirX = mx / mag;
+            player.dashDirY = my / mag;
+          } else {
+            player.dashDirX = Math.cos(player.ta);
+            player.dashDirY = Math.sin(player.ta);
+          }
+          player.ba = Math.atan2(player.dashDirY, player.dashDirX);
+          player.dashUntil = nowSec + DASH_DURATION_SEC;
+          player.dashCdUntil = nowSec + dashCd;
+          player.invulnUntil = Math.max(player.invulnUntil, nowSec + 0.22);
+          if (hooks.spawnDashBurst) hooks.spawnDashBurst(player.x, player.y, player.ba, "#38BDF8");
+          if (hooks.playDashSound) hooks.playDashSound();
+        }
+      }
+    }
+
+    if (nowSec < player.dashUntil) {
+      const dashSpd = BASE_TANK_SPEED * hTier.speedMult * DASH_SPEED_MULT;
+      for (let s = 0; s < 4; s++) {
+        player.x += player.dashDirX * dashSpd * (dt * 0.25);
+        player.y += player.dashDirY * dashSpd * (dt * 0.25);
+        resolveUnitObstacles(player, true, saveData.hullLv >= 3);
+      }
+      if (hooks && hooks.spawnDashBurst && Math.random() < 0.45) {
+        hooks.spawnDashBurst(player.x, player.y, player.ba, "#38BDF8");
+      }
+    } else if (player.isMoving) {
       const nx = mx / mag;
       const ny = my / mag;
       const spd = BASE_TANK_SPEED * hTier.speedMult * (player.speedActive ? SPEED_BOOST_MULT : 1.0);
@@ -2204,12 +2264,8 @@
       player.ba += Math.sign(adiff) * Math.min(Math.abs(adiff), TANK_TURN_SPEED * dt);
     }
 
-    if (hooks) {
-      const [aimX, aimY] = hooks.getMouseArena();
-      player.ta = Math.atan2(aimY - player.y, aimX - player.x);
-      if (hooks.consumeFireIntent()) {
-        tryPlayerFire(nowSec);
-      }
+    if (hooks && hooks.consumeFireIntent()) {
+      tryPlayerFire(nowSec);
     }
 
     if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - 24 * dt);
@@ -2269,11 +2325,34 @@
           player.spreadShots += 4;
         } else if (pu.kind === "laser") {
           player.laserUntil = nowSec + 9.5 * durMult;
+        } else if (pu.kind === "he") {
+          player.heShots += 4;
+          if (hooks) hooks.showToast("💥 装填穿甲高爆弹 ×4！贯穿木箱并触发范围破片爆轰");
+        } else if (pu.kind === "emp") {
+          const empRad = EMP_BLAST_RADIUS * (1 + (saveData.buffLv - 1) * 0.08);
+          for (let bi = bullets.length - 1; bi >= 0; bi--) {
+            if (bullets[bi].ownerType === "enemy" && Math.hypot(bullets[bi].x - pu.x, bullets[bi].y - pu.y) <= empRad) {
+              bullets.splice(bi, 1);
+            }
+          }
+          for (const en of [...enemies]) {
+            if (Math.hypot(en.x - pu.x, en.y - pu.y) <= empRad) {
+              en.shields = 0;
+              if (en.aegisTimer) en.aegisTimer = 0;
+              en.empTimer = (en.isBoss ? 2.0 : 2.8) * durMult;
+              damageEnemy(en, 1.2);
+            }
+          }
+          if (hooks) {
+            if (hooks.spawnEmpBlast) hooks.spawnEmpBlast(pu.x, pu.y, empRad);
+            if (hooks.playEmpSound) hooks.playEmpSound();
+            hooks.showToast("⚡ 释放电磁脉冲！范围内敌军护盾瓦解并瘫痪火控");
+          }
         }
         if (bTier.healOnPickup && player.hp < player.maxHp) {
           player.hp = Math.min(player.maxHp, player.hp + 1);
         }
-        if (hooks) {
+        if (pu.kind !== "emp" && hooks) {
           hooks.spawnPickupBurst(pu.x, pu.y, pu.kind);
           hooks.playPickupSound();
         }
@@ -2359,10 +2438,16 @@
         }
         if (removed) break;
 
-        // 击中木箱
+        // 击中木箱（穿甲高爆弹一击碎箱并贯穿继续飞行）
         for (let ci = crates.length - 1; ci >= 0; ci--) {
           const cr = crates[ci];
           if (resolveCircleAABB(b.x, b.y, b.radius, cr.x - CRATE_HALF, cr.y - CRATE_HALF, cr.x + CRATE_HALF, cr.y + CRATE_HALF)) {
+            if (b.style === "he") {
+              crates.splice(ci, 1);
+              if (hooks) hooks.spawnCrateBreak(cr.x, cr.y);
+              if (Math.random() < 0.45) spawnPowerup(cr.x, cr.y);
+              continue;
+            }
             removed = true;
             cr.hp -= b.dmg >= 1.35 ? 2 : 1;
             if (cr.hp <= 0) {
@@ -2387,12 +2472,27 @@
         }
         if (removed || stageSettled) break;
 
-        // 击中敌坦或玩家（单人闯关玩家炮弹不误伤自己，体验更爽快）
+        // 击中敌坦或玩家（单人闯关玩家炮弹不误伤自己，穿甲高爆弹附带范围破片溅射）
         if (b.ownerType === "player") {
           for (const en of [...enemies]) {
             if (Math.hypot(b.x - en.x, b.y - en.y) <= en.radius + b.radius) {
               removed = true;
               damageEnemy(en, b.dmg);
+              if (b.style === "he") {
+                if (hooks && hooks.spawnHeExplosion) hooks.spawnHeExplosion(b.x, b.y, HE_BLAST_RADIUS);
+                if (hooks && hooks.playExplosionSound) hooks.playExplosionSound(false);
+                for (let cidx = crates.length - 1; cidx >= 0; cidx--) {
+                  if (Math.hypot(crates[cidx].x - b.x, crates[cidx].y - b.y) <= HE_BLAST_RADIUS + 12) {
+                    const [broken] = crates.splice(cidx, 1);
+                    if (hooks && broken) hooks.spawnCrateBreak(broken.x, broken.y);
+                  }
+                }
+                for (const otherEn of [...enemies]) {
+                  if (otherEn !== en && otherEn.hp > 0 && Math.hypot(otherEn.x - b.x, otherEn.y - b.y) <= HE_BLAST_RADIUS + otherEn.radius * 0.4) {
+                    damageEnemy(otherEn, b.dmg * 0.65);
+                  }
+                }
+              }
               break;
             }
           }
@@ -2616,6 +2716,9 @@
       c.stroke();
       c.restore();
     }
+    if (e.empTimer && e.empTimer > 0 && hooks && hooks.drawEmpArcs) {
+      hooks.drawEmpArcs(c, 22, nowSec);
+    }
     c.restore();
 
     // 敌坦头顶精致装甲血条
@@ -2747,6 +2850,9 @@
       c.stroke();
       c.restore();
     }
+    if (boss.empTimer && boss.empTimer > 0 && hooks && hooks.drawEmpArcs) {
+      hooks.drawEmpArcs(c, boss.radius + 8, nowSec);
+    }
 
     c.restore();
   }
@@ -2830,6 +2936,19 @@
       } else {
         drawEvolvedPlayerTank(ctx, player, saveData, nowSec, true);
       }
+      const dashCdTotal = Math.max(2.2, 3.5 - (saveData.buffLv - 1) * 0.28);
+      const dashRem = player.dashCdUntil - nowSec;
+      if (dashRem > 0.04) {
+        const ratio = Math.max(0, Math.min(1, 1 - dashRem / dashCdTotal));
+        ctx.save();
+        roundRectPath(ctx, player.x - 15, player.y + 21, 30, 4.4, 2.2);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fill();
+        roundRectPath(ctx, player.x - 14, player.y + 21.9, 28 * ratio, 2.6, 1.3);
+        ctx.fillStyle = "#38BDF8";
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     for (const en of enemies) {
@@ -2912,13 +3031,14 @@
     }
 
     const remaining = enemies.length + spawnQueue.length;
+    const heBadge = player.heShots > 0 ? ` · <strong style="color:#fb923c">💥 高爆弹×${player.heShots}</strong>` : "";
     sb.innerHTML = `
       <div class="camp-hud-strip">
-        <span>战车装甲 <span class="hp-hearts">${hpHtml}</span> (${player.hp}/${player.maxHp}${player.shields > 0 ? ` +${player.shields}盾` : ""})</span>
+        <span>战车装甲 <span class="hp-hearts">${hpHtml}</span> (${player.hp}/${player.maxHp}${player.shields > 0 ? ` +${player.shields}盾` : ""})${heBadge}</span>
         <span>·</span>
         <span>剩余敌军：<strong style="color:#f87171">${remaining}</strong></span>
         <span>·</span>
-        <span>当前进化：武器 Lv.${saveData.weaponLv} / 装甲 Lv.${saveData.hullLv} / 核心 Lv.${saveData.buffLv}</span>
+        <span>进化：武器 Lv.${saveData.weaponLv} / 装甲 Lv.${saveData.hullLv} / 核心 Lv.${saveData.buffLv} · <strong style="color:#38bdf8">右键/Shift 冲刺</strong></span>
       </div>
     `;
   }

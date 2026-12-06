@@ -46,6 +46,16 @@ TANK_SPEED = 178.0
 SPEED_BOOST_MULT = 1.38         # 涡轮加速道具倍率
 TANK_TURN_SPEED = 11.0
 
+DASH_DURATION = 0.18            # 主动战术冲刺持续时间 (s)
+DASH_COOLDOWN = 3.5             # 主动战术冲刺冷却时间 (s)
+DASH_SPEED_MULT = 2.85          # 主动战术冲刺爆发倍率
+DASH_IFRAME_DURATION = 0.14     # 冲刺初段机动擦弹偏转帧 (s)
+
+EMP_BLAST_RADIUS = 340.0        # 电磁脉冲 EMP 震荡半径
+EMP_DURATION = 2.4              # 电磁脉冲瘫痪开火与减速时长 (s)
+HE_BLAST_RADIUS = 64.0          # 穿甲高爆弹破片溅射半径
+HE_SPEED_MULT = 1.32            # 穿甲高爆弹初速倍率
+
 CRATE_HALF = 22.0               # 可破坏木箱半边长 (44x44)
 BARREL_RADIUS = 13.5            # 爆炸油桶半径
 BARREL_BLAST_RADIUS = 118.0     # 油桶爆炸伤害半径
@@ -61,7 +71,7 @@ FIRE_COOLDOWN = 0.24
 ROUND_END_DELAY = 0.85
 
 FFA_COLORS = ["green", "gray", "blue", "orange", "purple"]
-POWERUP_TYPES = ["shield", "speed", "spread", "laser"]
+POWERUP_TYPES = ["shield", "speed", "spread", "laser", "emp", "he"]
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -245,11 +255,18 @@ class PlayerTank:
         self.alive = True
         self.last_fire_time = -999.0
 
-        # 战术道具 Buff 状态
+        # 战术道具与主动技能状态
         self.shield = False
         self.speed_until = 0.0
         self.laser_until = 0.0
         self.spread_shots = 0
+        self.he_shots = 0
+        self.emp_until = 0.0
+        self.dash_until = 0.0
+        self.dash_iframe_until = 0.0
+        self.dash_cd_until = 0.0
+        self.dash_dir_x = 1.0
+        self.dash_dir_y = 0.0
 
         # 客户端输入与预测对齐序列号
         self.move_x = 0.0
@@ -258,6 +275,7 @@ class PlayerTank:
         self.pending_fid = 0
         self.fire_requested = False
         self.fire_held = False
+        self.dash_requested = False
 
         self.is_remote_cloud = False
         self.last_remote_seen = time.monotonic()
@@ -273,21 +291,29 @@ class PlayerTank:
         self.speed_until = 0.0
         self.laser_until = 0.0
         self.spread_shots = 0
+        self.he_shots = 0
+        self.emp_until = 0.0
+        self.dash_until = 0.0
+        self.dash_iframe_until = 0.0
+        self.dash_cd_until = 0.0
+        self.dash_requested = False
 
 
 class Bullet:
     _next_id = 1
 
-    def __init__(self, owner_id, owner_team, x, y, angle, fid=0):
+    def __init__(self, owner_id, owner_team, x, y, angle, fid=0, is_he=False):
         self.id = Bullet._next_id
         Bullet._next_id += 1
         self.owner_id = owner_id
         self.owner_team = owner_team
         self.fid = fid
+        self.is_he = bool(is_he)
         self.x = x
         self.y = y
-        self.vx = math.cos(angle) * BULLET_SPEED
-        self.vy = math.sin(angle) * BULLET_SPEED
+        spd = BULLET_SPEED * (HE_SPEED_MULT if self.is_he else 1.0)
+        self.vx = math.cos(angle) * spd
+        self.vy = math.sin(angle) * spd
         self.created_at = time.monotonic()
         self.bounces = 0
         self.alive = True
@@ -849,6 +875,86 @@ class GameRoom:
             if math.hypot(ob["x"] - bx, ob["y"] - by) <= BARREL_BLAST_RADIUS + 12.0:
                 self._trigger_barrel_explosion(other_id, attacker_id)
 
+    def _trigger_emp_pulse(self, owner, px, py, now):
+        """释放电磁脉冲震荡波：清除范围内敌方飞行弹幕、击碎护盾并瘫痪敌坦火控与机动"""
+        self.events.append({
+            "type": "emp_blast",
+            "x": round(px, 1),
+            "y": round(py, 1),
+            "r": EMP_BLAST_RADIUS,
+            "owner": owner.id,
+        })
+        for b in self.bullets:
+            if not b.alive or b.owner_id == owner.id:
+                continue
+            if self.mode == "team" and b.owner_team == owner.team:
+                continue
+            if math.hypot(b.x - px, b.y - py) <= EMP_BLAST_RADIUS:
+                b.alive = False
+                self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
+
+        for t in self.players.values():
+            if not t.alive or t.id == owner.id:
+                continue
+            if self.mode == "team" and t.team == owner.team:
+                continue
+            if math.hypot(t.x - px, t.y - py) <= EMP_BLAST_RADIUS:
+                if t.shield:
+                    t.shield = False
+                    self.events.append({"type": "shield_break", "x": round(t.x, 1), "y": round(t.y, 1)})
+                t.emp_until = max(t.emp_until, now + EMP_DURATION)
+
+    def _trigger_he_explosion(self, bx, by, attacker_id, attacker_team, direct_target=None):
+        """穿甲高爆弹爆轰：范围摧毁木箱、引爆红油桶并对溅射圈内敌坦造成破片杀伤"""
+        self.events.append({
+            "type": "he_explode",
+            "x": round(bx, 1),
+            "y": round(by, 1),
+            "r": HE_BLAST_RADIUS,
+        })
+        for cid, cr in list(self.crates.items()):
+            if math.hypot(cr["x"] - bx, cr["y"] - by) <= HE_BLAST_RADIUS + 12.0:
+                self.crates.pop(cid, None)
+                self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
+
+        for bid_bar, bar in list(self.barrels.items()):
+            if math.hypot(bar["x"] - bx, bar["y"] - by) <= HE_BLAST_RADIUS + 10.0:
+                self._trigger_barrel_explosion(bid_bar, attacker_id)
+
+        for t in list(self.players.values()):
+            if not t.alive or t is direct_target:
+                continue
+            if t.id == attacker_id:
+                continue
+            if self.mode == "team" and t.team == attacker_team:
+                continue
+            if math.hypot(t.x - bx, t.y - by) <= HE_BLAST_RADIUS + TANK_RADIUS * 0.5:
+                self._damage_tank(t, attacker_id)
+
+    def _try_dash(self, tank, now):
+        """主动战术氮气冲刺：沿移动方向（静止时沿炮口朝向）短距爆发位移并获得初段擦弹偏转帧"""
+        if now < tank.dash_cd_until or now < tank.emp_until:
+            return False
+        mag = math.hypot(tank.move_x, tank.move_y)
+        if mag > 1e-4:
+            dx, dy = tank.move_x / mag, tank.move_y / mag
+        else:
+            dx, dy = math.cos(tank.turret_angle), math.sin(tank.turret_angle)
+        tank.dash_dir_x = dx
+        tank.dash_dir_y = dy
+        tank.body_angle = math.atan2(dy, dx)
+        tank.dash_until = now + DASH_DURATION
+        tank.dash_iframe_until = now + DASH_IFRAME_DURATION
+        tank.dash_cd_until = now + DASH_COOLDOWN
+        self.events.append({
+            "type": "dash",
+            "x": round(tank.x, 1),
+            "y": round(tank.y, 1),
+            "angle": round(tank.body_angle, 3),
+            "owner": tank.id,
+        })
+        return True
+
     # ==================== 物理帧步进 ====================
     def step(self, dt):
         if self.settlement is not None:
@@ -862,7 +968,7 @@ class GameRoom:
         # 定时刷新战场道具
         if now >= self.next_powerup_at:
             self._spawn_random_powerup()
-            self.next_powerup_at = now + random.uniform(6.0, 9.0)
+            self.next_powerup_at = now + random.uniform(5.5, 8.5)
 
         alive_tanks = [p for p in self.players.values() if p.alive]
 
@@ -870,26 +976,38 @@ class GameRoom:
             if p.is_bot:
                 self.update_ai(p, now, dt)
 
+            if p.dash_requested:
+                p.dash_requested = False
+                self._try_dash(p, now)
+
             prev_x, prev_y = p.x, p.y
-            mx, my = p.move_x, p.move_y
-            mag = math.hypot(mx, my)
-            cur_speed = TANK_SPEED * (SPEED_BOOST_MULT if now < p.speed_until else 1.0)
-
-            if mag > 1e-4:
-                nx, ny = mx / mag, my / mag
-                speed_scale = min(1.0, mag)
-                for _ in range(2):
-                    p.x += nx * cur_speed * speed_scale * (dt * 0.5)
-                    p.y += ny * cur_speed * speed_scale * (dt * 0.5)
+            if now < p.dash_until:
+                dash_spd = TANK_SPEED * DASH_SPEED_MULT
+                for _ in range(4):
+                    p.x += p.dash_dir_x * dash_spd * (dt * 0.25)
+                    p.y += p.dash_dir_y * dash_spd * (dt * 0.25)
                     self._resolve_tank_obstacles(p)
+            else:
+                mx, my = p.move_x, p.move_y
+                mag = math.hypot(mx, my)
+                emp_mult = 0.28 if now < p.emp_until else 1.0
+                cur_speed = TANK_SPEED * (SPEED_BOOST_MULT if now < p.speed_until else 1.0) * emp_mult
 
-                target_body = math.atan2(ny, nx)
-                adiff = shortest_angle_diff(p.body_angle, target_body)
-                max_step = TANK_TURN_SPEED * dt
-                if abs(adiff) <= max_step:
-                    p.body_angle = target_body
-                else:
-                    p.body_angle += math.copysign(max_step, adiff)
+                if mag > 1e-4:
+                    nx, ny = mx / mag, my / mag
+                    speed_scale = min(1.0, mag)
+                    for _ in range(2):
+                        p.x += nx * cur_speed * speed_scale * (dt * 0.5)
+                        p.y += ny * cur_speed * speed_scale * (dt * 0.5)
+                        self._resolve_tank_obstacles(p)
+
+                    target_body = math.atan2(ny, nx)
+                    adiff = shortest_angle_diff(p.body_angle, target_body)
+                    max_step = TANK_TURN_SPEED * emp_mult * dt
+                    if abs(adiff) <= max_step:
+                        p.body_angle = target_body
+                    else:
+                        p.body_angle += math.copysign(max_step, adiff)
 
             if dt > 1e-5:
                 p.vx = (p.x - prev_x) / dt
@@ -911,6 +1029,10 @@ class GameRoom:
                         p.spread_shots = 3
                     elif kind == "laser":
                         p.laser_until = now + 9.0
+                    elif kind == "emp":
+                        self._trigger_emp_pulse(p, pu["x"], pu["y"], now)
+                    elif kind == "he":
+                        p.he_shots = 3
                     self.events.append({
                         "type": "pickup",
                         "x": pu["x"],
@@ -994,12 +1116,14 @@ class GameRoom:
                             self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
                             if b.bounces > BULLET_MAX_BOUNCES:
                                 b.alive = False
+                                if b.is_he:
+                                    self._trigger_he_explosion(b.x, b.y, b.owner_id, b.owner_team)
                                 break
 
                 if not b.alive:
                     break
 
-                # 2. 击中可破坏木箱
+                # 2. 击中可破坏木箱（穿甲高爆弹一击贯穿木箱继续飞行）
                 for cid, cr in list(self.crates.items()):
                     hit_c, _, _, _, _ = resolve_circle_aabb(
                         b.x, b.y, BULLET_RADIUS,
@@ -1007,6 +1131,12 @@ class GameRoom:
                         cr["x"] + CRATE_HALF, cr["y"] + CRATE_HALF,
                     )
                     if hit_c:
+                        if b.is_he:
+                            self.crates.pop(cid, None)
+                            self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
+                            if random.random() < 0.42:
+                                self._spawn_random_powerup(cr["x"], cr["y"])
+                            continue
                         b.alive = False
                         cr["hp"] -= 1
                         if cr["hp"] <= 0:
@@ -1031,7 +1161,7 @@ class GameRoom:
                 if not b.alive:
                     break
 
-                # 4. 击中坦克
+                # 4. 击中坦克（主动冲刺初段可偏转普通弹丸）
                 for target in self.players.values():
                     if not target.alive:
                         continue
@@ -1042,8 +1172,14 @@ class GameRoom:
                         continue
 
                     if math.hypot(target.x - b.x, target.y - b.y) <= (TANK_RADIUS + BULLET_RADIUS - 1.0):
+                        if now < target.dash_iframe_until and not b.is_he:
+                            b.alive = False
+                            self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
+                            break
                         b.alive = False
                         self._damage_tank(target, b.owner_id)
+                        if b.is_he:
+                            self._trigger_he_explosion(b.x, b.y, b.owner_id, b.owner_team, direct_target=target)
                         break
 
         self.bullets = [b for b in self.bullets if b.alive]
@@ -1103,6 +1239,9 @@ class GameRoom:
                 tx, ty = tank.x, tank.y
 
     def _try_fire(self, tank, now):
+        if now < tank.emp_until:
+            tank.pending_fid = 0
+            return
         if now - tank.last_fire_time < FIRE_COOLDOWN:
             return
         max_allowed = MAX_BULLETS_PER_TANK + (4 if tank.spread_shots > 0 else 0)
@@ -1114,6 +1253,11 @@ class GameRoom:
         fid = tank.pending_fid
         tank.pending_fid = 0
         base_ang = tank.turret_angle
+
+        use_he = False
+        if tank.he_shots > 0:
+            tank.he_shots -= 1
+            use_he = True
 
         if tank.spread_shots > 0:
             tank.spread_shots -= 1
@@ -1129,10 +1273,10 @@ class GameRoom:
             if not has_line_of_sight(tank.x, tank.y, bx, by, self.walls):
                 bx = tank.x + math.cos(ang) * 4.0
                 by = tank.y + math.sin(ang) * 4.0
-                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid)
+                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid, is_he=use_he)
                 bullet.bounces = 1
             else:
-                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid)
+                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid, is_he=use_he)
             self.bullets.append(bullet)
 
         self.events.append({
@@ -1142,6 +1286,7 @@ class GameRoom:
             "angle": round(base_ang, 3),
             "owner": tank.id,
             "fid": fid,
+            "he": use_he,
         })
 
     def _check_round_end(self, now):
@@ -1249,6 +1394,10 @@ class GameRoom:
                     "speed": now < p.speed_until,
                     "laser": now < p.laser_until,
                     "spread": p.spread_shots,
+                    "he": p.he_shots,
+                    "emp": now < p.emp_until,
+                    "dash": now < p.dash_until,
+                    "dashCd": round(max(0.0, p.dash_cd_until - now), 2),
                 }
                 for p in self.players.values()
             ],
@@ -1257,6 +1406,7 @@ class GameRoom:
                     "id": b.id,
                     "owner": b.owner_id,
                     "fid": b.fid,
+                    "he": b.is_he,
                     "x": round(b.x, 2),
                     "y": round(b.y, 2),
                     "vx": round(b.vx, 1),
@@ -1360,7 +1510,12 @@ async def apply_player_command(room, player, msg):
             player.fire_requested = True
             if "fid" in msg:
                 player.pending_fid = int(msg["fid"])
+        if msg.get("dash"):
+            player.dash_requested = True
         player.fire_held = bool(msg.get("fireHeld", False))
+        room.last_activity = time.monotonic()
+    elif mtype == "dash":
+        player.dash_requested = True
         room.last_activity = time.monotonic()
     elif mtype == "rename":
         new_name = str(msg.get("name", "")).strip()[:12]
