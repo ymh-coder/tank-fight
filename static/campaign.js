@@ -383,6 +383,159 @@
     { stage: 20, title: "终极决战：末日帝皇", boss: BOSS_CONFIGS[20], enemies: BOSS_CONFIGS[20].escorts, clearBonus: 360 },
   ];
 
+  // ==================== 海克斯强化符文池（6 白银 + 6 黄金 + 6 棱彩 = 18 张） ====================
+  const MAX_HEX_SLOTS = 6;
+  const HEX_AUGMENTS = [
+    // --- 白银阶 Silver (6) ---
+    {
+      id: "sil_ricochet",
+      tier: "silver",
+      icon: "🎯",
+      category: "弹道强化",
+      name: "弹射几何学",
+      desc: "炮弹最大反弹次数 +4，且每次撞墙反弹后弹速 +10%、伤害递增 +16%（最高叠满 4 次）。",
+    },
+    {
+      id: "sil_turbo_dash",
+      tier: "silver",
+      icon: "💨",
+      category: "机动战术",
+      name: "氮气尾流",
+      desc: "战术冲刺冷却缩短 32%，且冲刺结束后额外获得 1.6 秒涡轮极速推进。",
+    },
+    {
+      id: "sil_scavenger",
+      tier: "silver",
+      icon: "🧰",
+      category: "续航补给",
+      name: "战场拾荒者",
+      desc: "拾取任意战场道具额外恢复 1 点生命（满血转化 +12 战功币），并立即重置战术冲刺冷却。",
+    },
+    {
+      id: "sil_overclock",
+      tier: "silver",
+      icon: "⚙️",
+      category: "火力强化",
+      name: "超频装弹机",
+      desc: "主炮射击冷却缩短 22%，炮塔后坐力复位速度翻倍，火力压制更加连贯。",
+    },
+    {
+      id: "sil_plated_armor",
+      tier: "silver",
+      icon: "🛡️",
+      category: "重装防御",
+      name: "复合反应装甲",
+      desc: "最大装甲上限 +2，每关开局额外获得 1 层圣盾，且受击无敌帧延长至 1.15 秒。",
+    },
+    {
+      id: "sil_amphibious",
+      tier: "silver",
+      icon: "🌊",
+      category: "地形特化",
+      name: "两栖气垫底盘",
+      desc: "战车可直接无视水域障碍高速渡河，且处于水域上时移动速度额外 +22%。",
+    },
+    // --- 黄金阶 Gold (6) ---
+    {
+      id: "gld_dash_mine",
+      tier: "gold",
+      icon: "💣",
+      category: "战术陷阱",
+      name: "冲刺诡雷轨迹",
+      desc: "每次战术冲刺在起点与路径布下 2 枚高爆感应诡雷，敌军靠近或 2.8 秒后引爆造成 3.6 范围伤害。",
+    },
+    {
+      id: "gld_split_wall",
+      tier: "gold",
+      icon: "✨",
+      category: "弹道质变",
+      name: "分裂跳弹",
+      desc: "主炮炮弹首次撞墙反弹时，额外分裂出 2 枚 ±22° 散射次级穿甲弹（继承 55% 伤害）。",
+    },
+    {
+      id: "gld_emp_aegis",
+      tier: "gold",
+      icon: "⚡",
+      category: "控制反制",
+      name: "电磁反击护盾",
+      desc: "每当你的圣盾破碎时，自动向周围释放 260px 电磁脉冲，清空来袭敌弹并瘫痪敌坦 2.2 秒。",
+    },
+    {
+      id: "gld_bush_phantom",
+      tier: "gold",
+      icon: "🌿",
+      category: "地形刺客",
+      name: "丛林幽灵伏击",
+      desc: "处于草丛隐蔽区及出草后 2 秒内，射速提升 35%，且射出的主炮免费升格为穿甲高爆弹！",
+    },
+    {
+      id: "gld_vampiric_core",
+      tier: "gold",
+      icon: "🩸",
+      category: "以战养战",
+      name: "纳米汲取核心",
+      desc: "每累计击毁 3 辆敌坦自动恢复 1 点生命（满血溢出一层圣盾，讨伐首领直接恢复 2 点生命）。",
+    },
+    {
+      id: "gld_twin_drones",
+      tier: "gold",
+      icon: "🛸",
+      category: "召唤协同",
+      name: "双子自律僚机",
+      desc: "召唤一架黄金浮游激光僚机自动索敌射击；若核心已满级则组成双子对称浮游僚机阵列！",
+    },
+    // --- 棱彩阶 Prismatic (6) ---
+    {
+      id: "pri_titan_colossus",
+      tier: "prismatic",
+      icon: "👑",
+      category: "终极重装",
+      name: "泰坦巨像化",
+      desc: "战车体型放大 24%，最大装甲上限 +4，可直接碾碎满血木箱，冲刺撞击敌坦造成 4.5 巨额碾压伤害！",
+    },
+    {
+      id: "pri_bullet_waltz",
+      tier: "prismatic",
+      icon: "🎆",
+      category: "终极弹幕",
+      name: "弹幕圆舞曲",
+      desc: "每第 4 次主炮开火时，向战车四周环状齐射 10 枚超导磁轨弹幕，瞬间横扫全屏死角！",
+    },
+    {
+      id: "pri_chain_collapse",
+      tier: "prismatic",
+      icon: "☢️",
+      category: "终极爆破",
+      name: "链式湮灭反应",
+      desc: "被你击毁的敌军坦克会原地发生剧烈殉爆，对周围 135px 内的其他敌坦造成 4.2 连锁爆炸伤害并碎箱！",
+    },
+    {
+      id: "pri_phase_blink",
+      tier: "prismatic",
+      icon: "🌀",
+      category: "终极机动",
+      name: "相位跃迁引擎",
+      desc: "战术冲刺升格为无视内墙与障碍物的量子相位穿梭，落地瞬间迸发 130px 相位震荡波造成 3.2 伤害！",
+    },
+    {
+      id: "pri_apocalypse_he",
+      tier: "prismatic",
+      icon: "🔥",
+      category: "终极火力",
+      name: "天启高爆改装",
+      desc: "主炮永久发射穿甲高爆弹（无需拾取弹药，伤害 ×1.55），且高爆破片与油桶爆炸半径扩大 32%！",
+    },
+    {
+      id: "pri_time_overdrive",
+      tier: "prismatic",
+      icon: "⏳",
+      category: "终极掌控",
+      name: "超导时间裂隙",
+      desc: "每次释放战术冲刺后的 2.4 秒内，主炮射速翻倍、移速提升 30%，且击毁敌坦立即返还 70% 冲刺冷却！",
+    },
+  ];
+  const HEX_AUGMENT_MAP = new Map(HEX_AUGMENTS.map((a) => [a.id, a]));
+
   // ==================== 存档管理 ====================
   function loadSaveData() {
     const fallback = {
@@ -393,11 +546,17 @@
       weaponLv: 1,
       hullLv: 1,
       buffLv: 1,
+      hexRunIds: [],
+      hexRerolls: 3,
     };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
+      const validHexIds = Array.isArray(parsed.hexRunIds)
+        ? parsed.hexRunIds.filter((id, idx, arr) => HEX_AUGMENT_MAP.has(id) && arr.indexOf(id) === idx).slice(0, MAX_HEX_SLOTS)
+        : [];
+      const rawRerolls = parsed.hexRerolls === undefined ? 3 : Number(parsed.hexRerolls);
       return {
         unlockedStage: Math.max(1, Math.min(20, Number(parsed.unlockedStage) || 1)),
         selectedStage: Math.max(1, Math.min(20, Number(parsed.selectedStage) || Number(parsed.unlockedStage) || 1)),
@@ -406,6 +565,8 @@
         weaponLv: Math.max(1, Math.min(5, Number(parsed.weaponLv) || 1)),
         hullLv: Math.max(1, Math.min(5, Number(parsed.hullLv) || 1)),
         buffLv: Math.max(1, Math.min(5, Number(parsed.buffLv) || 1)),
+        hexRunIds: validHexIds,
+        hexRerolls: Number.isFinite(rawRerolls) ? Math.max(0, Math.min(8, Math.floor(rawRerolls))) : 3,
       };
     } catch (_) {
       return fallback;
@@ -413,6 +574,19 @@
   }
 
   let saveData = loadSaveData();
+
+  function hasHex(id) {
+    return Array.isArray(saveData.hexRunIds) && saveData.hexRunIds.includes(id);
+  }
+
+  function getEffectivePlayerRadius() {
+    return TANK_RADIUS * (hasHex("pri_titan_colossus") ? 1.24 : 1.0);
+  }
+
+  function getEffectiveDashCdTotal() {
+    const base = Math.max(2.2, 3.5 - (saveData.buffLv - 1) * 0.28);
+    return base * (hasHex("sil_turbo_dash") ? 0.68 : 1.0);
+  }
 
   function persistSave() {
     try {
@@ -456,6 +630,14 @@
 
     c.save();
     c.translate(tank.x, tank.y);
+    if (showLabel && hasHex("pri_titan_colossus")) {
+      c.scale(1.24, 1.24);
+      c.beginPath();
+      c.arc(0, 0, 26.5, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(232, 121, 249, 0.45)";
+      c.lineWidth = 2.2;
+      c.stroke();
+    }
 
     // 立体接地软阴影
     c.save();
@@ -907,17 +1089,21 @@
       c.restore();
     }
 
-    if (bLv >= 5) {
-      const droneAng = tank.droneAngle !== undefined ? tank.droneAngle : nowSec * 2.8;
+    const droneCount = (bLv >= 5 ? 1 : 0) + (hasHex("gld_twin_drones") ? 1 : 0);
+    for (let di = 0; di < droneCount; di++) {
+      const baseAng = tank.droneAngle !== undefined ? tank.droneAngle : nowSec * 2.8;
+      const droneAng = baseAng + di * Math.PI;
       const dx = Math.cos(droneAng) * 33;
       const dy = Math.sin(droneAng) * 33;
+      const isGoldDrone = di === 1 || (bLv < 5 && hasHex("gld_twin_drones"));
       c.save();
       c.translate(dx, dy);
-      c.rotate(tank.droneAim !== undefined ? tank.droneAim : droneAng + Math.PI * 0.5);
+      const aimVal = di === 0 ? tank.droneAim : tank.droneAim2;
+      c.rotate(aimVal !== undefined ? aimVal : droneAng + Math.PI * 0.5);
 
       c.beginPath();
       c.arc(0, 0, 9.5, 0, Math.PI * 2);
-      c.fillStyle = "rgba(56, 189, 248, 0.22)";
+      c.fillStyle = isGoldDrone ? "rgba(251, 191, 36, 0.24)" : "rgba(56, 189, 248, 0.22)";
       c.fill();
 
       c.beginPath();
@@ -926,7 +1112,7 @@
       c.lineTo(-2.5, 0);
       c.lineTo(-5.2, 7.2);
       c.closePath();
-      c.fillStyle = "#38BDF8";
+      c.fillStyle = isGoldDrone ? "#FBBF24" : "#38BDF8";
       c.fill();
       c.lineWidth = 1.6;
       c.strokeStyle = "#0F172A";
@@ -934,7 +1120,7 @@
 
       c.beginPath();
       c.arc(1.2, 0, 2.3, 0, Math.PI * 2);
-      c.fillStyle = "#FEF08A";
+      c.fillStyle = isGoldDrone ? "#E0F2FE" : "#FEF08A";
       c.fill();
       c.restore();
     }
@@ -1087,6 +1273,10 @@
   // ==================== 单人闯关运行时状态 ====================
   let active = false;
   let pausedForArmory = false;
+  let pausedForHexDraft = false;
+  let pendingHexTiers = [];
+  let currentHexDraftTier = "silver";
+  let currentHexChoices = [];
   let stageSettled = false;
   let currentStageNum = 1;
   let currentStageDef = CAMPAIGN_STAGES[0];
@@ -1100,6 +1290,7 @@
   let crates = [];
   let barrels = [];
   let powerups = [];
+  let hexMines = [];
   let entitySeq = 1;
   let nextPowerupIn = 6.0;
 
@@ -1110,6 +1301,7 @@
   let bullets = [];
   let stageCoinsEarned = 0;
   let stageKills = 0;
+  let vampiricKillCounter = 0;
 
   let hoveredUpgradeBranch = null; // 军械库悬停下一阶预览
 
@@ -1461,6 +1653,33 @@
     return boss;
   }
 
+  function getTargetHexSlotsForStage(stageNum) {
+    if (stageNum >= 13) return 6;
+    if (stageNum >= 10) return 5;
+    if (stageNum >= 7) return 4;
+    if (stageNum >= 4) return 3;
+    if (stageNum >= 2) return 2;
+    return 1;
+  }
+
+  function rollSlotTier(slotIdx) {
+    const r = Math.random();
+    if (slotIdx <= 0) return r < 0.72 ? "silver" : "gold";
+    if (slotIdx === 1) return r < 0.45 ? "silver" : r < 0.88 ? "gold" : "prismatic";
+    if (slotIdx === 2) return r < 0.68 ? "gold" : "prismatic";
+    if (slotIdx === 3) return "prismatic";
+    if (slotIdx === 4) return r < 0.55 ? "gold" : "prismatic";
+    return "prismatic";
+  }
+
+  function computePlayerMaxHp(hTier) {
+    return hTier.maxHp + (hasHex("sil_plated_armor") ? 2 : 0) + (hasHex("pri_titan_colossus") ? 4 : 0);
+  }
+
+  function computePlayerStartShields(bTier) {
+    return bTier.startShields + (hasHex("sil_plated_armor") ? 1 : 0);
+  }
+
   function startStage(stageNum) {
     const clamped = Math.max(1, Math.min(20, Number(stageNum) || 1));
     currentStageNum = clamped;
@@ -1471,12 +1690,19 @@
     currentStageDef = CAMPAIGN_STAGES[clamped - 1];
     stageSettled = false;
     pausedForArmory = false;
+    pausedForHexDraft = false;
+    pendingHexTiers = [];
+    currentHexChoices = [];
+    hexMines = [];
     hoveredUpgradeBranch = null;
     stageCoinsEarned = 0;
     stageKills = 0;
+    vampiricKillCounter = 0;
 
     const armoryEl = document.getElementById("armoryModal");
     if (armoryEl) armoryEl.classList.add("hidden");
+    const hexEl = document.getElementById("hexDraftOverlay");
+    if (hexEl) hexEl.classList.add("hidden");
     const warnBanner = document.getElementById("bossWarningBanner");
     if (warnBanner) warnBanner.classList.add("hidden");
 
@@ -1495,33 +1721,48 @@
     // 确保玩家左侧出生区畅通
     const px = 1.5 * CELL_SIZE;
     const py = 4.5 * CELL_SIZE;
-    waterCells = waterCells.filter(([wc, wr]) => Math.hypot((wc + 0.5) * CELL_SIZE - px, (wr + 0.5) * CELL_SIZE - py) > 110);
+    waterCells = waterCells.filter(([wc, wr]) => Math.hypot((wc + 0.5) * CELL_SIZE - px, (wr + 0.5) * CELL_SIZE - py) > 125);
+    crates = crates.filter((cr) => Math.hypot(cr.x - px, cr.y - py) > 95);
+    barrels = barrels.filter((br) => Math.hypot(br.x - px, br.y - py) > 105);
+
+    const totalMaxHp = computePlayerMaxHp(hTier);
+    const initShields = computePlayerStartShields(bTier);
 
     player = {
       x: px,
       y: py,
+      radius: getEffectivePlayerRadius(),
       ba: 0,
       ta: 0,
-      hp: hTier.maxHp,
-      maxHp: hTier.maxHp,
-      shields: bTier.startShields,
-      maxAutoShields: bTier.startShields,
+      hp: totalMaxHp,
+      maxHp: totalMaxHp,
+      shields: initShields,
+      maxAutoShields: initShields,
       shieldRegenTimer: bTier.shieldRegenSec,
       speedUntil: 0,
       laserUntil: 0,
+      overdriveUntil: 0,
+      bushPhantomUntil: 0,
       spreadShots: 0,
       heShots: 0,
+      shotCounter: 0,
       dashUntil: 0,
       dashCdUntil: 0,
       dashDirX: 1,
       dashDirY: 0,
+      wasDashing: false,
+      wasPhaseDashing: false,
+      dashMineMidDropped: false,
       lastFireAt: -999,
       invulnUntil: 0,
       recoil: 0,
       isMoving: false,
       droneAngle: 0,
       droneAim: 0,
+      droneAim2: Math.PI,
       droneFireCd: 1.0,
+      droneFireCd2: 0.65,
+      ramHitMap: new Map(),
       wTier,
       hTier,
       bTier,
@@ -1545,20 +1786,25 @@
     updateCampaignTopHud();
     updateBossHud();
     renderCampaignBottomHud();
+
+    // 检查本关里程碑是否解锁新的海克斯槽位（含跳关连续补选，死亡重玩本关不会重复刷牌）
+    queueMissingHexDraftsForStage(clamped);
   }
 
   // ==================== 碰撞处理 ====================
-  function resolveUnitObstacles(unit, canRamCrates = false, ramFullCrates = false) {
+  function resolveUnitObstacles(unit, canRamCrates = false, ramFullCrates = false, ignoreWater = false) {
     const rad = unit.radius || TANK_RADIUS;
 
-    for (let i = 0; i < waterCells.length; i++) {
-      const [wc, wr] = waterCells[i];
-      const wx = wc * CELL_SIZE;
-      const wy = wr * CELL_SIZE;
-      const pushed = resolveCircleAABB(unit.x, unit.y, rad, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE);
-      if (pushed) {
-        unit.x = pushed[0];
-        unit.y = pushed[1];
+    if (!ignoreWater) {
+      for (let i = 0; i < waterCells.length; i++) {
+        const [wc, wr] = waterCells[i];
+        const wx = wc * CELL_SIZE;
+        const wy = wr * CELL_SIZE;
+        const pushed = resolveCircleAABB(unit.x, unit.y, rad, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE);
+        if (pushed) {
+          unit.x = pushed[0];
+          unit.y = pushed[1];
+        }
       }
     }
 
@@ -1632,7 +1878,7 @@
   }
 
   // ==================== 开火与弹幕生成 ====================
-  function fireBullet(ownerType, x, y, angle, speed, dmg, maxBounces, style = "normal", radius = BULLET_RADIUS) {
+  function fireBullet(ownerType, x, y, angle, speed, dmg, maxBounces, style = "normal", radius = BULLET_RADIUS, canSplit = false) {
     bullets.push({
       id: entitySeq++,
       ownerType, // "player" | "enemy"
@@ -1644,36 +1890,47 @@
       radius,
       bounces: 0,
       maxBounces,
+      hasSplit: !canSplit,
       age: 0,
       maxAge: 6.2,
-      style, // "normal" | "rail" | "drone" | "boss_heavy" | "venom" | "boss_rail"
+      style, // "normal" | "rail" | "drone" | "he" | "boss_heavy" | "venom" | "boss_rail"
     });
   }
 
   function tryPlayerFire(nowSec) {
     if (!player || player.hp <= 0 || stageSettled) return;
     const wTier = UPGRADE_BRANCHES.weapon.tiers[saveData.weaponLv - 1];
-    if (nowSec - player.lastFireAt < wTier.cooldown) return;
+    let cd = wTier.cooldown;
+    if (hasHex("sil_overclock")) cd *= 0.78;
+    if (hasHex("gld_bush_phantom") && nowSec < player.bushPhantomUntil) cd *= 0.65;
+    if (hasHex("pri_time_overdrive") && nowSec < player.overdriveUntil) cd *= 0.5;
+    if (nowSec - player.lastFireAt < cd) return;
 
     player.lastFireAt = nowSec;
-    const useHe = player.heShots > 0;
-    if (useHe) player.heShots--;
+    player.shotCounter = (player.shotCounter || 0) + 1;
+    const permApocalypseHe = hasHex("pri_apocalypse_he");
+    const freeBushHe = hasHex("gld_bush_phantom") && nowSec < player.bushPhantomUntil;
+    const consumeStoredHe = !permApocalypseHe && !freeBushHe && player.heShots > 0;
+    if (consumeStoredHe) player.heShots--;
+    const useHe = permApocalypseHe || freeBushHe || consumeStoredHe;
     player.recoil = useHe ? 6.4 : 5.0;
 
     const baseAng = player.ta;
     const spd = BASE_BULLET_SPEED * wTier.bulletSpeedMult * (useHe ? 1.28 : 1.0);
-    const shotDmg = wTier.dmg * (useHe ? 1.85 : 1.0);
-    const bounces = 6 + wTier.extraBounce;
+    const heDmgMult = permApocalypseHe ? 1.55 : useHe ? 1.85 : 1.0;
+    const shotDmg = wTier.dmg * heDmgMult;
+    const bounces = 6 + wTier.extraBounce + (hasHex("sil_ricochet") ? 4 : 0);
     const wLv = saveData.weaponLv;
     const style = useHe ? "he" : wLv >= 5 ? "rail" : "normal";
     const bRad = useHe ? 5.2 : 4.2;
-    const muzzleDist = TANK_RADIUS + 10.0;
+    const muzzleDist = (player.radius || TANK_RADIUS) + 10.0;
+    const allowWallSplit = hasHex("gld_split_wall");
 
     if (wLv <= 2) {
       const angles = player.spreadShots > 0 ? [baseAng, baseAng - 0.19, baseAng + 0.19] : [baseAng];
       if (player.spreadShots > 0) player.spreadShots--;
       for (const ang of angles) {
-        fireBullet("player", player.x + Math.cos(ang) * muzzleDist, player.y + Math.sin(ang) * muzzleDist, ang, spd, shotDmg, bounces, style, bRad);
+        fireBullet("player", player.x + Math.cos(ang) * muzzleDist, player.y + Math.sin(ang) * muzzleDist, ang, spd, shotDmg, bounces, style, bRad, allowWallSplit);
       }
     } else if (wLv === 3) {
       // 双联并列双弹道
@@ -1681,12 +1938,12 @@
       const perpY = Math.cos(baseAng) * 4.2;
       const bx = player.x + Math.cos(baseAng) * muzzleDist;
       const by = player.y + Math.sin(baseAng) * muzzleDist;
-      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, shotDmg, bounces, style, bRad);
-      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, shotDmg, bounces, style, bRad);
+      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, shotDmg, bounces, style, bRad, allowWallSplit);
+      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, shotDmg, bounces, style, bRad, allowWallSplit);
       if (player.spreadShots > 0) {
         player.spreadShots--;
-        fireBullet("player", bx, by, baseAng - 0.22, spd, shotDmg, bounces, style, bRad);
-        fireBullet("player", bx, by, baseAng + 0.22, spd, shotDmg, bounces, style, bRad);
+        fireBullet("player", bx, by, baseAng - 0.22, spd, shotDmg, bounces, style, bRad, allowWallSplit);
+        fireBullet("player", bx, by, baseAng + 0.22, spd, shotDmg, bounces, style, bRad, allowWallSplit);
       }
     } else if (wLv === 4) {
       // 双联主弹 + 交替斜向高爆副弹
@@ -1694,30 +1951,42 @@
       const perpY = Math.cos(baseAng) * 4.5;
       const bx = player.x + Math.cos(baseAng) * muzzleDist;
       const by = player.y + Math.sin(baseAng) * muzzleDist;
-      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, shotDmg, bounces, style, bRad);
-      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, shotDmg, bounces, style, bRad);
+      fireBullet("player", bx + perpX, by + perpY, baseAng, spd, shotDmg, bounces, style, bRad, allowWallSplit);
+      fireBullet("player", bx - perpX, by - perpY, baseAng, spd, shotDmg, bounces, style, bRad, allowWallSplit);
       const sideSign = (entitySeq % 2 === 0 ? 1 : -1) * 0.13;
-      fireBullet("player", bx, by, baseAng + sideSign, spd * 0.96, shotDmg, bounces, style, bRad);
+      fireBullet("player", bx, by, baseAng + sideSign, spd * 0.96, shotDmg, bounces, style, bRad, allowWallSplit);
       if (player.spreadShots > 0) {
         player.spreadShots--;
-        fireBullet("player", bx, by, baseAng - 0.24, spd, shotDmg, bounces, style, bRad);
-        fireBullet("player", bx, by, baseAng + 0.24, spd, shotDmg, bounces, style, bRad);
+        fireBullet("player", bx, by, baseAng - 0.24, spd, shotDmg, bounces, style, bRad, allowWallSplit);
+        fireBullet("player", bx, by, baseAng + 0.24, spd, shotDmg, bounces, style, bRad, allowWallSplit);
       }
     } else {
       // Lv.5 天启三联超导轨道弹幕
       const bx = player.x + Math.cos(baseAng) * (muzzleDist + 4);
       const by = player.y + Math.sin(baseAng) * (muzzleDist + 4);
       const topStyle = useHe ? "he" : "rail";
-      fireBullet("player", bx, by, baseAng, spd, shotDmg, bounces, topStyle, useHe ? 5.4 : 5.0);
-      fireBullet("player", bx, by, baseAng - 0.09, spd * 0.97, shotDmg * 0.95, bounces, topStyle, useHe ? 5.0 : 4.5);
-      fireBullet("player", bx, by, baseAng + 0.09, spd * 0.97, shotDmg * 0.95, bounces, topStyle, useHe ? 5.0 : 4.5);
+      fireBullet("player", bx, by, baseAng, spd, shotDmg, bounces, topStyle, useHe ? 5.4 : 5.0, allowWallSplit);
+      fireBullet("player", bx, by, baseAng - 0.09, spd * 0.97, shotDmg * 0.95, bounces, topStyle, useHe ? 5.0 : 4.5, allowWallSplit);
+      fireBullet("player", bx, by, baseAng + 0.09, spd * 0.97, shotDmg * 0.95, bounces, topStyle, useHe ? 5.0 : 4.5, allowWallSplit);
       if (player.spreadShots > 0) {
         player.spreadShots--;
-        fireBullet("player", bx, by, baseAng - 0.24, spd, shotDmg, bounces, topStyle, 4.5);
-        fireBullet("player", bx, by, baseAng + 0.24, spd, shotDmg, bounces, topStyle, 4.5);
+        fireBullet("player", bx, by, baseAng - 0.24, spd, shotDmg, bounces, topStyle, 4.5, allowWallSplit);
+        fireBullet("player", bx, by, baseAng + 0.24, spd, shotDmg, bounces, topStyle, 4.5, allowWallSplit);
       }
     }
-    if (useHe) renderCampaignBottomHud();
+
+    // 棱彩海克斯：弹幕圆舞曲（每第 4 次开火环状齐射 10 枚超导磁轨弹幕）
+    if (hasHex("pri_bullet_waltz") && player.shotCounter % 4 === 0) {
+      const ringCount = 10;
+      const rDist = (player.radius || TANK_RADIUS) + 8;
+      for (let ri = 0; ri < ringCount; ri++) {
+        const rAng = baseAng + (Math.PI * 2 * ri) / ringCount;
+        fireBullet("player", player.x + Math.cos(rAng) * rDist, player.y + Math.sin(rAng) * rDist, rAng, spd * 1.06, shotDmg * 0.82, Math.max(4, bounces - 2), "rail", 4.4, false);
+      }
+      if (hooks) hooks.spawnShockwave(player.x, player.y, 58, "#E879F9");
+    }
+
+    if (consumeStoredHe) renderCampaignBottomHud();
 
     if (hooks) {
       hooks.spawnMuzzleFlash(
@@ -2041,9 +2310,10 @@
   // ==================== 伤害、油桶爆炸与胜负判定 ====================
   function damagePlayer(nowSec, amount = 1) {
     if (!player || player.hp <= 0 || nowSec < player.invulnUntil) return;
+    const invulnHitSec = hasHex("sil_plated_armor") ? 1.15 : 0.75;
     if (player.shields > 0) {
       player.shields--;
-      player.invulnUntil = nowSec + 0.55;
+      player.invulnUntil = nowSec + (hasHex("sil_plated_armor") ? 0.85 : 0.55);
       const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
       if (bTier.shieldRegenSec > 0) {
         player.shieldRegenTimer = bTier.shieldRegenSec;
@@ -2052,12 +2322,33 @@
         hooks.spawnShieldBreak(player.x, player.y);
         hooks.playBounceSound();
       }
+      // 黄金海克斯：电磁反击护盾
+      if (hasHex("gld_emp_aegis")) {
+        const aegisRad = 260;
+        for (let bi = bullets.length - 1; bi >= 0; bi--) {
+          if (bullets[bi].ownerType === "enemy" && Math.hypot(bullets[bi].x - player.x, bullets[bi].y - player.y) <= aegisRad) {
+            bullets.splice(bi, 1);
+          }
+        }
+        for (const en of [...enemies]) {
+          if (Math.hypot(en.x - player.x, en.y - player.y) <= aegisRad) {
+            en.shields = 0;
+            if (en.aegisTimer) en.aegisTimer = 0;
+            en.empTimer = 2.2;
+            damageEnemy(en, 1.0);
+          }
+        }
+        if (hooks) {
+          if (hooks.spawnEmpBlast) hooks.spawnEmpBlast(player.x, player.y, aegisRad);
+          if (hooks.playEmpSound) hooks.playEmpSound();
+        }
+      }
       renderCampaignBottomHud();
       return;
     }
 
     player.hp = Math.max(0, player.hp - amount);
-    player.invulnUntil = nowSec + 0.75;
+    player.invulnUntil = nowSec + invulnHitSec;
     if (hooks) {
       hooks.spawnShockwave(player.x, player.y, 42, "#EF4444");
       hooks.playExplosionSound(false);
@@ -2094,6 +2385,16 @@
     }
 
     if (enemy.hp <= 0) {
+      const deadX = enemy.x;
+      const deadY = enemy.y;
+      const wasBoss = Boolean(enemy.isBoss);
+      const idx = enemies.indexOf(enemy);
+      if (idx !== -1) enemies.splice(idx, 1);
+      if (wasBoss) {
+        currentBoss = null;
+        updateBossHud();
+      }
+
       stageKills++;
       const earned = enemy.reward || 20;
       stageCoinsEarned += earned;
@@ -2102,21 +2403,58 @@
       updateCampaignTopHud();
 
       if (hooks) {
-        if (enemy.isBoss) {
-          hooks.spawnBarrelExplosion(enemy.x, enemy.y, 135);
+        if (wasBoss) {
+          hooks.spawnBarrelExplosion(deadX, deadY, 135);
           hooks.playExplosionSound(true);
         } else {
-          hooks.spawnTankExplosion(enemy.x, enemy.y, "orange");
+          hooks.spawnTankExplosion(deadX, deadY, "orange");
           hooks.playExplosionSound(false);
         }
       }
 
-      const idx = enemies.indexOf(enemy);
-      if (idx !== -1) enemies.splice(idx, 1);
-      if (enemy.isBoss) {
-        currentBoss = null;
-        updateBossHud();
+      // 黄金海克斯：纳米汲取核心（每击杀 3 辆敌坦回复 1 血或满血叠 1 层护盾，Boss 直接回 2 血）
+      if (player && player.hp > 0 && hasHex("gld_vampiric_core")) {
+        if (wasBoss) {
+          player.hp = Math.min(player.maxHp, player.hp + 2);
+        } else {
+          vampiricKillCounter++;
+          if (vampiricKillCounter >= 3) {
+            vampiricKillCounter = 0;
+            if (player.hp < player.maxHp) {
+              player.hp = Math.min(player.maxHp, player.hp + 1);
+            } else {
+              player.shields = Math.min(4, player.shields + 1);
+            }
+            if (hooks) hooks.spawnPickupBurst(player.x, player.y, "shield");
+          }
+        }
       }
+
+      // 棱彩海克斯：超导时间裂隙（击杀返还 70% 冲刺冷却）
+      if (player && player.hp > 0 && hasHex("pri_time_overdrive")) {
+        const nowS = performance.now() / 1000;
+        if (player.dashCdUntil > nowS) {
+          player.dashCdUntil = Math.max(nowS, player.dashCdUntil - getEffectiveDashCdTotal() * 0.7);
+        }
+      }
+
+      // 棱彩海克斯：链式湮灭反应（被击毁敌坦原地殉爆 135px 造成 4.2 连锁爆炸伤害）
+      if (hasHex("pri_chain_collapse")) {
+        const chainRad = 135;
+        if (hooks) hooks.spawnHeExplosion ? hooks.spawnHeExplosion(deadX, deadY, chainRad) : hooks.spawnShockwave(deadX, deadY, chainRad, "#FB923C");
+        for (let ci = crates.length - 1; ci >= 0; ci--) {
+          if (Math.hypot(crates[ci].x - deadX, crates[ci].y - deadY) <= chainRad) {
+            const [broken] = crates.splice(ci, 1);
+            if (hooks && broken) hooks.spawnCrateBreak(broken.x, broken.y);
+          }
+        }
+        for (const otherEn of [...enemies]) {
+          if (otherEn.hp > 0 && Math.hypot(otherEn.x - deadX, otherEn.y - deadY) <= chainRad + otherEn.radius * 0.45) {
+            damageEnemy(otherEn, 4.2);
+          }
+        }
+      }
+
       renderCampaignBottomHud();
     }
   }
@@ -2125,13 +2463,14 @@
     if (barIdx < 0 || barIdx >= barrels.length) return;
     const [barrel] = barrels.splice(barIdx, 1);
     if (!barrel) return;
+    const blastRad = BARREL_BLAST_RADIUS * (hasHex("pri_apocalypse_he") ? 1.32 : 1.0);
     if (hooks) {
-      hooks.spawnBarrelExplosion(barrel.x, barrel.y, BARREL_BLAST_RADIUS);
+      hooks.spawnBarrelExplosion(barrel.x, barrel.y, blastRad);
       hooks.playExplosionSound(true);
     }
 
     for (let i = crates.length - 1; i >= 0; i--) {
-      if (Math.hypot(crates[i].x - barrel.x, crates[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 14) {
+      if (Math.hypot(crates[i].x - barrel.x, crates[i].y - barrel.y) <= blastRad + 14) {
         const [cr] = crates.splice(i, 1);
         if (hooks && cr) hooks.spawnCrateBreak(cr.x, cr.y);
       }
@@ -2142,7 +2481,7 @@
     }
 
     for (const en of [...enemies]) {
-      if (Math.hypot(en.x - barrel.x, en.y - barrel.y) <= BARREL_BLAST_RADIUS + en.radius * 0.5) {
+      if (Math.hypot(en.x - barrel.x, en.y - barrel.y) <= blastRad + en.radius * 0.5) {
         damageEnemy(en, en.isBoss ? 8.5 : 6.0);
       }
     }
@@ -2150,7 +2489,7 @@
     while (barrels.length > 0) {
       let chainIdx = -1;
       for (let i = barrels.length - 1; i >= 0; i--) {
-        if (Math.hypot(barrels[i].x - barrel.x, barrels[i].y - barrel.y) <= BARREL_BLAST_RADIUS + 12) {
+        if (Math.hypot(barrels[i].x - barrel.x, barrels[i].y - barrel.y) <= blastRad + 12) {
           chainIdx = i;
           break;
         }
@@ -2164,6 +2503,7 @@
     if (stageSettled) return;
     stageSettled = true;
     bullets = [];
+    hexMines = [];
 
     let bonus = 0;
     let firstClearBonus = 0;
@@ -2172,6 +2512,9 @@
       if (!saveData.clearedStages.includes(currentStageNum)) {
         saveData.clearedStages.push(currentStageNum);
         firstClearBonus = currentStageDef.boss ? 80 : 35;
+      }
+      if (currentStageDef.boss) {
+        saveData.hexRerolls = Math.min(8, (saveData.hexRerolls || 0) + 1);
       }
       if (currentStageNum < 20 && saveData.unlockedStage <= currentStageNum) {
         saveData.unlockedStage = currentStageNum + 1;
@@ -2187,7 +2530,7 @@
 
   // ==================== 主物理帧更新 ====================
   function step(dt, nowMs) {
-    if (!active || pausedForArmory || stageSettled || !player) return;
+    if (!active || pausedForArmory || pausedForHexDraft || stageSettled || !player) return;
     const nowSec = nowMs / 1000;
 
     // 1. 战场补给与波次增援
@@ -2208,21 +2551,34 @@
       }
     }
 
-    // 2. 玩家战车移动、瞄准、自动充能圣盾与浮游僚机
+    // 2. 玩家战车移动、瞄准、海克斯地形/冲刺联动、自动充能圣盾与浮游僚机
     const hTier = UPGRADE_BRANCHES.hull.tiers[saveData.hullLv - 1];
     const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
+    const amphibious = hasHex("sil_amphibious");
+    const colossus = hasHex("pri_titan_colossus");
+    const phaseBlink = hasHex("pri_phase_blink");
+    player.radius = getEffectivePlayerRadius();
+
+    // 检测是否处于草丛或水域（供两栖底盘与丛林幽灵伏击使用）
+    const pCol = Math.floor(player.x / CELL_SIZE);
+    const pRow = Math.floor(player.y / CELL_SIZE);
+    const inBush = bushCells.some(([bc, br]) => bc === pCol && br === pRow);
+    if (inBush && hasHex("gld_bush_phantom")) {
+      player.bushPhantomUntil = nowSec + 2.0;
+    }
+    const onWater = amphibious && waterCells.some(([wc, wr]) => wc === pCol && wr === pRow);
 
     const [mx, my] = hooks ? hooks.getMoveVector() : [0, 0];
     const mag = Math.hypot(mx, my);
     player.isMoving = mag > 1e-4;
-    player.speedActive = nowSec < player.speedUntil;
+    player.speedActive = nowSec < player.speedUntil || (hasHex("pri_time_overdrive") && nowSec < player.overdriveUntil);
 
     if (hooks) {
       const [aimX, aimY] = hooks.getMouseArena();
       player.ta = Math.atan2(aimY - player.y, aimX - player.x);
       if (hooks.consumeDashIntent && hooks.consumeDashIntent()) {
         if (nowSec >= player.dashCdUntil) {
-          const dashCd = Math.max(2.2, 3.5 - (saveData.buffLv - 1) * 0.28);
+          const dashCd = getEffectiveDashCdTotal();
           if (mag > 1e-4) {
             player.dashDirX = mx / mag;
             player.dashDirY = my / mag;
@@ -2231,47 +2587,138 @@
             player.dashDirY = Math.sin(player.ta);
           }
           player.ba = Math.atan2(player.dashDirY, player.dashDirX);
-          player.dashUntil = nowSec + DASH_DURATION_SEC;
+          player.dashUntil = nowSec + (phaseBlink ? 0.2 : DASH_DURATION_SEC);
           player.dashCdUntil = nowSec + dashCd;
-          player.invulnUntil = Math.max(player.invulnUntil, nowSec + 0.22);
-          if (hooks.spawnDashBurst) hooks.spawnDashBurst(player.x, player.y, player.ba, "#38BDF8");
+          player.invulnUntil = Math.max(player.invulnUntil, nowSec + (phaseBlink ? 0.32 : 0.22));
+          player.wasDashing = true;
+          player.wasPhaseDashing = phaseBlink;
+          player.dashMineMidDropped = false;
+          if (hasHex("pri_time_overdrive")) {
+            player.overdriveUntil = nowSec + 2.4;
+          }
+          if (hasHex("gld_dash_mine")) {
+            hexMines.push({ id: entitySeq++, x: player.x, y: player.y, explodeAt: nowSec + 2.8, armAt: nowSec + 0.15 });
+          }
+          const burstColor = phaseBlink ? "#E879F9" : "#38BDF8";
+          if (hooks.spawnDashBurst) hooks.spawnDashBurst(player.x, player.y, player.ba, burstColor);
           if (hooks.playDashSound) hooks.playDashSound();
         }
       }
     }
 
+    const canRamAnyCrate = hTier.ramCrate || colossus;
+    const ramFullCrate = saveData.hullLv >= 4 || colossus;
+
     if (nowSec < player.dashUntil) {
-      const dashSpd = BASE_TANK_SPEED * hTier.speedMult * DASH_SPEED_MULT;
+      const dashSpd = BASE_TANK_SPEED * hTier.speedMult * (phaseBlink ? 3.25 : DASH_SPEED_MULT);
       for (let s = 0; s < 4; s++) {
         player.x += player.dashDirX * dashSpd * (dt * 0.25);
         player.y += player.dashDirY * dashSpd * (dt * 0.25);
-        resolveUnitObstacles(player, true, saveData.hullLv >= 3);
+        if (phaseBlink) {
+          const pr = player.radius;
+          player.x = Math.max(pr + 6, Math.min(ARENA_W - pr - 6, player.x));
+          player.y = Math.max(pr + 6, Math.min(ARENA_H - pr - 6, player.y));
+        } else {
+          resolveUnitObstacles(player, true, saveData.hullLv >= 3 || colossus, amphibious);
+        }
+      }
+      if (hasHex("gld_dash_mine") && !player.dashMineMidDropped && player.dashUntil - nowSec <= DASH_DURATION_SEC * 0.5) {
+        player.dashMineMidDropped = true;
+        hexMines.push({ id: entitySeq++, x: player.x, y: player.y, explodeAt: nowSec + 2.8, armAt: nowSec + 0.15 });
       }
       if (hooks && hooks.spawnDashBurst && Math.random() < 0.45) {
-        hooks.spawnDashBurst(player.x, player.y, player.ba, "#38BDF8");
+        hooks.spawnDashBurst(player.x, player.y, player.ba, phaseBlink ? "#E879F9" : "#38BDF8");
       }
-    } else if (player.isMoving) {
-      const nx = mx / mag;
-      const ny = my / mag;
-      const spd = BASE_TANK_SPEED * hTier.speedMult * (player.speedActive ? SPEED_BOOST_MULT : 1.0);
-      for (let s = 0; s < 2; s++) {
-        player.x += nx * spd * (dt * 0.5);
-        player.y += ny * spd * (dt * 0.5);
-        resolveUnitObstacles(player, hTier.ramCrate, saveData.hullLv >= 4);
+    } else {
+      // 冲刺刚结束时的落地结算（氮气尾流加速 + 相位跃迁震荡波）
+      if (player.wasDashing) {
+        player.wasDashing = false;
+        if (hasHex("sil_turbo_dash")) {
+          player.speedUntil = Math.max(player.speedUntil, nowSec + 1.6);
+        }
+        if (player.wasPhaseDashing) {
+          player.wasPhaseDashing = false;
+          resolveUnitObstacles(player, true, true, amphibious);
+          const blinkBlast = 130;
+          if (hooks) {
+            hooks.spawnShockwave(player.x, player.y, blinkBlast, "#E879F9");
+            hooks.playExplosionSound(false);
+          }
+          for (let ci = crates.length - 1; ci >= 0; ci--) {
+            if (Math.hypot(crates[ci].x - player.x, crates[ci].y - player.y) <= blinkBlast) {
+              const [broken] = crates.splice(ci, 1);
+              if (hooks && broken) hooks.spawnCrateBreak(broken.x, broken.y);
+            }
+          }
+          for (const en of [...enemies]) {
+            if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= blinkBlast + en.radius * 0.4) {
+              damageEnemy(en, 3.2);
+            }
+          }
+        }
       }
-      const targetBa = Math.atan2(ny, nx);
-      const adiff = shortestAngleDiff(player.ba, targetBa);
-      player.ba += Math.sign(adiff) * Math.min(Math.abs(adiff), TANK_TURN_SPEED * dt);
+
+      if (player.isMoving) {
+        const nx = mx / mag;
+        const ny = my / mag;
+        let spd = BASE_TANK_SPEED * hTier.speedMult * (player.speedActive ? SPEED_BOOST_MULT : 1.0);
+        if (onWater) spd *= 1.22;
+        for (let s = 0; s < 2; s++) {
+          player.x += nx * spd * (dt * 0.5);
+          player.y += ny * spd * (dt * 0.5);
+          resolveUnitObstacles(player, canRamAnyCrate, ramFullCrate, amphibious);
+        }
+        const targetBa = Math.atan2(ny, nx);
+        const adiff = shortestAngleDiff(player.ba, targetBa);
+        player.ba += Math.sign(adiff) * Math.min(Math.abs(adiff), TANK_TURN_SPEED * dt);
+      }
     }
 
     if (hooks && hooks.consumeFireIntent()) {
       tryPlayerFire(nowSec);
     }
 
-    if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - 24 * dt);
+    if (player.recoil > 0) {
+      const recRate = hasHex("sil_overclock") ? 48 : 24;
+      player.recoil = Math.max(0, player.recoil - recRate * dt);
+    }
+
+    // 冲刺诡雷检测引爆
+    for (let mi = hexMines.length - 1; mi >= 0; mi--) {
+      const mine = hexMines[mi];
+      let triggered = nowSec >= mine.explodeAt;
+      if (!triggered && nowSec >= mine.armAt) {
+        for (const en of enemies) {
+          if (en.hp > 0 && Math.hypot(en.x - mine.x, en.y - mine.y) <= en.radius + 28) {
+            triggered = true;
+            break;
+          }
+        }
+      }
+      if (triggered) {
+        hexMines.splice(mi, 1);
+        const mRad = 96;
+        if (hooks) {
+          if (hooks.spawnHeExplosion) hooks.spawnHeExplosion(mine.x, mine.y, mRad);
+          else hooks.spawnShockwave(mine.x, mine.y, mRad, "#F59E0B");
+          hooks.playExplosionSound(false);
+        }
+        for (let ci = crates.length - 1; ci >= 0; ci--) {
+          if (Math.hypot(crates[ci].x - mine.x, crates[ci].y - mine.y) <= mRad) {
+            const [broken] = crates.splice(ci, 1);
+            if (hooks && broken) hooks.spawnCrateBreak(broken.x, broken.y);
+          }
+        }
+        for (const en of [...enemies]) {
+          if (en.hp > 0 && Math.hypot(en.x - mine.x, en.y - mine.y) <= mRad + en.radius * 0.45) {
+            damageEnemy(en, 3.6);
+          }
+        }
+      }
+    }
 
     // 圣盾自动再生
-    const maxShields = bTier.startShields;
+    const maxShields = computePlayerStartShields(bTier);
     if (maxShields > 0 && player.shields < maxShields && bTier.shieldRegenSec > 0) {
       player.shieldRegenTimer -= dt;
       if (player.shieldRegenTimer <= 0) {
@@ -2285,40 +2732,56 @@
       }
     }
 
-    // Buff Lv.5 苍穹浮游激光僚机自动索敌射击
-    if (bTier.hasDrone) {
-      player.droneAngle += 2.6 * dt;
-      const droneX = player.x + Math.cos(player.droneAngle) * 32;
-      const droneY = player.y + Math.sin(player.droneAngle) * 32;
-      let nearest = null;
-      let bestD = 520;
-      for (const en of enemies) {
-        const d = Math.hypot(en.x - droneX, en.y - droneY);
-        if (d < bestD && hasLineOfSight(droneX, droneY, en.x, en.y)) {
-          bestD = d;
-          nearest = en;
+    // Buff Lv.5 苍穹浮游激光僚机 + 黄金海克斯「双子自律僚机」自动索敌射击
+    const activeDrones = (bTier.hasDrone ? 1 : 0) + (hasHex("gld_twin_drones") ? 1 : 0);
+    if (activeDrones > 0) {
+      player.droneAngle += 2.75 * dt;
+      for (let di = 0; di < activeDrones; di++) {
+        const dAng = player.droneAngle + di * Math.PI;
+        const droneX = player.x + Math.cos(dAng) * 33;
+        const droneY = player.y + Math.sin(dAng) * 33;
+        let nearest = null;
+        let bestD = 540;
+        for (const en of enemies) {
+          const d = Math.hypot(en.x - droneX, en.y - droneY);
+          if (d < bestD && hasLineOfSight(droneX, droneY, en.x, en.y)) {
+            bestD = d;
+            nearest = en;
+          }
         }
-      }
-      if (nearest) {
-        player.droneAim = Math.atan2(nearest.y - droneY, nearest.x - droneX);
-        player.droneFireCd -= dt;
-        if (player.droneFireCd <= 0) {
-          fireBullet("player", droneX, droneY, player.droneAim, 430, 0.9, 2, "drone", 3.4);
-          player.droneFireCd = 1.25;
+        if (nearest) {
+          const aim = Math.atan2(nearest.y - droneY, nearest.x - droneX);
+          if (di === 0) {
+            player.droneAim = aim;
+            player.droneFireCd -= dt;
+            if (player.droneFireCd <= 0) {
+              fireBullet("player", droneX, droneY, aim, 440, 0.95, 2, "drone", 3.4);
+              player.droneFireCd = 1.18;
+            }
+          } else {
+            player.droneAim2 = aim;
+            player.droneFireCd2 -= dt;
+            if (player.droneFireCd2 <= 0) {
+              fireBullet("player", droneX, droneY, aim, 440, 0.95, 2, "drone", 3.4);
+              player.droneFireCd2 = 1.18;
+            }
+          }
+        } else if (di === 0) {
+          player.droneAim = dAng + Math.PI * 0.5;
+        } else {
+          player.droneAim2 = dAng + Math.PI * 0.5;
         }
-      } else {
-        player.droneAim = player.droneAngle + Math.PI * 0.5;
       }
     }
 
     // 拾取战场技能
     for (let i = powerups.length - 1; i >= 0; i--) {
       const pu = powerups[i];
-      if (Math.hypot(player.x - pu.x, player.y - pu.y) <= TANK_RADIUS + POWERUP_RADIUS) {
+      if (Math.hypot(player.x - pu.x, player.y - pu.y) <= player.radius + POWERUP_RADIUS) {
         powerups.splice(i, 1);
         const durMult = bTier.buffDurMult;
         if (pu.kind === "shield") {
-          player.shields = Math.min(3, player.shields + 1);
+          player.shields = Math.min(4, player.shields + 1);
         } else if (pu.kind === "speed") {
           player.speedUntil = nowSec + 7.5 * durMult;
         } else if (pu.kind === "spread") {
@@ -2352,6 +2815,18 @@
         if (bTier.healOnPickup && player.hp < player.maxHp) {
           player.hp = Math.min(player.maxHp, player.hp + 1);
         }
+        // 白银海克斯：战场拾荒者（拾取回血或转赏金，并立即刷新冲刺冷却）
+        if (hasHex("sil_scavenger")) {
+          player.dashCdUntil = 0;
+          if (player.hp < player.maxHp) {
+            player.hp = Math.min(player.maxHp, player.hp + 1);
+          } else {
+            saveData.coins += 12;
+            stageCoinsEarned += 12;
+            persistSave();
+            updateCampaignTopHud();
+          }
+        }
         if (pu.kind !== "emp" && hooks) {
           hooks.spawnPickupBurst(pu.x, pu.y, pu.kind);
           hooks.playPickupSound();
@@ -2360,7 +2835,7 @@
       }
     }
 
-    // 3. 敌军与 Boss 步进 + 车体碰撞
+    // 3. 敌军与 Boss 步进 + 车体碰撞（含泰坦巨像化冲刺碾压）
     for (const en of [...enemies]) {
       if (stageSettled || !player || player.hp <= 0) break;
       if (en.hp <= 0 || !enemies.includes(en)) continue;
@@ -2368,8 +2843,7 @@
       if (en.isBoss) stepBossAI(en, dt, nowSec);
       else stepRegularEnemyAI(en, dt);
 
-      // 与玩家车体碰撞（Boss 冲锋撞击造成伤害并击退）
-      const minDist = TANK_RADIUS + en.radius;
+      const minDist = player.radius + en.radius;
       const dx = player.x - en.x;
       const dy = player.y - en.y;
       const dist = Math.hypot(dx, dy);
@@ -2377,19 +2851,32 @@
         const ux = dist > 1e-4 ? dx / dist : 1;
         const uy = dist > 1e-4 ? dy / dist : 0;
         const push = minDist - dist;
-        player.x += ux * push;
-        player.y += uy * push;
-        resolveUnitObstacles(player, hTier.ramCrate, saveData.hullLv >= 4);
-        if (en.isBoss && en.state === "charging") {
-          damagePlayer(nowSec, saveData.hullLv >= 5 ? 1 : 2);
+        if (colossus && nowSec < player.dashUntil) {
+          en.x -= ux * (push + 16);
+          en.y -= uy * (push + 16);
+          resolveUnitObstacles(en, true, true, false);
+          const lastRam = player.ramHitMap.get(en.id) || 0;
+          if (nowSec - lastRam > 0.32) {
+            player.ramHitMap.set(en.id, nowSec);
+            if (hooks) hooks.spawnShockwave(en.x, en.y, 64, "#E879F9");
+            damageEnemy(en, 4.5);
+          }
+        } else {
+          player.x += ux * push;
+          player.y += uy * push;
+          resolveUnitObstacles(player, canRamAnyCrate, ramFullCrate, amphibious);
+          if (en.isBoss && en.state === "charging") {
+            damagePlayer(nowSec, saveData.hullLv >= 5 ? 1 : 2);
+          }
         }
       }
     }
     if (stageSettled || !player || player.hp <= 0) return;
 
-    // 4. 炮弹步进与碰撞（注意：命中玩家阵亡会立即触发结算并清空 bullets，必须每步判空防止越界崩溃）
+    // 4. 炮弹步进与碰撞（含弹射几何学增伤加速 + 分裂跳弹 + 天启高爆大范围破片）
     const subSteps = 3;
     const subDt = dt / subSteps;
+    const heRadius = HE_BLAST_RADIUS * (hasHex("pri_apocalypse_he") ? 1.32 : 1.0);
     for (let bi = bullets.length - 1; bi >= 0; bi--) {
       if (stageSettled || !player || player.hp <= 0) break;
       if (bi >= bullets.length) continue;
@@ -2428,6 +2915,21 @@
               b.vy -= 2 * vn * ny;
               b.bounces++;
               bounced = true;
+              if (b.ownerType === "player") {
+                if (hasHex("sil_ricochet") && b.bounces <= 4) {
+                  b.vx *= 1.1;
+                  b.vy *= 1.1;
+                  b.dmg *= 1.16;
+                }
+                if (!b.hasSplit && hasHex("gld_split_wall") && bullets.length < 72) {
+                  b.hasSplit = true;
+                  const refAng = Math.atan2(b.vy, b.vx);
+                  const refSpd = Math.hypot(b.vx, b.vy) * 0.96;
+                  const childStyle = b.style === "he" ? "rail" : b.style;
+                  fireBullet("player", b.x, b.y, refAng - 0.38, refSpd, b.dmg * 0.55, Math.max(2, b.maxBounces - 2), childStyle, 3.6, false);
+                  fireBullet("player", b.x, b.y, refAng + 0.38, refSpd, b.dmg * 0.55, Math.max(2, b.maxBounces - 2), childStyle, 3.6, false);
+                }
+              }
               if (hooks) hooks.spawnBounceSparks(b.x, b.y);
               if (b.bounces > b.maxBounces) {
                 removed = true;
@@ -2479,16 +2981,16 @@
               removed = true;
               damageEnemy(en, b.dmg);
               if (b.style === "he") {
-                if (hooks && hooks.spawnHeExplosion) hooks.spawnHeExplosion(b.x, b.y, HE_BLAST_RADIUS);
+                if (hooks && hooks.spawnHeExplosion) hooks.spawnHeExplosion(b.x, b.y, heRadius);
                 if (hooks && hooks.playExplosionSound) hooks.playExplosionSound(false);
                 for (let cidx = crates.length - 1; cidx >= 0; cidx--) {
-                  if (Math.hypot(crates[cidx].x - b.x, crates[cidx].y - b.y) <= HE_BLAST_RADIUS + 12) {
+                  if (Math.hypot(crates[cidx].x - b.x, crates[cidx].y - b.y) <= heRadius + 12) {
                     const [broken] = crates.splice(cidx, 1);
                     if (hooks && broken) hooks.spawnCrateBreak(broken.x, broken.y);
                   }
                 }
                 for (const otherEn of [...enemies]) {
-                  if (otherEn !== en && otherEn.hp > 0 && Math.hypot(otherEn.x - b.x, otherEn.y - b.y) <= HE_BLAST_RADIUS + otherEn.radius * 0.4) {
+                  if (otherEn !== en && otherEn.hp > 0 && Math.hypot(otherEn.x - b.x, otherEn.y - b.y) <= heRadius + otherEn.radius * 0.4) {
                     damageEnemy(otherEn, b.dmg * 0.65);
                   }
                 }
@@ -2497,7 +2999,7 @@
             }
           }
         } else if (player && player.hp > 0) {
-          if (Math.hypot(b.x - player.x, b.y - player.y) <= TANK_RADIUS + b.radius - 1) {
+          if (Math.hypot(b.x - player.x, b.y - player.y) <= player.radius + b.radius - 1) {
             removed = true;
             damagePlayer(nowSec, 1);
             break;
@@ -2870,6 +3372,32 @@
 
     hooks.drawTerrainLayer(ctx, nowSec, waterCells, crates, barrels, powerups);
 
+    // 绘制海克斯冲刺诡雷
+    for (const mine of hexMines) {
+      ctx.save();
+      ctx.translate(mine.x, mine.y);
+      const pulse = 0.55 + 0.45 * Math.sin(nowSec * 16);
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(245, 158, 11, ${(0.25 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#1E293B";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#F59E0B";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = pulse > 0.5 ? "#EF4444" : "#FDE047";
+      ctx.fill();
+      ctx.restore();
+    }
+
     if (hooks.drawWallsLayer) {
       hooks.drawWallsLayer(ctx, walls);
     }
@@ -2892,8 +3420,8 @@
       const hasPickupLaser = nowSec < player.laserUntil;
       const mode = hasPickupLaser ? 2 : bTier.laserSightMode;
       if (mode > 0) {
-        const mx = player.x + Math.cos(player.ta) * (TANK_RADIUS + 10);
-        const my = player.y + Math.sin(player.ta) * (TANK_RADIUS + 10);
+        const mx = player.x + Math.cos(player.ta) * ((player.radius || TANK_RADIUS) + 10);
+        const my = player.y + Math.sin(player.ta) * ((player.radius || TANK_RADIUS) + 10);
         if (mode === 1) {
           ctx.save();
           ctx.strokeStyle = "rgba(244, 63, 94, 0.22)";
@@ -2936,16 +3464,17 @@
       } else {
         drawEvolvedPlayerTank(ctx, player, saveData, nowSec, true);
       }
-      const dashCdTotal = Math.max(2.2, 3.5 - (saveData.buffLv - 1) * 0.28);
+      const dashCdTotal = getEffectiveDashCdTotal();
       const dashRem = player.dashCdUntil - nowSec;
       if (dashRem > 0.04) {
         const ratio = Math.max(0, Math.min(1, 1 - dashRem / dashCdTotal));
+        const barY = player.y + (hasHex("pri_titan_colossus") ? 26 : 21);
         ctx.save();
-        roundRectPath(ctx, player.x - 15, player.y + 21, 30, 4.4, 2.2);
+        roundRectPath(ctx, player.x - 15, barY, 30, 4.4, 2.2);
         ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
         ctx.fill();
-        roundRectPath(ctx, player.x - 14, player.y + 21.9, 28 * ratio, 2.6, 1.3);
-        ctx.fillStyle = "#38BDF8";
+        roundRectPath(ctx, player.x - 14, barY + 0.9, 28 * ratio, 2.6, 1.3);
+        ctx.fillStyle = hasHex("pri_phase_blink") ? "#E879F9" : "#38BDF8";
         ctx.fill();
         ctx.restore();
       }
@@ -2964,12 +3493,196 @@
     for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
   }
 
+  // ==================== 海克斯三选一抽卡与流派重铸交互 ====================
+  function drawUniqueHexChoices(preferredTier, count = 3, extraExcluded = []) {
+    const ownedSet = new Set([...(saveData.hexRunIds || []), ...extraExcluded]);
+    const tierOrder =
+      preferredTier === "prismatic"
+        ? ["prismatic", "gold", "silver"]
+        : preferredTier === "gold"
+          ? ["gold", "silver", "prismatic"]
+          : ["silver", "gold", "prismatic"];
+    const result = [];
+    for (const t of tierOrder) {
+      if (result.length >= count) break;
+      const pool = HEX_AUGMENTS.filter((a) => a.tier === t && !ownedSet.has(a.id) && !result.some((r) => r.id === a.id));
+      pool.sort(() => Math.random() - 0.5);
+      while (pool.length > 0 && result.length < count) {
+        result.push(pool.shift());
+      }
+    }
+    return result;
+  }
+
+  function queueMissingHexDraftsForStage(stageNum) {
+    const targetSlots = Math.min(MAX_HEX_SLOTS, getTargetHexSlotsForStage(stageNum));
+    const currentCount = Array.isArray(saveData.hexRunIds) ? saveData.hexRunIds.length : 0;
+    pendingHexTiers = [];
+    for (let slotIdx = currentCount; slotIdx < targetSlots; slotIdx++) {
+      pendingHexTiers.push(rollSlotTier(slotIdx));
+    }
+    if (pendingHexTiers.length > 0) {
+      openNextQueuedHexDraft();
+    }
+  }
+
+  function openNextQueuedHexDraft() {
+    if (pendingHexTiers.length === 0 || (saveData.hexRunIds || []).length >= MAX_HEX_SLOTS) {
+      pausedForHexDraft = false;
+      currentHexChoices = [];
+      const overlay = document.getElementById("hexDraftOverlay");
+      if (overlay) overlay.classList.add("hidden");
+      return;
+    }
+    currentHexDraftTier = pendingHexTiers.shift();
+    currentHexChoices = drawUniqueHexChoices(currentHexDraftTier, 3);
+    if (currentHexChoices.length === 0) {
+      pausedForHexDraft = false;
+      return;
+    }
+    pausedForHexDraft = true;
+    const overlay = document.getElementById("hexDraftOverlay");
+    if (overlay) overlay.classList.remove("hidden");
+    renderHexDraftModalUI();
+  }
+
+  function renderHexDraftModalUI() {
+    const badgeEl = document.getElementById("hexDraftTierBadge");
+    const titleEl = document.getElementById("hexDraftTitle");
+    const rerollTextEl = document.getElementById("hexRerollCountText");
+    const rowEl = document.getElementById("hexCardsRow");
+    const ownedBarEl = document.getElementById("hexOwnedPreviewBar");
+    if (!rowEl) return;
+
+    const slotNumber = Math.min(MAX_HEX_SLOTS, (saveData.hexRunIds || []).length + 1);
+    const tierMeta = {
+      silver: { label: "SILVER · 白银阶海克斯强化", title: `第 ${slotNumber} 槽位 · 选择一项白银海克斯天赋` },
+      gold: { label: "GOLD · 黄金阶海克斯强化", title: `第 ${slotNumber} 槽位 · 选择一项黄金海克斯天赋` },
+      prismatic: { label: "PRISMATIC · 棱彩阶终极海克斯", title: `第 ${slotNumber} 槽位 · 选择一项棱彩海克斯神装` },
+    }[currentHexDraftTier] || { label: "HEXTECH AUGMENT", title: "选择一项海克斯战车天赋" };
+
+    if (badgeEl) {
+      badgeEl.className = `hex-tier-pill ${currentHexDraftTier}`;
+      badgeEl.textContent = tierMeta.label;
+    }
+    if (titleEl) titleEl.textContent = tierMeta.title;
+    if (rerollTextEl) rerollTextEl.textContent = String(saveData.hexRerolls || 0);
+
+    const canReroll = (saveData.hexRerolls || 0) > 0;
+    const tierCnMap = { silver: "白银阶", gold: "黄金阶", prismatic: "棱彩阶" };
+    rowEl.innerHTML = currentHexChoices
+      .map(
+        (aug, idx) => `
+        <div class="hex-card ${aug.tier}" data-hex-card-index="${idx}">
+          <div class="hex-card-top">
+            <div class="hex-card-meta-row">
+              <span class="hex-hotkey-badge">键 [${idx + 1}]</span>
+              <span class="hex-cat-tag">${tierCnMap[aug.tier] || ""} · ${aug.category}</span>
+            </div>
+            <div class="hex-emblem-circle">${aug.icon}</div>
+            <div class="hex-card-name">${aug.name}</div>
+          </div>
+          <div class="hex-card-desc">${aug.desc}</div>
+          <div class="hex-card-actions">
+            <button type="button" class="hex-select-btn" data-hex-pick="${idx}">装备此符文 (${idx + 1})</button>
+            <button type="button" class="hex-reroll-btn" data-hex-reroll="${idx}" ${canReroll ? "" : "disabled"}>
+              ↻ 换一张 (${saveData.hexRerolls || 0})
+            </button>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+
+    if (ownedBarEl) {
+      const owned = (saveData.hexRunIds || []).map((id) => HEX_AUGMENT_MAP.get(id)).filter(Boolean);
+      ownedBarEl.innerHTML =
+        owned.length > 0
+          ? owned.map((a) => `<span class="hex-mini-chip ${a.tier}" title="${a.desc}">${a.icon} ${a.name}</span>`).join("")
+          : `<span style="font-size:12px;color:#64748b">暂未装配，请选择你的第一枚海克斯核心！</span>`;
+    }
+  }
+
+  function applyNewlyPickedHexToActivePlayer(augId) {
+    if (!player) return;
+    player.radius = getEffectivePlayerRadius();
+    const hTier = UPGRADE_BRANCHES.hull.tiers[saveData.hullLv - 1];
+    const newMaxHp = computePlayerMaxHp(hTier);
+    if (newMaxHp > player.maxHp) {
+      const diff = newMaxHp - player.maxHp;
+      player.maxHp = newMaxHp;
+      player.hp += diff;
+    }
+    if (augId === "sil_plated_armor") {
+      player.shields = Math.min(4, player.shields + 1);
+    }
+    resolveUnitObstacles(player, true, true, hasHex("sil_amphibious"));
+  }
+
+  function pickHexCard(index) {
+    if (!pausedForHexDraft || index < 0 || index >= currentHexChoices.length) return false;
+    const chosen = currentHexChoices[index];
+    if (!chosen) return false;
+    if (!Array.isArray(saveData.hexRunIds)) saveData.hexRunIds = [];
+    if (!saveData.hexRunIds.includes(chosen.id) && saveData.hexRunIds.length < MAX_HEX_SLOTS) {
+      saveData.hexRunIds.push(chosen.id);
+      persistSave();
+      applyNewlyPickedHexToActivePlayer(chosen.id);
+    }
+    if (hooks) {
+      hooks.playPickupSound();
+      hooks.showToast(`⚡ 已激活海克斯强化：【${chosen.name}】`);
+    }
+    updateCampaignTopHud();
+    renderCampaignBottomHud();
+    if (pendingHexTiers.length > 0 && saveData.hexRunIds.length < MAX_HEX_SLOTS) {
+      openNextQueuedHexDraft();
+    } else {
+      pausedForHexDraft = false;
+      currentHexChoices = [];
+      const overlay = document.getElementById("hexDraftOverlay");
+      if (overlay) overlay.classList.add("hidden");
+    }
+    return true;
+  }
+
+  function rerollHexCard(index) {
+    if (!pausedForHexDraft || (saveData.hexRerolls || 0) <= 0) return false;
+    if (index < 0 || index >= currentHexChoices.length) return false;
+    const currentIds = currentHexChoices.map((c) => c.id);
+    const targetTier = currentHexChoices[index] ? currentHexChoices[index].tier : currentHexDraftTier;
+    const replacement = drawUniqueHexChoices(targetTier, 1, currentIds);
+    if (replacement.length === 0) {
+      if (hooks) hooks.showToast("当前符文池已无更多可替换词条");
+      return false;
+    }
+    saveData.hexRerolls = Math.max(0, (saveData.hexRerolls || 0) - 1);
+    persistSave();
+    currentHexChoices[index] = replacement[0];
+    if (hooks) hooks.playBounceSound();
+    renderHexDraftModalUI();
+    return true;
+  }
+
+  function resetHexBuildRun() {
+    saveData.hexRunIds = [];
+    saveData.hexRerolls = 3;
+    persistSave();
+    closeArmoryModal();
+    if (hooks) {
+      hooks.playPickupSound();
+      hooks.showToast("⚡ 已清空本轮海克斯词条并重置 3 次重随，请重新构筑流派！");
+    }
+    startStage(currentStageNum || saveData.selectedStage || 1);
+  }
+
   // ==================== UI 面板与实时改装预览台更新 ====================
   function updateStartScreenSummary() {}
 
   function updateCampaignTopHud() {
     const stagePill = document.getElementById("campaignStagePill");
     const coinsEl = document.getElementById("topCoinsValue");
+    const hexCountEl = document.getElementById("topHexCount");
     if (stagePill) {
       const isBoss = Boolean(currentStageDef && currentStageDef.boss);
       stagePill.textContent = isBoss
@@ -2979,6 +3692,9 @@
     }
     if (coinsEl) {
       coinsEl.textContent = String(saveData.coins);
+    }
+    if (hexCountEl) {
+      hexCountEl.textContent = String((saveData.hexRunIds || []).length);
     }
     updateStartScreenSummary();
   }
@@ -3031,7 +3747,18 @@
     }
 
     const remaining = enemies.length + spawnQueue.length;
-    const heBadge = player.heShots > 0 ? ` · <strong style="color:#fb923c">💥 高爆弹×${player.heShots}</strong>` : "";
+    const heBadge = hasHex("pri_apocalypse_he")
+      ? ` · <strong style="color:#f472b6">🔥 永久天启高爆</strong>`
+      : player.heShots > 0
+        ? ` · <strong style="color:#fb923c">💥 高爆弹×${player.heShots}</strong>`
+        : "";
+    const ownedHex = (saveData.hexRunIds || []).map((id) => HEX_AUGMENT_MAP.get(id)).filter(Boolean);
+    const hexHudHtml =
+      ownedHex.length > 0
+        ? `<span>·</span><span style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">海克斯：${ownedHex
+            .map((a) => `<span class="hex-mini-chip ${a.tier}" title="${a.name}：${a.desc}">${a.icon} ${a.name}</span>`)
+            .join("")}</span>`
+        : "";
     sb.innerHTML = `
       <div class="camp-hud-strip">
         <span>战车装甲 <span class="hp-hearts">${hpHtml}</span> (${player.hp}/${player.maxHp}${player.shields > 0 ? ` +${player.shields}盾` : ""})${heBadge}</span>
@@ -3039,6 +3766,7 @@
         <span>剩余敌军：<strong style="color:#f87171">${remaining}</strong></span>
         <span>·</span>
         <span>进化：武器 Lv.${saveData.weaponLv} / 装甲 Lv.${saveData.hullLv} / 核心 Lv.${saveData.buffLv} · <strong style="color:#38bdf8">右键/Shift 冲刺</strong></span>
+        ${hexHudHtml}
       </div>
     `;
   }
@@ -3111,11 +3839,12 @@
     const oldMax = player.maxHp;
     const hTier = UPGRADE_BRANCHES.hull.tiers[saveData.hullLv - 1];
     const bTier = UPGRADE_BRANCHES.buff.tiers[saveData.buffLv - 1];
-    player.maxHp = hTier.maxHp;
-    if (hTier.maxHp > oldMax) {
-      player.hp += hTier.maxHp - oldMax;
+    const targetMaxHp = computePlayerMaxHp(hTier);
+    player.maxHp = targetMaxHp;
+    if (targetMaxHp > oldMax) {
+      player.hp += targetMaxHp - oldMax;
     }
-    player.shields = Math.max(player.shields, bTier.startShields);
+    player.shields = Math.max(player.shields, computePlayerStartShields(bTier));
     renderCampaignBottomHud();
   }
 
@@ -3127,9 +3856,34 @@
     const rankTitleEl = document.getElementById("previewTankTitle");
     const statsGridEl = document.getElementById("previewStatsGrid");
     const previewHintEl = document.getElementById("previewModeHint");
+    const hexCountHintEl = document.getElementById("armoryHexCountHint");
+    const hexListEl = document.getElementById("armoryHexList");
     if (!cardsEl || !gridEl) return;
 
     if (coinsText) coinsText.textContent = String(saveData.coins);
+
+    const ownedHex = (saveData.hexRunIds || []).map((id) => HEX_AUGMENT_MAP.get(id)).filter(Boolean);
+    if (hexCountHintEl) {
+      hexCountHintEl.textContent = `${ownedHex.length} / ${MAX_HEX_SLOTS} 已激活 · 剩余重随 ${saveData.hexRerolls || 0} 次`;
+    }
+    if (hexListEl) {
+      hexListEl.innerHTML =
+        ownedHex.length > 0
+          ? ownedHex
+              .map(
+                (a) => `
+              <div class="armory-hex-item ${a.tier}">
+                <span class="armory-hex-icon">${a.icon}</span>
+                <div>
+                  <div class="armory-hex-name">${a.name}</div>
+                  <div class="armory-hex-desc">${a.desc}</div>
+                </div>
+              </div>
+            `
+              )
+              .join("")
+          : `<div class="armory-hex-empty">尚未抽取海克斯强化，出击进入关卡即可触发三选一构筑！</div>`;
+    }
 
     const previewLevels = {
       weaponLv: saveData.weaponLv,
@@ -3157,11 +3911,14 @@
     const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
     if (statsGridEl) {
       const volleyShots = previewLevels.weaponLv >= 4 ? 3 : previewLevels.weaponLv === 3 ? 2 : 1;
+      const totalHp = computePlayerMaxHp(hT);
+      const totalShield = computePlayerStartShields(bT);
+      const hasAnyDrone = bT.hasDrone || hasHex("gld_twin_drones");
       statsGridEl.innerHTML = `
         <div class="stat-mini-box"><span>齐射火力</span><strong>${(wT.dmg * volleyShots).toFixed(1)}</strong></div>
-        <div class="stat-mini-box"><span>装甲上限</span><strong>${hT.maxHp} HP</strong></div>
+        <div class="stat-mini-box"><span>装甲上限</span><strong>${totalHp} HP</strong></div>
         <div class="stat-mini-box"><span>机动移速</span><strong>${Math.round(hT.speedMult * 100)}%</strong></div>
-        <div class="stat-mini-box"><span>开局圣盾</span><strong>${bT.startShields} 层${bT.hasDrone ? "+僚机" : ""}</strong></div>
+        <div class="stat-mini-box"><span>开局圣盾</span><strong>${totalShield} 层${hasAnyDrone ? "+僚机" : ""}</strong></div>
       `;
     }
 
@@ -3411,16 +4168,47 @@
 
       const closeArmoryBtn = document.getElementById("closeArmoryBtn");
       const resetUpgradesBtn = document.getElementById("resetUpgradesBtn");
+      const resetHexRunBtn = document.getElementById("resetHexRunBtn");
       const launchSelectedBtn = document.getElementById("launchSelectedStageBtn");
       const openArmoryBtn = document.getElementById("openArmoryBtn");
+      const openHexDeckBtn = document.getElementById("openHexDeckBtn");
       const retryStageBtn = document.getElementById("retryStageBtn");
       const campNextStageBtn = document.getElementById("campNextStageBtn");
       const campOpenArmoryBtn = document.getElementById("campOpenArmoryBtn");
       const campRetryBtn = document.getElementById("campRetryBtn");
+      const hexCardsRow = document.getElementById("hexCardsRow");
 
       if (closeArmoryBtn) closeArmoryBtn.addEventListener("click", () => { closeArmoryBtn.blur(); closeArmoryModal(); });
       if (resetUpgradesBtn) resetUpgradesBtn.addEventListener("click", () => { resetUpgradesBtn.blur(); resetAllUpgrades(); });
+      if (resetHexRunBtn) resetHexRunBtn.addEventListener("click", () => { resetHexRunBtn.blur(); resetHexBuildRun(); });
       if (openArmoryBtn) openArmoryBtn.addEventListener("click", () => { openArmoryBtn.blur(); openArmoryModal(); });
+      if (openHexDeckBtn) {
+        openHexDeckBtn.addEventListener("click", () => {
+          openHexDeckBtn.blur();
+          if (pausedForHexDraft) return;
+          openArmoryModal();
+        });
+      }
+      if (hexCardsRow) {
+        hexCardsRow.addEventListener("click", (ev) => {
+          const rerollBtn = ev.target.closest("[data-hex-reroll]");
+          if (rerollBtn) {
+            ev.stopPropagation();
+            rerollHexCard(Number(rerollBtn.getAttribute("data-hex-reroll")));
+            return;
+          }
+          const pickBtn = ev.target.closest("[data-hex-pick]");
+          if (pickBtn) {
+            ev.stopPropagation();
+            pickHexCard(Number(pickBtn.getAttribute("data-hex-pick")));
+            return;
+          }
+          const cardEl = ev.target.closest("[data-hex-card-index]");
+          if (cardEl) {
+            pickHexCard(Number(cardEl.getAttribute("data-hex-card-index")));
+          }
+        });
+      }
       if (retryStageBtn) {
         retryStageBtn.addEventListener("click", () => {
           retryStageBtn.blur();
@@ -3480,14 +4268,20 @@
     exitCampaign() {
       active = false;
       pausedForArmory = false;
+      pausedForHexDraft = false;
+      pendingHexTiers = [];
+      currentHexChoices = [];
       stageSettled = false;
       bullets = [];
+      hexMines = [];
       enemies = [];
       spawnQueue = [];
       currentBoss = null;
       hideCampaignSettlement();
+      const hexOverlay = document.getElementById("hexDraftOverlay");
       const bossBar = document.getElementById("bossHudBar");
       const warnBanner = document.getElementById("bossWarningBanner");
+      if (hexOverlay) hexOverlay.classList.add("hidden");
       if (bossBar) bossBar.classList.add("hidden");
       if (warnBanner) warnBanner.classList.add("hidden");
       updateStartScreenSummary();
@@ -3498,8 +4292,14 @@
     isSettled() {
       return stageSettled;
     },
+    isHexDraftOpen() {
+      return active && pausedForHexDraft;
+    },
+    pickHexCard,
+    rerollHexCard,
+    resetHexBuildRun,
     triggerEnterKeyNext() {
-      if (!active || pausedForArmory || !stageSettled || !player) return false;
+      if (!active || pausedForArmory || pausedForHexDraft || !stageSettled || !player) return false;
       if (player.hp > 0) {
         startStage(Math.min(20, currentStageNum + 1));
         return true;
@@ -3514,5 +4314,6 @@
     renderPreviewCanvases,
     getStages: () => CAMPAIGN_STAGES,
     getSaveData: () => saveData,
+    getHexPool: () => HEX_AUGMENTS,
   };
 })();

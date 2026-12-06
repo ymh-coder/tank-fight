@@ -2680,6 +2680,30 @@
     if (isTypingInInput()) return;
     const code = e.code;
 
+    if (
+      activeAppMode === "campaign" &&
+      !e.repeat &&
+      window.TankCampaign &&
+      window.TankCampaign.isHexDraftOpen &&
+      window.TankCampaign.isHexDraftOpen()
+    ) {
+      if (code === "Digit1" || code === "Numpad1") {
+        e.preventDefault();
+        window.TankCampaign.pickHexCard(0);
+        return;
+      }
+      if (code === "Digit2" || code === "Numpad2") {
+        e.preventDefault();
+        window.TankCampaign.pickHexCard(1);
+        return;
+      }
+      if (code === "Digit3" || code === "Numpad3") {
+        e.preventDefault();
+        window.TankCampaign.pickHexCard(2);
+        return;
+      }
+    }
+
     if (code === "Enter") {
       if (activeAppMode === "campaign" && window.TankCampaign && window.TankCampaign.triggerEnterKeyNext()) {
         e.preventDefault();

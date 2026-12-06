@@ -79,6 +79,7 @@
         <span class="telemetry-pill">FPS <strong id="campFpsValue">60</strong></span>
         <span class="campaign-stage-pill" id="campaignStagePill">第 1 / 20 关</span>
         <span class="campaign-coin-pill" title="击毁敌坦与通关可获得战功币升级装备">💰 <strong id="topCoinsValue">0</strong></span>
+        <button id="openHexDeckBtn" class="hex-top-btn" title="查看已激活的海克斯战车符文或重铸流派">⚡ 海克斯 (<span id="topHexCount">0</span>)</button>
         <button id="openArmoryBtn" class="armory-top-btn">🔧 装备升级 / 选关</button>
         <button id="retryStageBtn" class="restart-top-btn">重玩本关</button>
       </div>
@@ -156,6 +157,26 @@
         </div>
       </div>
 
+      <!-- 单人闯关模式：海克斯强化符文三选一全息抽卡层 -->
+      <div id="hexDraftOverlay" class="hex-draft-overlay hidden">
+        <div class="hex-draft-panel">
+          <div class="hex-draft-header">
+            <span id="hexDraftTierBadge" class="hex-tier-pill silver">SILVER · 白银阶海克斯强化</span>
+            <h2 id="hexDraftTitle" class="hex-draft-title">选择一项海克斯战车天赋</h2>
+            <p id="hexDraftSubtitle" class="hex-draft-subtitle">
+              按数字键 <strong>1 / 2 / 3</strong> 或点击卡牌直接装备 · 剩余重随次数：<strong id="hexRerollCountText">3</strong>
+            </p>
+          </div>
+
+          <div id="hexCardsRow" class="hex-cards-row"></div>
+
+          <div class="hex-owned-footer">
+            <span class="hex-owned-label">已装配海克斯构筑：</span>
+            <div id="hexOwnedPreviewBar" class="hex-owned-bar"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- 单人闯关模式：装备升级进化军械库 & 20关选关中心 -->
       <div id="armoryModal" class="armory-modal-backdrop hidden">
         <div class="armory-modal-panel">
@@ -165,6 +186,7 @@
               <span class="armory-coins-badge">可用战功币：💰 <strong id="armoryCoinsText">0</strong></span>
             </div>
             <div class="armory-header-right">
+              <button id="resetHexRunBtn" class="mini-btn accent" title="清空当前局内海克斯词条并重新抽取本关构筑">⚡ 重铸海克斯流派</button>
               <button id="resetUpgradesBtn" class="mini-btn" title="重置所有装备等级并100%返还已消耗战功币">重置改装 (返还金币)</button>
               <button id="closeArmoryBtn" class="icon-close-btn" aria-label="关闭">✕</button>
             </div>
@@ -184,8 +206,14 @@
               </button>
             </div>
 
-            <!-- 右侧：三大装备进化树 + 20关关卡选择 -->
+            <!-- 右侧：三大装备进化树 + 海克斯构筑栏 + 20关关卡选择 -->
             <div class="armory-controls-col">
+              <div class="section-label">
+                <span>⚡ 当前海克斯战车符文构筑（最多 6 槽 · 通关首领必得高阶海克斯）</span>
+                <span id="armoryHexCountHint" class="stage-legend-hint" style="color:#38bdf8">0 / 6 已激活</span>
+              </div>
+              <div id="armoryHexList" class="armory-hex-list"></div>
+
               <div class="section-label">
                 <span>三维装备升级（每次升级均直接改变战车部件建模与火力属性）</span>
               </div>
