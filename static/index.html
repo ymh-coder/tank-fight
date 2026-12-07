@@ -67,10 +67,11 @@
           <span class="telemetry-pill">FPS <strong id="fpsValue">60</strong></span>
           <span class="telemetry-pill">Ping <strong id="topPingValue">--</strong> ms</span>
         </div>
+        <button id="multiHexBadgeBtn" class="hex-top-btn" title="点击打开房间海克斯大乱斗设置或查看已装配符文">⚡ 海克斯乱斗</button>
         <button id="roomCodeBtn" class="room-code-btn" title="点击切换房间或联机设置">
           房间 <span id="roomCodeText">----</span>
         </button>
-        <button id="restartGameBtn" class="restart-top-btn hidden" title="房主专属：重置比分并开启新地图">重新开始</button>
+        <button id="restartGameBtn" class="restart-top-btn hidden" title="房主专属：重置比分与海克斯并开启新对局">重新开始</button>
         <button id="inviteBtn" class="invite-btn">邀请好友</button>
       </div>
 
@@ -109,10 +110,10 @@
 
       <!-- 多人模式：单人等待好友时的轻量级快捷引导条 -->
       <div id="soloBanner" class="solo-banner hidden">
-        <span>等待好友加入（最多 5 人）</span>
+        <span>等待好友加入（最多 5 人 · 支持⚡海克斯大乱斗）</span>
         <button id="openLobbyRoomsBtn" class="banner-action-btn accent">🌐 浏览公开房间</button>
-        <button id="quick2v2Btn" class="banner-action-btn primary">开启 2v2 对战 (AI补位)</button>
-        <button id="quickFfaBtn" class="banner-action-btn">5人混战 (AI补位)</button>
+        <button id="quick2v2Btn" class="banner-action-btn primary">开启 2v2 海克斯乱斗 (AI补位)</button>
+        <button id="quickFfaBtn" class="banner-action-btn">5人海克斯混战 (AI补位)</button>
       </div>
 
       <!-- 全局轻提示 -->
@@ -157,7 +158,7 @@
         </div>
       </div>
 
-      <!-- 单人闯关模式：海克斯强化符文三选一全息抽卡层 -->
+      <!-- 单人 & 多人通用：海克斯强化符文三选一全息抽卡层（多人模式额外启用倒计时条与全员锁定进度条） -->
       <div id="hexDraftOverlay" class="hex-draft-overlay hidden">
         <div class="hex-draft-panel">
           <div class="hex-draft-header">
@@ -166,7 +167,15 @@
             <p id="hexDraftSubtitle" class="hex-draft-subtitle">
               按数字键 <strong>1 / 2 / 3</strong> 或点击卡牌直接装备 · 剩余重随次数：<strong id="hexRerollCountText">3</strong>
             </p>
+            <div id="hexDraftTimerBarWrap" class="hex-timer-wrap hidden">
+              <div class="hex-timer-track">
+                <div id="hexDraftTimerFill" class="hex-timer-fill" style="width: 100%"></div>
+              </div>
+              <span id="hexDraftTimerText" class="hex-timer-text">12.0s</span>
+            </div>
           </div>
+
+          <div id="hexDraftLockStatusBar" class="hex-lock-status-bar hidden"></div>
 
           <div id="hexCardsRow" class="hex-cards-row"></div>
 
@@ -295,6 +304,16 @@
               <button id="resetScoreBtn" class="mini-btn">重置比分</button>
               <button id="soundToggleBtn" class="mini-btn">音效: 开</button>
             </div>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <div class="section-label">
+            <span>⚡ 海克斯大乱斗（第 1 / 3 / 5 / 7 局全员限时 12s 同步三选一）</span>
+          </div>
+          <div class="btn-group wrap">
+            <button id="multiHexToggleBtn" type="button" class="seg-btn active">⚡ 海克斯乱斗: 开启</button>
+            <button id="multiHexResetBtn" type="button" class="mini-btn accent">↻ 重铸全员海克斯并重开</button>
           </div>
         </div>
 

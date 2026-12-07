@@ -165,6 +165,7 @@
   const topPingValueEl = document.getElementById("topPingValue");
   const roomCodeBtn = document.getElementById("roomCodeBtn");
   const roomCodeText = document.getElementById("roomCodeText");
+  const multiHexBadgeBtn = document.getElementById("multiHexBadgeBtn");
   const restartGameBtn = document.getElementById("restartGameBtn");
   const inviteBtn = document.getElementById("inviteBtn");
 
@@ -213,6 +214,41 @@
   const newMapBtn = document.getElementById("newMapBtn");
   const resetScoreBtn = document.getElementById("resetScoreBtn");
   const soundToggleBtn = document.getElementById("soundToggleBtn");
+  const multiHexToggleBtn = document.getElementById("multiHexToggleBtn");
+  const multiHexResetBtn = document.getElementById("multiHexResetBtn");
+
+  // 多人海克斯大乱斗同步抽卡 DOM
+  const hexDraftOverlayEl = document.getElementById("hexDraftOverlay");
+  const hexDraftTierBadgeEl = document.getElementById("hexDraftTierBadge");
+  const hexDraftTitleEl = document.getElementById("hexDraftTitle");
+  const hexDraftSubtitleEl = document.getElementById("hexDraftSubtitle");
+  const hexDraftTimerWrapEl = document.getElementById("hexDraftTimerBarWrap");
+  const hexDraftTimerFillEl = document.getElementById("hexDraftTimerFill");
+  const hexDraftTimerTextEl = document.getElementById("hexDraftTimerText");
+  const hexDraftLockBarEl = document.getElementById("hexDraftLockStatusBar");
+  const hexCardsRowEl = document.getElementById("hexCardsRow");
+  const hexOwnedPreviewBarEl = document.getElementById("hexOwnedPreviewBar");
+
+  const MULTI_HEX_META = {
+    sil_ricochet: { tier: "silver", icon: "🎯", tag: "弹道强化", name: "弹射几何学", desc: "炮弹最大反弹次数 +4，每次撞墙反弹后弹速 +10%（最高叠满 4 次）。" },
+    sil_turbo_dash: { tier: "silver", icon: "💨", tag: "机动战术", name: "氮气尾流", desc: "战术冲刺冷却缩短 32%（3.5s→2.38s），且冲刺结束后额外获得 1.5 秒涡轮极速。" },
+    sil_scavenger: { tier: "silver", icon: "🧰", tag: "续航补给", name: "战场拾荒者", desc: "拾取任意战场道具立即重置战术冲刺冷却，并额外获得 2.2 秒机动加速与短暂圣盾缓冲。" },
+    sil_overclock: { tier: "silver", icon: "⚙️", tag: "火力强化", name: "超频装弹机", desc: "主炮射击冷却缩短 22%，且自身同时在场炮弹上限 +2（5→7 发）。" },
+    sil_aegis_plating: { tier: "silver", icon: "🛡️", tag: "重装防御", name: "反应圣盾装甲", desc: "每小局开局自带 1 层圣盾，且你的圣盾层数上限提升至 2 层！" },
+    sil_amphibious: { tier: "silver", icon: "🌊", tag: "地形特化", name: "两栖气垫底盘", desc: "战车可直接无视水域障碍高速渡河，且处于水域上时移动速度额外 +20%。" },
+    gld_dash_mine: { tier: "gold", icon: "💣", tag: "战术陷阱", name: "冲刺诡雷轨迹", desc: "每次战术冲刺在起点与路径布下 2 枚高爆感应诡雷，敌坦靠近或 3.0 秒后引爆碎箱杀敌。" },
+    gld_split_wall: { tier: "gold", icon: "✨", tag: "弹道质变", name: "分裂跳弹", desc: "主炮炮弹首次撞墙反弹时，额外分裂出 2 枚 ±20° 散射次级穿甲弹！" },
+    gld_emp_aegis: { tier: "gold", icon: "⚡", tag: "控制反制", name: "电磁反击护盾", desc: "每当你的圣盾被击碎时，自动向周围释放 240px 电磁脉冲，清空敌弹并瘫痪敌坦 2.0 秒。" },
+    gld_bush_phantom: { tier: "gold", icon: "🌿", tag: "地形刺客", name: "丛林幽灵伏击", desc: "处于草丛隐蔽区及出草后 1.8 秒内，射速提升 30%，且射出的主炮免费升格为穿甲高爆弹！" },
+    gld_vampiric_shield: { tier: "gold", icon: "🩸", tag: "以战养战", name: "嗜血圣盾核心", desc: "每次击毁敌方坦克立即获得 1 层圣盾（最高叠至 2 层），并立即刷新战术冲刺冷却！" },
+    gld_twin_drone: { tier: "gold", icon: "🛸", tag: "召唤协同", name: "自律浮游僚机", desc: "战车外围环绕一架黄金浮游激光僚机，每 1.45 秒向视野内最近敌坦自动发射高速激光弹。" },
+    pri_titan_colossus: { tier: "prismatic", icon: "👑", tag: "终极重装", name: "泰坦巨像化", desc: "战车体型放大 22%，每局开局自带双层圣盾，可直接碾碎木箱，冲刺撞击敌坦直接将其碾碎（或破盾击退）！" },
+    pri_bullet_waltz: { tier: "prismatic", icon: "🎆", tag: "终极弹幕", name: "弹幕圆舞曲", desc: "每第 4 次主炮开火时，向战车四周环状齐射 8 枚超导磁轨弹幕，横扫全屏死角！" },
+    pri_chain_collapse: { tier: "prismatic", icon: "☢️", tag: "终极爆破", name: "链式湮灭反应", desc: "被你击毁的敌坦会原地发生 125px 剧烈殉爆，炸毁周围木箱并对波及的其他敌坦造成致命连锁爆炸！" },
+    pri_phase_blink: { tier: "prismatic", icon: "🌀", tag: "终极机动", name: "相位跃迁引擎", desc: "战术冲刺升格为无视迷宫内墙与障碍物的量子穿墙跃迁，落地迸发 120px 相位震荡波杀伤敌坦！" },
+    pri_apocalypse_he: { tier: "prismatic", icon: "🔥", tag: "终极火力", name: "天启高爆改装", desc: "主炮永久发射穿甲高爆弹（贯穿木箱并触发大范围破片爆轰），且高爆与油桶爆炸半径扩大 30%！" },
+    pri_time_overdrive: { tier: "prismatic", icon: "⏳", tag: "终极掌控", name: "超导时间裂隙", desc: "每次战术冲刺后的 2.4 秒内射速翻倍、移速 +30%，且击毁敌坦立即返还 75% 冲刺冷却！" },
+  };
 
   const playerCountText = document.getElementById("playerCountText");
   const pingText = document.getElementById("pingText");
@@ -687,6 +723,15 @@
   let crates = [];
   let barrels = [];
   let powerups = [];
+  let multiMines = [];
+
+  let multiHexBrawlEnabled = true;
+  let multiHexUnlockedSlots = 0;
+  let multiHexDraft = null;
+  let multiHexDeadlineMs = 0;
+  let multiHexDurationSec = 12;
+  let multiHexPickedIdx = -1;
+  let lastRenderedMultiHexKey = "";
 
   const consumedPowerupIds = new Map();
   const optimisticBuffUntil = {
@@ -1031,6 +1076,14 @@
       ws = null;
     }
     settlementState = null;
+    multiHexDraft = null;
+    multiHexDeadlineMs = 0;
+    multiHexPickedIdx = -1;
+    lastRenderedMultiHexKey = "";
+    if (activeAppMode === "multiplayer" && hexDraftOverlayEl) {
+      hexDraftOverlayEl.classList.add("hidden");
+      hexDraftOverlayEl.classList.remove("is-locked-waiting");
+    }
     renderTanks.clear();
     renderBullets.clear();
     resetRoundPredictionCaches();
@@ -1172,36 +1225,49 @@
     return ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   }
 
-  function resolveTankObstaclesClient(st) {
+  function isPointOnWaterCell(px, py) {
+    const col = Math.floor(px / CELL_SIZE);
+    const row = Math.floor(py / CELL_SIZE);
     for (let i = 0; i < waterCells.length; i++) {
-      const [wc, wr] = waterCells[i];
-      const wx = wc * CELL_SIZE;
-      const wy = wr * CELL_SIZE;
-      const pushed = resolveCircleAABB(st.x, st.y, TANK_RADIUS, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE);
-      if (pushed) {
-        st.x = pushed[0];
-        st.y = pushed[1];
+      if (waterCells[i][0] === col && waterCells[i][1] === row) return true;
+    }
+    return false;
+  }
+
+  function resolveTankObstaclesClient(st, tankRadius = TANK_RADIUS, ignoreWater = false, crushCrates = false) {
+    if (!ignoreWater) {
+      for (let i = 0; i < waterCells.length; i++) {
+        const [wc, wr] = waterCells[i];
+        const wx = wc * CELL_SIZE;
+        const wy = wr * CELL_SIZE;
+        const pushed = resolveCircleAABB(st.x, st.y, tankRadius, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE);
+        if (pushed) {
+          st.x = pushed[0];
+          st.y = pushed[1];
+        }
       }
     }
 
-    for (let i = 0; i < crates.length; i++) {
-      const cr = crates[i];
-      const pushed = resolveCircleAABB(
-        st.x,
-        st.y,
-        TANK_RADIUS,
-        cr.x - CRATE_HALF,
-        cr.y - CRATE_HALF,
-        cr.x + CRATE_HALF,
-        cr.y + CRATE_HALF
-      );
-      if (pushed) {
-        st.x = pushed[0];
-        st.y = pushed[1];
+    if (!crushCrates) {
+      for (let i = 0; i < crates.length; i++) {
+        const cr = crates[i];
+        const pushed = resolveCircleAABB(
+          st.x,
+          st.y,
+          tankRadius,
+          cr.x - CRATE_HALF,
+          cr.y - CRATE_HALF,
+          cr.x + CRATE_HALF,
+          cr.y + CRATE_HALF
+        );
+        if (pushed) {
+          st.x = pushed[0];
+          st.y = pushed[1];
+        }
       }
     }
 
-    const minBarD = TANK_RADIUS + BARREL_RADIUS;
+    const minBarD = tankRadius + BARREL_RADIUS;
     for (let i = 0; i < barrels.length; i++) {
       const bar = barrels[i];
       const dx = st.x - bar.x;
@@ -1218,7 +1284,7 @@
       }
     }
 
-    const minR = TANK_RADIUS + WALL_THICKNESS;
+    const minR = tankRadius + WALL_THICKNESS;
     for (let i = 0; i < wallBoxes.length; i++) {
       const [wx1, wy1, wx2, wy2, minx, miny, maxx, maxy] = wallBoxes[i];
       if (
@@ -1245,13 +1311,25 @@
     }
   }
 
-  function stepTankPhysicsClient(st, mx, my, dt, hasSpeedBoost = false, isEmp = false, dashVec = null) {
+  function stepTankPhysicsClient(st, mx, my, dt, hasSpeedBoost = false, isEmp = false, dashVec = null, hexIds = null) {
+    const hList = Array.isArray(hexIds) ? hexIds : [];
+    const hasTitan = hList.includes("pri_titan_colossus");
+    const hasAmphibious = hList.includes("sil_amphibious");
+    const hasPhaseBlink = hList.includes("pri_phase_blink");
+    const tankR = hasTitan ? TANK_RADIUS * 1.22 : TANK_RADIUS;
+
     if (dashVec) {
-      const dashSpd = TANK_SPEED * DASH_SPEED_MULT;
+      const dashSpd = TANK_SPEED * (hasPhaseBlink ? 3.25 : DASH_SPEED_MULT);
       for (let sub = 0; sub < 4; sub++) {
         st.x += dashVec[0] * dashSpd * (dt * 0.25);
         st.y += dashVec[1] * dashSpd * (dt * 0.25);
-        resolveTankObstaclesClient(st);
+        if (hasPhaseBlink) {
+          const margin = tankR + WALL_THICKNESS;
+          st.x = Math.max(margin, Math.min(ARENA_W - margin, st.x));
+          st.y = Math.max(margin, Math.min(ARENA_H - margin, st.y));
+        } else {
+          resolveTankObstaclesClient(st, tankR, hasAmphibious, hasTitan);
+        }
       }
       st.ba = Math.atan2(dashVec[1], dashVec[0]);
       return;
@@ -1262,11 +1340,12 @@
       const ny = my / mag;
       const scale = Math.min(1.0, mag);
       const empMult = isEmp ? 0.28 : 1.0;
-      const spd = TANK_SPEED * (hasSpeedBoost ? SPEED_BOOST_MULT : 1.0) * empMult;
+      const waterMult = hasAmphibious && isPointOnWaterCell(st.x, st.y) ? 1.2 : 1.0;
+      const spd = TANK_SPEED * (hasSpeedBoost ? SPEED_BOOST_MULT : 1.0) * waterMult * empMult;
       for (let sub = 0; sub < 2; sub++) {
         st.x += nx * spd * scale * (dt * 0.5);
         st.y += ny * spd * scale * (dt * 0.5);
-        resolveTankObstaclesClient(st);
+        resolveTankObstaclesClient(st, tankR, hasAmphibious, hasTitan);
       }
       const targetBa = Math.atan2(ny, nx);
       const adiff = shortestAngleDiff(st.ba, targetBa);
@@ -1486,7 +1565,7 @@
       }
     }
 
-    const renderKey = `${currentRound}:${outcome}:${hostId}:${tanksList.map((t) => `${t.id}:${t.kills}:${t.score}:${t.alive}`).join(",")}`;
+    const renderKey = `${currentRound}:${outcome}:${hostId}:${tanksList.map((t) => `${t.id}:${t.kills}:${t.score}:${t.alive}:${(t.hexIds || []).join("+")}`).join(",")}`;
     if (renderKey === lastRenderedSettlementKey) return;
     const isFirstPopup = lastRenderedSettlementKey === "";
     lastRenderedSettlementKey = renderKey;
@@ -1524,6 +1603,7 @@
         const meTag = t.id === myId ? " (你)" : "";
         const hostTag = t.id === hostId ? " [房主]" : "";
         const botTag = t.isBot ? " [AI]" : "";
+        const hexHtml = renderTankHexBadgesHtml(t.hexIds);
         const statusHtml = t.alive
           ? '<span class="status-alive">存活</span>'
           : '<span class="status-dead">阵亡</span>';
@@ -1535,7 +1615,7 @@
           <li class="settlement-player-row">
             <div class="player-badge-left">
               <span class="color-dot" style="background:${pal.body}"></span>
-              <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}</span>
+              <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}${hexHtml}</span>
             </div>
             <div>${statText} · ${statusHtml}</div>
           </li>
@@ -1654,30 +1734,52 @@
     `;
   }
 
+  function renderTankHexBadgesHtml(hexIds) {
+    if (!Array.isArray(hexIds) || hexIds.length === 0) return "";
+    const items = hexIds
+      .map((hid) => {
+        const meta = MULTI_HEX_META[hid];
+        if (!meta) return "";
+        const tierCn = meta.tier === "prismatic" ? "棱彩" : meta.tier === "gold" ? "黄金" : "白银";
+        const tip = `${meta.name}（${tierCn}）：${meta.desc}`;
+        return `<span class="player-hex-mini tier-${meta.tier}" title="${escapeHtml(tip)}">${meta.icon}</span>`;
+      })
+      .join("");
+    return items ? `<span class="player-hex-icons">${items}</span>` : "";
+  }
+
   function renderScoreboard(tanksList) {
     if (activeAppMode !== "multiplayer") return;
     let sig = "";
     if (gameMode === "team") {
-      const greenHumans = tanksList.filter((t) => !t.isBot && t.team === "green").map((t) => t.name).join(" / ");
-      const grayHumans = tanksList.filter((t) => !t.isBot && t.team === "gray").map((t) => t.name).join(" / ");
-      sig = `team:${teamScores.green}:${modeLabel}:${teamScores.gray}:${greenHumans}:${grayHumans}`;
+      const greenUnits = tanksList.filter((t) => !t.isBot && t.team === "green");
+      const grayUnits = tanksList.filter((t) => !t.isBot && t.team === "gray");
+      const greenKey = greenUnits.map((t) => `${t.name}:${(t.hexIds || []).join("+")}`).join("/");
+      const grayKey = grayUnits.map((t) => `${t.name}:${(t.hexIds || []).join("+")}`).join("/");
+      sig = `team:${teamScores.green}:${modeLabel}:${teamScores.gray}:${greenKey}:${grayKey}:${multiHexBrawlEnabled ? 1 : 0}`;
       if (sig === lastScoreSignature) return;
       lastScoreSignature = sig;
+      const greenHtml = greenUnits
+        .map((t) => `<span class="score-player-name">${escapeHtml(t.name)}${renderTankHexBadgesHtml(t.hexIds)}</span>`)
+        .join("");
+      const grayHtml = grayUnits
+        .map((t) => `<span class="score-player-name">${escapeHtml(t.name)}${renderTankHexBadgesHtml(t.hexIds)}</span>`)
+        .join("");
       scoreboardEl.innerHTML = `
         <div class="score-unit">
-          ${greenHumans ? `<span class="score-player-name">${escapeHtml(greenHumans)}</span>` : ""}
+          ${greenHtml}
           ${createSideTankSVG("green")}
           <span class="score-num">${Number(teamScores.green) || 0}</span>
         </div>
-        <div class="mode-divider">${escapeHtml(modeLabel)}</div>
+        <div class="mode-divider">${escapeHtml(modeLabel)}${multiHexBrawlEnabled ? " · ⚡" : ""}</div>
         <div class="score-unit">
           ${createSideTankSVG("gray")}
           <span class="score-num">${Number(teamScores.gray) || 0}</span>
-          ${grayHumans ? `<span class="score-player-name">${escapeHtml(grayHumans)}</span>` : ""}
+          ${grayHtml}
         </div>
       `;
     } else {
-      sig = "ffa:" + tanksList.map((t) => `${t.id}:${t.name}:${t.color}:${t.score}`).join("|");
+      sig = "ffa:" + tanksList.map((t) => `${t.id}:${t.name}:${t.color}:${t.score}:${(t.hexIds || []).join("+")}`).join("|") + `:${multiHexBrawlEnabled ? 1 : 0}`;
       if (sig === lastScoreSignature) return;
       lastScoreSignature = sig;
       scoreboardEl.innerHTML =
@@ -1686,12 +1788,12 @@
             (t) => `
           <div class="score-unit" title="${escapeHtml(t.name)}">
             ${createSideTankSVG(t.color)}
-            <span class="score-player-name">${escapeHtml(t.name)}</span>
+            <span class="score-player-name">${escapeHtml(t.name)}${renderTankHexBadgesHtml(t.hexIds)}</span>
             <span class="score-num">${Number(t.score) || 0}</span>
           </div>
         `
           )
-          .join("") + `<div class="mode-divider">混战</div>`;
+          .join("") + `<div class="mode-divider">混战${multiHexBrawlEnabled ? " · ⚡" : ""}</div>`;
     }
   }
 
@@ -1699,6 +1801,29 @@
     if (restartGameBtn) {
       restartGameBtn.classList.toggle("hidden", activeAppMode !== "multiplayer" || !myId || hostId !== myId);
     }
+    const humanTotal = tanksList.filter((t) => !t.isBot).length;
+    const canControlHex = Boolean(myId && (hostId === myId || humanTotal <= 1));
+    const meTank = tanksList.find((t) => t.id === myId);
+    const myHexCount = meTank && Array.isArray(meTank.hexIds) ? meTank.hexIds.length : 0;
+
+    if (multiHexBadgeBtn) {
+      multiHexBadgeBtn.classList.toggle("is-off", !multiHexBrawlEnabled);
+      multiHexBadgeBtn.textContent = multiHexBrawlEnabled
+        ? `⚡ 海克斯 ${myHexCount}/4`
+        : "⚡ 海克斯: 关";
+    }
+    if (multiHexToggleBtn) {
+      multiHexToggleBtn.classList.toggle("active", multiHexBrawlEnabled);
+      multiHexToggleBtn.disabled = !canControlHex;
+      multiHexToggleBtn.textContent = multiHexBrawlEnabled
+        ? "⚡ 海克斯大乱斗：已开启"
+        : "🛡️ 纯净竞技（点击开启海克斯）";
+    }
+    if (multiHexResetBtn) {
+      multiHexResetBtn.disabled = !canControlHex;
+      multiHexResetBtn.classList.toggle("hidden", !multiHexBrawlEnabled);
+    }
+
     playerCountText.textContent = String(tanksList.length);
     modeTeamBtn.classList.toggle("active", gameMode === "team");
     modeFfaBtn.classList.toggle("active", gameMode === "ffa");
@@ -1710,6 +1835,7 @@
         const hostTag = t.id === hostId ? " [房主]" : "";
         const meTag = t.id === myId ? " (你)" : "";
         const botTag = t.isBot ? " [AI]" : "";
+        const hexHtml = renderTankHexBadgesHtml(t.hexIds);
         const teamText =
           gameMode === "team"
             ? t.team === "green"
@@ -1720,7 +1846,7 @@
           <li class="player-item">
             <div class="player-badge-left">
               <span class="color-dot" style="background:${pal.body}"></span>
-              <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}</span>
+              <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}${hexHtml}</span>
             </div>
             <span class="player-meta">${teamText} · 击毁 ${Number(t.kills) || 0}</span>
           </li>
@@ -1744,7 +1870,7 @@
       activeRooms
         .map(
           (r) =>
-            `${r.code}:${r.hostName || ""}:${r.humans ?? r.count ?? 0}:${r.bots || 0}:${r.max || 5}:${r.joinable}:${r.modeLabel || r.mode || ""}:${r.round || 1}:${r.inSettlement ? 1 : 0}`
+            `${r.code}:${r.hostName || ""}:${r.humans ?? r.count ?? 0}:${r.bots || 0}:${r.max || 5}:${r.joinable}:${r.modeLabel || r.mode || ""}:${r.round || 1}:${r.inSettlement ? 1 : 0}:${r.hexBrawl !== false ? 1 : 0}`
         )
         .join(";");
     if (renderKey === lastRenderedActiveRoomsKey) return;
@@ -1767,6 +1893,7 @@
         const popText = bots > 0 ? `真人 ${humans}/${maxP} · +${bots}AI` : `真人 ${humans}/${maxP}`;
         const modeText = escapeHtml(r.modeLabel || (r.mode === "ffa" ? "各自混战" : "组队对抗"));
         const hostLabel = r.hostName ? `房主: ${escapeHtml(r.hostName)}` : "公开房间";
+        const hexPill = r.hexBrawl !== false ? '<span class="room-hex-tag">⚡海克斯</span>' : "";
 
         let actionHtml = "";
         if (isCurrent) {
@@ -1782,6 +1909,7 @@
             <div class="room-row-main">
               <span class="room-code-pill">#${escapeHtml(codeStr)}</span>
               <span class="room-host-text">${hostLabel}</span>
+              ${hexPill}
               <span class="room-meta-tag">${modeText}</span>
               <span class="room-meta-tag">${popText}</span>
             </div>
@@ -2177,28 +2305,228 @@
   }
 
   // ==================== 本地 0ms 乐观开火与战术冲刺预测（多人模式） ====================
+  function tankHasMultiHex(tank, hexId) {
+    return Boolean(tank && Array.isArray(tank.hexIds) && tank.hexIds.includes(hexId));
+  }
+
+  function isMultiHexDraftActive() {
+    return activeAppMode === "multiplayer" && Boolean(multiHexDraft && multiHexDraft.active);
+  }
+
+  function pickMultiHexCard(idx) {
+    if (!isMultiHexDraftActive() || !multiHexDraft || multiHexDraft.locked) return;
+    const choices = multiHexDraft.choices || [];
+    if (idx < 0 || idx >= choices.length) return;
+    multiHexPickedIdx = idx;
+    multiHexDraft.locked = true;
+    lastRenderedMultiHexKey = "";
+    syncMultiHexDraftUI(multiHexDraft, Array.from(renderTanks.values()));
+    playPickupSound();
+    sendWs({ type: "hex_pick", index: idx });
+  }
+
+  function rerollMultiHexCard(idx) {
+    if (!isMultiHexDraftActive() || !multiHexDraft || multiHexDraft.locked) return;
+    if ((Number(multiHexDraft.rerolls) || 0) <= 0) return;
+    const choices = multiHexDraft.choices || [];
+    if (idx < 0 || idx >= choices.length) return;
+    playBounceSound();
+    sendWs({ type: "hex_reroll", index: idx });
+  }
+
+  function updateMultiHexDraftCountdown(nowMs) {
+    if (!isMultiHexDraftActive() || !hexDraftTimerFillEl || !hexDraftTimerTextEl) return;
+    const remSec = Math.max(0, (multiHexDeadlineMs - nowMs) / 1000);
+    const pct = Math.max(0, Math.min(100, (remSec / Math.max(1, multiHexDurationSec)) * 100));
+    hexDraftTimerFillEl.style.width = `${pct.toFixed(1)}%`;
+    hexDraftTimerFillEl.classList.toggle("is-urgent", remSec <= 3.5);
+    const locks = Array.isArray(multiHexDraft.locks) ? multiHexDraft.locks : [];
+    const lockedCnt = locks.filter((l) => l.locked).length;
+    hexDraftTimerTextEl.textContent = `全员同步选牌 ${remSec.toFixed(1)}s · 已锁定 ${lockedCnt}/${locks.length}`;
+  }
+
+  function syncMultiHexDraftUI(rawDraft, tanksList) {
+    if (activeAppMode !== "multiplayer" || !hexDraftOverlayEl) return;
+    if (!rawDraft || !rawDraft.active) {
+      if (multiHexDraft) {
+        multiHexDraft = null;
+        multiHexDeadlineMs = 0;
+        multiHexPickedIdx = -1;
+        lastRenderedMultiHexKey = "";
+      }
+      hexDraftOverlayEl.classList.add("hidden");
+      hexDraftOverlayEl.classList.remove("is-locked-waiting");
+      return;
+    }
+
+    const myPayload =
+      rawDraft.playersDraft && myId && rawDraft.playersDraft[myId]
+        ? rawDraft.playersDraft[myId]
+        : rawDraft;
+    const choices = Array.isArray(myPayload.choices) ? myPayload.choices : [];
+    const rerolls = Number(myPayload.rerolls) || 0;
+    const locked = Boolean(myPayload.locked);
+    const slotNum = Number(rawDraft.slot) || 1;
+    const maxSlots = Number(rawDraft.maxSlots) || 4;
+    const tier = rawDraft.tier || "silver";
+    const locks = Array.isArray(rawDraft.locks) ? rawDraft.locks : [];
+    multiHexDurationSec = Number(rawDraft.duration) || 12;
+
+    const nowMs = performance.now();
+    const targetDeadline = nowMs + Math.max(0, Number(rawDraft.remaining) || 0) * 1000;
+    if (!multiHexDeadlineMs || Math.abs(targetDeadline - multiHexDeadlineMs) > 360) {
+      multiHexDeadlineMs = targetDeadline;
+    }
+    if (!locked) {
+      multiHexPickedIdx = -1;
+    }
+
+    multiHexDraft = {
+      active: true,
+      slot: slotNum,
+      maxSlots,
+      tier,
+      choices,
+      rerolls,
+      locked,
+      locks,
+    };
+
+    hexDraftOverlayEl.classList.remove("hidden");
+    hexDraftOverlayEl.classList.toggle("is-locked-waiting", locked);
+    if (hexDraftTimerWrapEl) hexDraftTimerWrapEl.classList.remove("hidden");
+    if (hexDraftLockBarEl) hexDraftLockBarEl.classList.remove("hidden");
+    updateMultiHexDraftCountdown(nowMs);
+
+    const meTank = tanksList.find((t) => t.id === myId);
+    const myOwnedIds = meTank && Array.isArray(meTank.hexIds) ? meTank.hexIds : [];
+    const renderKey = [
+      slotNum,
+      tier,
+      locked ? 1 : 0,
+      multiHexPickedIdx,
+      rerolls,
+      choices.map((c) => c.id).join(","),
+      locks.map((l) => `${l.id}:${l.locked ? 1 : 0}`).join(","),
+      myOwnedIds.join(","),
+    ].join("|");
+
+    if (renderKey === lastRenderedMultiHexKey) return;
+    lastRenderedMultiHexKey = renderKey;
+
+    const tierMeta = {
+      silver: { label: "SILVER · 联机白银阶海克斯", title: `第 ${slotNum}/${maxSlots} 槽位 · 全员限时同步三选一` },
+      gold: { label: "GOLD · 联机黄金阶海克斯", title: `第 ${slotNum}/${maxSlots} 槽位 · 全员限时同步三选一` },
+      prismatic: { label: "PRISMATIC · 联机棱彩终极神装", title: `第 ${slotNum}/${maxSlots} 槽位 · 全员棱彩神装三选一` },
+    }[tier] || { label: "HEXTECH BRAWL", title: "全员限时海克斯三选一" };
+
+    if (hexDraftTierBadgeEl) {
+      hexDraftTierBadgeEl.className = `hex-tier-pill ${tier}`;
+      hexDraftTierBadgeEl.textContent = tierMeta.label;
+    }
+    if (hexDraftTitleEl) hexDraftTitleEl.textContent = tierMeta.title;
+    if (hexDraftSubtitleEl) {
+      hexDraftSubtitleEl.innerHTML = locked
+        ? "<strong>✅ 已锁定本轮海克斯符文</strong> · 全员真人锁定后将立即开战！"
+        : `按数字键 <strong>[1] [2] [3]</strong> 秒锁卡牌 · 全员选完即刻开战 · 剩余单卡重随：<strong>${rerolls}</strong> 次`;
+    }
+
+    if (hexDraftLockBarEl) {
+      hexDraftLockBarEl.innerHTML = locks
+        .map((lk) => {
+          const meMark = lk.id === myId ? " (你)" : lk.isBot ? " [AI]" : "";
+          const stateTxt = lk.locked ? "已锁定" : "选牌中";
+          return `
+            <span class="hex-lock-player-chip${lk.locked ? " is-locked" : ""}">
+              <span class="hex-lock-dot"></span>
+              <span>${escapeHtml(lk.name || "玩家")}${meMark} · ${stateTxt}</span>
+            </span>
+          `;
+        })
+        .join("");
+    }
+
+    const tierCnMap = { silver: "白银阶", gold: "黄金阶", prismatic: "棱彩阶" };
+    const canReroll = !locked && rerolls > 0;
+    if (hexCardsRowEl) {
+      hexCardsRowEl.innerHTML = choices
+        .map((aug, idx) => {
+          const isPicked = locked && (multiHexPickedIdx === idx || myOwnedIds.includes(aug.id));
+          return `
+            <div class="hex-card tier-${aug.tier}${isPicked ? " locked-choice" : ""}" data-multi-hex-card="${idx}">
+              <div class="hex-card-top">
+                <span class="hex-key-hint">[${idx + 1}]</span>
+                <span class="hex-card-tag">${escapeHtml(tierCnMap[aug.tier] || "")} · ${escapeHtml(aug.tag || "")}</span>
+              </div>
+              <div class="hex-card-icon-wrap">
+                <span class="hex-card-icon">${aug.icon || "⚡"}</span>
+              </div>
+              <h4 class="hex-card-name">${escapeHtml(aug.name || "")}</h4>
+              <p class="hex-card-desc">${escapeHtml(aug.desc || "")}</p>
+              <div class="hex-card-actions">
+                <button type="button" class="hex-reroll-btn" data-multi-hex-reroll="${idx}" ${canReroll ? "" : "disabled"}>
+                  ↻ 换一张 (${rerolls})
+                </button>
+                <button type="button" class="hex-pick-btn" data-multi-hex-pick="${idx}" ${locked ? "disabled" : ""}>
+                  ${isPicked ? "✓ 已锁定" : "锁定装备"}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    if (hexOwnedPreviewBarEl) {
+      if (myOwnedIds.length === 0) {
+        hexOwnedPreviewBarEl.innerHTML =
+          '<span class="hex-owned-empty">当前对局尚未装备海克斯符文（第 1 / 3 / 5 / 7 局各解锁 1 槽，共 4 槽）</span>';
+      } else {
+        hexOwnedPreviewBarEl.innerHTML =
+          '<span class="hex-owned-label">本局已装备：</span>' +
+          myOwnedIds
+            .map((id) => {
+              const a = MULTI_HEX_META[id];
+              if (!a) return "";
+              return `<span class="hex-owned-chip tier-${a.tier}" title="${escapeHtml(a.desc)}">${a.icon} ${escapeHtml(a.name)}</span>`;
+            })
+            .join("");
+      }
+    }
+  }
+
   function tryPredictLocalFire() {
-    if (settlementState) return 0;
+    if (settlementState || isMultiHexDraftActive()) return 0;
     const me = renderTanks.get(myId);
     if (!me || !me.alive || me.emp) return 0;
 
     const nowMs = performance.now();
-    if (nowMs - lastLocalFireAt < FIRE_COOLDOWN_MS) return 0;
+    let cdMs = FIRE_COOLDOWN_MS;
+    if (tankHasMultiHex(me, "sil_overclock")) cdMs *= 0.78;
+    if (me.overdrive) cdMs *= 0.5;
+    if (me.bushPhantom) cdMs *= 0.7;
+    if (nowMs - lastLocalFireAt < cdMs) return 0;
 
     let myBullets = predictedBullets.size;
     for (const b of renderBullets.values()) {
       if (b.owner === myId) myBullets++;
     }
-    const maxAllowed = MAX_BULLETS_PER_TANK + (me.spread > 0 || optimisticBuffUntil.spread > nowMs ? 4 : 0);
+    const bonusCap = (tankHasMultiHex(me, "sil_overclock") ? 2 : 0) + (me.spread > 0 || optimisticBuffUntil.spread > nowMs ? 4 : 0);
+    const maxAllowed = MAX_BULLETS_PER_TANK + bonusCap;
     if (myBullets >= maxAllowed) return 0;
 
     lastLocalFireAt = nowMs;
     const fid = ++fireSeq;
     const ang = myAimAngle;
-    const muzzleDist = TANK_RADIUS + 8.5;
+    const tankR = tankHasMultiHex(me, "pri_titan_colossus") ? TANK_RADIUS * 1.22 : TANK_RADIUS;
+    const muzzleDist = tankR + 8.5;
     const bx = me.x + Math.cos(ang) * muzzleDist;
     const by = me.y + Math.sin(ang) * muzzleDist;
-    const useHe = (me.he || 0) > 0 || optimisticBuffUntil.he > nowMs;
+    const useHe =
+      (me.he || 0) > 0 ||
+      optimisticBuffUntil.he > nowMs ||
+      tankHasMultiHex(me, "pri_apocalypse_he") ||
+      Boolean(me.bushPhantom);
     const bSpd = BULLET_SPEED * (useHe ? HE_SPEED_MULT : 1.0);
 
     predictedBullets.set(fid, {
@@ -2220,7 +2548,7 @@
   }
 
   function tryPredictLocalDash() {
-    if (settlementState) return false;
+    if (settlementState || isMultiHexDraftActive()) return false;
     const me = renderTanks.get(myId);
     if (!me || !me.alive || me.emp) return false;
     const nowMs = performance.now();
@@ -2237,9 +2565,12 @@
     }
     const dashAng = Math.atan2(localDashDirY, localDashDirX);
     me.ba = dashAng;
-    localDashUntil = nowMs + DASH_DURATION_SEC * 1000;
-    localDashCdUntil = nowMs + DASH_COOLDOWN_SEC * 1000;
-    spawnDashBurst(me.x, me.y, dashAng, "#38BDF8");
+    const isPhase = tankHasMultiHex(me, "pri_phase_blink");
+    const durSec = isPhase ? 0.2 : DASH_DURATION_SEC;
+    const cdSec = DASH_COOLDOWN_SEC * (tankHasMultiHex(me, "sil_turbo_dash") ? 0.68 : 1.0);
+    localDashUntil = nowMs + durSec * 1000;
+    localDashCdUntil = nowMs + cdSec * 1000;
+    spawnDashBurst(me.x, me.y, dashAng, isPhase ? "#E879F9" : "#38BDF8");
     playDashSound();
     return true;
   }
@@ -2260,6 +2591,7 @@
     pendingInputs.length = 0;
     predictedBullets.clear();
     consumedPowerupIds.clear();
+    multiMines = [];
     dashGhosts.length = 0;
     clearBattlefieldDecals();
     localDashUntil = 0;
@@ -2385,8 +2717,15 @@
     if (st.hostId !== undefined) {
       hostId = st.hostId;
     }
+    if (st.hexBrawl !== undefined) {
+      multiHexBrawlEnabled = Boolean(st.hexBrawl);
+    }
+    if (st.hexUnlockedSlots !== undefined) {
+      multiHexUnlockedSlots = Number(st.hexUnlockedSlots) || 0;
+    }
     if (st.crates) crates = st.crates;
     if (st.barrels) barrels = st.barrels;
+    if (Array.isArray(st.mines)) multiMines = st.mines;
 
     for (const [cid, ts] of Array.from(consumedPowerupIds.entries())) {
       if (nowMs - ts > 4000) consumedPowerupIds.delete(cid);
@@ -2405,6 +2744,11 @@
     modeLabel = st.modeLabel || "1v1";
     teamScores = st.teamScores || { green: 0, gray: 0 };
 
+    const draftPaused = Boolean(st.hexDraft && st.hexDraft.active);
+    if (draftPaused) {
+      pendingInputs.length = 0;
+    }
+
     const seenIds = new Set();
     for (const t of st.tanks || []) {
       seenIds.add(t.id);
@@ -2416,11 +2760,11 @@
           pendingInputs.shift();
         }
         const recon = { x: t.x, y: t.y, ba: t.ba };
-        if (t.alive && !st.settlement) {
-          const speedActive = Boolean(t.speed) || optimisticBuffUntil.speed > nowMs;
+        if (t.alive && !st.settlement && !draftPaused) {
+          const speedActive = Boolean(t.speed) || Boolean(t.overdrive) || optimisticBuffUntil.speed > nowMs;
           for (let i = 0; i < pendingInputs.length; i++) {
             const inp = pendingInputs[i];
-            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt, speedActive, Boolean(t.emp), inp.dashVec || null);
+            stepTankPhysicsClient(recon, inp.mx, inp.my, inp.dt, speedActive, Boolean(t.emp), inp.dashVec || null, t.hexIds);
           }
         }
 
@@ -2452,13 +2796,19 @@
           existing.kills = t.kills;
           existing.alive = t.alive;
           existing.shield = t.shield;
+          existing.shieldLayers = t.shieldLayers || 0;
           existing.speed = t.speed;
+          existing.overdrive = Boolean(t.overdrive);
+          existing.bushPhantom = Boolean(t.bushPhantom);
           existing.laser = t.laser;
           existing.spread = t.spread;
           existing.he = t.he;
           existing.emp = t.emp;
           existing.dash = t.dash;
           existing.dashCd = t.dashCd;
+          existing.hexIds = Array.isArray(t.hexIds) ? t.hexIds : [];
+          existing.droneAngle = t.droneAngle;
+          existing.droneAim = t.droneAim;
           existing.errX = recon.x - existing.x;
           existing.errY = recon.y - existing.y;
           existing.tba = recon.ba;
@@ -2488,13 +2838,19 @@
           existing.kills = t.kills;
           existing.alive = t.alive;
           existing.shield = t.shield;
+          existing.shieldLayers = t.shieldLayers || 0;
           existing.speed = t.speed;
+          existing.overdrive = Boolean(t.overdrive);
+          existing.bushPhantom = Boolean(t.bushPhantom);
           existing.laser = t.laser;
           existing.spread = t.spread;
           existing.he = t.he;
           existing.emp = t.emp;
           existing.dash = t.dash;
           existing.dashCd = t.dashCd;
+          existing.hexIds = Array.isArray(t.hexIds) ? t.hexIds : [];
+          existing.droneAngle = t.droneAngle;
+          existing.droneAim = t.droneAim;
           existing.tx = t.x;
           existing.ty = t.y;
           existing.vx = t.vx || 0;
@@ -2511,7 +2867,7 @@
     const seenBullets = new Set();
     for (const b of st.bullets || []) {
       seenBullets.add(b.id);
-      const bStyle = b.he ? "he" : "normal";
+      const bStyle = b.style || (b.he ? "he" : "normal");
       if (b.owner === myId && b.fid && predictedBullets.has(b.fid)) {
         const pb = predictedBullets.get(b.fid);
         predictedBullets.delete(b.fid);
@@ -2579,7 +2935,7 @@
         playExplosionSound(false);
       } else if (ev.type === "dash") {
         if (ev.owner !== myId) {
-          spawnDashBurst(ev.x, ev.y, ev.angle, "#38BDF8");
+          spawnDashBurst(ev.x, ev.y, ev.angle, ev.phase ? "#E879F9" : "#38BDF8");
           playDashSound();
         }
       } else if (ev.type === "pickup") {
@@ -2590,14 +2946,21 @@
       } else if (ev.type === "explode") {
         spawnTankExplosion(ev.x, ev.y, ev.color);
         playExplosionSound(false);
+      } else if (ev.type === "hex_draft_start") {
+        keys.clear();
+        mouseDown = false;
+        playPickupSound();
+      } else if (ev.type === "hex_locked" && ev.owner === myId) {
+        playPickupSound();
       } else if (ev.type === "round_win" && ev.winner) {
         showRoundToast(ev.winner);
       }
     }
 
     const totalTanks = (st.tanks || []).length;
-    soloBanner.classList.toggle("hidden", totalTanks >= 2 || Boolean(st.settlement));
+    soloBanner.classList.toggle("hidden", totalTanks >= 2 || Boolean(st.settlement) || draftPaused);
 
+    syncMultiHexDraftUI(st.hexDraft || null, st.tanks || []);
     updateSettlementOverlay(st.settlement, st.tanks || []);
     renderScoreboard(st.tanks || []);
     updateRoomModalUI(st.tanks || []);
@@ -2615,13 +2978,13 @@
   }
 
   function getMoveVector() {
-    if (activeAppMode === "multiplayer" && settlementState) return [0, 0];
+    if (activeAppMode === "multiplayer" && (settlementState || isMultiHexDraftActive())) return [0, 0];
     return getRawMoveVector();
   }
 
   function dispatchInputNow(forceSend = false) {
     if (activeAppMode !== "multiplayer") return;
-    if (!ws || ws.readyState !== WebSocket.OPEN || !myId || settlementState) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !myId || settlementState || isMultiHexDraftActive()) return;
     const [mx, my] = getMoveVector();
     const me = renderTanks.get(myId);
     if (me && mouseInside) {
@@ -2680,6 +3043,24 @@
     if (isTypingInInput()) return;
     const code = e.code;
 
+    if (activeAppMode === "multiplayer" && !e.repeat && isMultiHexDraftActive()) {
+      if (code === "Digit1" || code === "Numpad1") {
+        e.preventDefault();
+        pickMultiHexCard(0);
+        return;
+      }
+      if (code === "Digit2" || code === "Numpad2") {
+        e.preventDefault();
+        pickMultiHexCard(1);
+        return;
+      }
+      if (code === "Digit3" || code === "Numpad3") {
+        e.preventDefault();
+        pickMultiHexCard(2);
+        return;
+      }
+    }
+
     if (
       activeAppMode === "campaign" &&
       !e.repeat &&
@@ -2732,14 +3113,14 @@
       const had = keys.has(code);
       keys.add(code);
       e.preventDefault();
-      if (!had && activeAppMode === "multiplayer") dispatchInputNow(true);
+      if (!had && activeAppMode === "multiplayer" && !isMultiHexDraftActive()) dispatchInputNow(true);
     } else if (code === "ShiftLeft" || code === "ShiftRight") {
       if (activeAppMode === "start") return;
       e.preventDefault();
       if (!e.repeat) {
         if (activeAppMode === "campaign") {
           campaignDashPulse = true;
-        } else if (activeAppMode === "multiplayer" && !settlementState) {
+        } else if (activeAppMode === "multiplayer" && !settlementState && !isMultiHexDraftActive()) {
           if (tryPredictLocalDash()) {
             pendingDashClick = true;
             dispatchInputNow(true);
@@ -2752,7 +3133,7 @@
       if (!e.repeat) {
         if (activeAppMode === "campaign") {
           campaignFirePulse = true;
-        } else if (!settlementState) {
+        } else if (!settlementState && !isMultiHexDraftActive()) {
           pendingFireClick = true;
           pendingFireFid = tryPredictLocalFire();
           dispatchInputNow(true);
@@ -2800,7 +3181,7 @@
         campaignDashPulse = true;
         return;
       }
-      if (activeAppMode === "multiplayer" && !settlementState) {
+      if (activeAppMode === "multiplayer" && !settlementState && !isMultiHexDraftActive()) {
         updateMouseCoords(e);
         const me = renderTanks.get(myId);
         if (me) {
@@ -2825,7 +3206,7 @@
         roomModal.classList.add("hidden");
         return;
       }
-      if (settlementState) return;
+      if (settlementState || isMultiHexDraftActive()) return;
       updateMouseCoords(e);
       const me = renderTanks.get(myId);
       if (me) {
@@ -2841,7 +3222,7 @@
   window.addEventListener("mouseup", (e) => {
     if (e.button === 0 && mouseDown) {
       mouseDown = false;
-      if (activeAppMode === "multiplayer") dispatchInputNow(true);
+      if (activeAppMode === "multiplayer" && !isMultiHexDraftActive()) dispatchInputNow(true);
     }
   });
 
@@ -2878,6 +3259,50 @@
     restartGameBtn.addEventListener("click", () => {
       ensureAudio();
       sendWs({ type: "restart_game" });
+    });
+  }
+
+  if (multiHexBadgeBtn) {
+    multiHexBadgeBtn.addEventListener("click", () => {
+      ensureAudio();
+      toggleOrOpenRoomModal(true);
+    });
+  }
+
+  if (multiHexToggleBtn) {
+    multiHexToggleBtn.addEventListener("click", () => {
+      ensureAudio();
+      sendWs({ type: "toggle_hex_brawl" });
+    });
+  }
+
+  if (multiHexResetBtn) {
+    multiHexResetBtn.addEventListener("click", () => {
+      ensureAudio();
+      sendWs({ type: "reset_hex_brawl" });
+    });
+  }
+
+  if (hexCardsRowEl) {
+    hexCardsRowEl.addEventListener("click", (ev) => {
+      if (!isMultiHexDraftActive()) return;
+      ensureAudio();
+      const rerollBtn = ev.target.closest("[data-multi-hex-reroll]");
+      if (rerollBtn) {
+        ev.stopPropagation();
+        rerollMultiHexCard(Number(rerollBtn.getAttribute("data-multi-hex-reroll")));
+        return;
+      }
+      const pickBtn = ev.target.closest("[data-multi-hex-pick]");
+      if (pickBtn) {
+        ev.stopPropagation();
+        pickMultiHexCard(Number(pickBtn.getAttribute("data-multi-hex-pick")));
+        return;
+      }
+      const cardEl = ev.target.closest("[data-multi-hex-card]");
+      if (cardEl) {
+        pickMultiHexCard(Number(cardEl.getAttribute("data-multi-hex-card")));
+      }
     });
   }
 
@@ -3783,18 +4208,51 @@
     c.restore();
   }
 
+  function drawMultiMines(c, nowSec) {
+    if (!multiMines || multiMines.length === 0) return;
+    for (let i = 0; i < multiMines.length; i++) {
+      const m = multiMines[i];
+      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 9.5 + (m.id || i));
+      c.save();
+      c.translate(m.x, m.y);
+      c.beginPath();
+      c.arc(0, 0, 28, 0, Math.PI * 2);
+      c.strokeStyle = `rgba(249, 115, 22, ${(0.22 + pulse * 0.25).toFixed(2)})`;
+      c.lineWidth = 1.3;
+      c.setLineDash([5, 4]);
+      c.stroke();
+      c.setLineDash([]);
+
+      c.beginPath();
+      c.arc(0, 0, 8.6, 0, Math.PI * 2);
+      c.fillStyle = "#1E293B";
+      c.fill();
+      c.lineWidth = 1.8;
+      c.strokeStyle = "#F59E0B";
+      c.stroke();
+
+      c.beginPath();
+      c.arc(0, 0, 3.6 + pulse * 1.4, 0, Math.PI * 2);
+      c.fillStyle = pulse > 0.5 ? "#EF4444" : "#FBBF24";
+      c.fill();
+      c.restore();
+    }
+  }
+
   // ==================== 高精细度金属装甲多人坦克渲染 ====================
   function drawTopDownTank(c, tank, isMe, humanCount, nowSec, nowMs) {
     const pal = PALETTES[tank.color] || PALETTES.green;
     const aim = isMe && mouseInside ? myAimAngle : tank.ta;
+    const isTitan = tankHasMultiHex(tank, "pri_titan_colossus");
+    const scaleMult = isTitan ? 1.22 : 1.0;
 
     // 记录履带压痕与滚动相位
-    const trackPhase = recordTankTread(tank.id, tank.x, tank.y, tank.ba, 11.0, 4.8);
+    const trackPhase = recordTankTread(tank.id, tank.x, tank.y, tank.ba, 11.0 * scaleMult, 4.8 * scaleMult);
 
     // 光学反射激光瞄准束
     if (hasEffectiveBuff(tank, isMe, "laser", nowMs)) {
-      const muzzleX = tank.x + Math.cos(aim) * (TANK_RADIUS + 9);
-      const muzzleY = tank.y + Math.sin(aim) * (TANK_RADIUS + 9);
+      const muzzleX = tank.x + Math.cos(aim) * (TANK_RADIUS * scaleMult + 9);
+      const muzzleY = tank.y + Math.sin(aim) * (TANK_RADIUS * scaleMult + 9);
       const pts = traceLaserSight(muzzleX, muzzleY, aim);
       c.save();
       c.strokeStyle = isMe ? "rgba(244, 63, 94, 0.28)" : "rgba(244, 63, 94, 0.14)";
@@ -3819,6 +4277,34 @@
 
     c.save();
     c.translate(tank.x, tank.y);
+
+    if (isTitan) {
+      c.save();
+      c.rotate(-nowSec * 1.1);
+      c.beginPath();
+      c.arc(0, 0, 29.5, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(232, 121, 249, 0.55)";
+      c.lineWidth = 1.8;
+      c.setLineDash([8, 5]);
+      c.stroke();
+      c.restore();
+    }
+    if (tank.overdrive) {
+      c.beginPath();
+      c.arc(0, 0, 25.5 * scaleMult, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(168, 85, 247, 0.78)";
+      c.lineWidth = 2.1;
+      c.stroke();
+    } else if (tank.bushPhantom) {
+      c.beginPath();
+      c.arc(0, 0, 24.0 * scaleMult, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(74, 222, 128, 0.72)";
+      c.lineWidth = 1.8;
+      c.stroke();
+    }
+
+    c.save();
+    c.scale(scaleMult, scaleMult);
 
     // 战车立体落地阴影
     c.save();
@@ -4037,8 +4523,8 @@
     c.stroke();
     c.restore();
 
-    // ---------- 3. 圣盾全息能量罩 ----------
-    if (hasEffectiveBuff(tank, isMe, "shield", nowMs)) {
+    // ---------- 3. 圣盾全息能量罩（支持双层金耀圣盾） ----------
+    if (hasEffectiveBuff(tank, isMe, "shield", nowMs) || (tank.shieldLayers || 0) > 0) {
       c.save();
       c.rotate(nowSec * 1.9);
       const sGrad = c.createRadialGradient(0, 0, 12, 0, 0, 24.5);
@@ -4052,11 +4538,20 @@
       c.setLineDash([9, 4]);
       c.strokeStyle = "#0EA5E9";
       c.stroke();
+      if ((tank.shieldLayers || 0) >= 2) {
+        c.rotate(-nowSec * 3.1);
+        c.beginPath();
+        c.arc(0, 0, 27.2, 0, Math.PI * 2);
+        c.lineWidth = 2.0;
+        c.setLineDash([6, 4]);
+        c.strokeStyle = "#FBBF24";
+        c.stroke();
+      }
       c.restore();
     }
 
     // 穿甲高爆弹装填红金能量光环
-    if ((tank.he || 0) > 0 || (isMe && optimisticBuffUntil.he > nowMs)) {
+    if ((tank.he || 0) > 0 || (isMe && optimisticBuffUntil.he > nowMs) || tankHasMultiHex(tank, "pri_apocalypse_he")) {
       c.beginPath();
       c.arc(0, 0, 21.0, 0, Math.PI * 2);
       c.strokeStyle = "rgba(249, 115, 22, 0.85)";
@@ -4069,30 +4564,67 @@
       drawEmpArcs(c, 21.5, nowSec);
     }
 
+    c.restore(); // 结束 scaleMult 车体缩放
+
+    // 黄金自律浮游激光僚机 (gld_twin_drone)
+    if (tankHasMultiHex(tank, "gld_twin_drone")) {
+      const orbitA = typeof tank.droneAngle === "number" ? tank.droneAngle : nowSec * 2.3;
+      const dAim = typeof tank.droneAim === "number" ? tank.droneAim : aim;
+      const orbitR = 30.0 * scaleMult;
+      const dx = Math.cos(orbitA) * orbitR;
+      const dy = Math.sin(orbitA) * orbitR;
+      c.save();
+      c.translate(dx, dy);
+      c.rotate(dAim);
+      c.beginPath();
+      c.moveTo(8.5, 0);
+      c.lineTo(-5.5, -5.8);
+      c.lineTo(-2.5, 0);
+      c.lineTo(-5.5, 5.8);
+      c.closePath();
+      c.fillStyle = "#F59E0B";
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = "#FEF3C7";
+      c.stroke();
+      c.beginPath();
+      c.arc(1.5, 0, 2.2, 0, Math.PI * 2);
+      c.fillStyle = "#38BDF8";
+      c.fill();
+      c.restore();
+    }
+
     // 战术冲刺流光残影采样与自身冷却条
     if (tank.dash || (isMe && nowMs < localDashUntil)) {
       if (Math.random() < 0.65) {
-        dashGhosts.push({ x: tank.x, y: tank.y, ba: tank.ba, alpha: 0.42, color: "#38BDF8" });
+        const ghostCol = tankHasMultiHex(tank, "pri_phase_blink") ? "#E879F9" : "#38BDF8";
+        dashGhosts.push({ x: tank.x, y: tank.y, ba: tank.ba, alpha: 0.44, color: ghostCol });
         if (dashGhosts.length > 36) dashGhosts.shift();
       }
     }
 
     if (isMe) {
+      const maxDashCd = DASH_COOLDOWN_SEC * (tankHasMultiHex(tank, "sil_turbo_dash") ? 0.68 : 1.0);
       const cdRemSec = Math.max((localDashCdUntil - nowMs) / 1000, Number(tank.dashCd) || 0);
       if (cdRemSec > 0.04) {
-        const ratio = Math.max(0, Math.min(1, 1 - cdRemSec / DASH_COOLDOWN_SEC));
-        roundRectPath(c, -14, 20.5, 28, 4.2, 2.1);
+        const ratio = Math.max(0, Math.min(1, 1 - cdRemSec / maxDashCd));
+        roundRectPath(c, -14, 20.5 * scaleMult, 28, 4.2, 2.1);
         c.fillStyle = "rgba(15, 23, 42, 0.82)";
         c.fill();
-        roundRectPath(c, -13, 21.3, 26 * ratio, 2.6, 1.3);
-        c.fillStyle = "#38BDF8";
+        roundRectPath(c, -13, 21.3 * scaleMult, 26 * ratio, 2.6, 1.3);
+        c.fillStyle = tankHasMultiHex(tank, "pri_phase_blink") ? "#E879F9" : "#38BDF8";
         c.fill();
       }
     }
 
-    // ---------- 4. 清晰悬浮玩家用户名铭牌 ----------
-    if (isMe || !tank.isBot) {
-      const label = (isMe ? (tank.name || playerName) : tank.name) || "玩家";
+    // ---------- 4. 清晰悬浮玩家用户名铭牌 + 海克斯微缩图标 ----------
+    const hexIconsStr =
+      Array.isArray(tank.hexIds) && tank.hexIds.length > 0
+        ? tank.hexIds.map((hid) => (MULTI_HEX_META[hid] ? MULTI_HEX_META[hid].icon : "")).join("")
+        : "";
+    if (isMe || !tank.isBot || hexIconsStr) {
+      const baseLabel = (isMe ? (tank.name || playerName) : tank.name) || "AI";
+      const label = hexIconsStr ? `${baseLabel} ${hexIconsStr}` : baseLabel;
       c.font =
         (isMe ? "800 12.5px " : "700 12px ") +
         '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -4100,9 +4632,9 @@
       const dotSpace = 10;
       const pw = tw + 16 + dotSpace;
       const ph = 19;
-      const py = -26 - ph;
+      const py = -26 * scaleMult - ph;
       roundRectPath(c, -pw * 0.5, py, pw, ph, 9.5);
-      c.fillStyle = isMe ? "rgba(15, 23, 42, 0.88)" : "rgba(255, 255, 255, 0.90)";
+      c.fillStyle = isMe ? "rgba(15, 23, 42, 0.90)" : "rgba(15, 23, 42, 0.82)";
       c.fill();
       c.lineWidth = isMe ? 1.4 : 1.2;
       c.strokeStyle = isMe ? pal.tracer : pal.body;
@@ -4116,7 +4648,7 @@
 
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillStyle = isMe ? "#FFFBEB" : "#0F172A";
+      c.fillStyle = isMe ? "#FFFBEB" : "#E2E8F0";
       c.fillText(label, dotSpace * 0.42, py + ph * 0.5 + 0.5);
     }
 
@@ -4380,28 +4912,39 @@
       }
 
       // ---------- 多人联机模式 0ms 物理预测与渲染 ----------
-      const me = renderTanks.get(myId);
-      if (me && me.alive && !settlementState) {
-        const [mx, my] = getMoveVector();
-        const speedActive = hasEffectiveBuff(me, true, "speed", now);
-        const activeDashVec = now < localDashUntil ? [localDashDirX, localDashDirY] : null;
-        stepTankPhysicsClient(me, mx, my, dt, speedActive, Boolean(me.emp), activeDashVec);
+      if (isMultiHexDraftActive()) {
+        updateMultiHexDraftCountdown(now);
+      }
 
-        for (const other of renderTanks.values()) {
-          if (other.id === myId || !other.alive) continue;
-          const dx = me.x - other.x;
-          const dy = me.y - other.y;
-          const dist = Math.hypot(dx, dy);
-          const minDist = TANK_RADIUS * 2.0;
-          if (dist > 1e-4 && dist < minDist) {
-            const push = minDist - dist;
-            me.x += (dx / dist) * push;
-            me.y += (dy / dist) * push;
-            resolveTankObstaclesClient(me);
+      const me = renderTanks.get(myId);
+      const draftFrozen = isMultiHexDraftActive();
+      if (me && me.alive && !settlementState && !draftFrozen) {
+        const [mx, my] = getMoveVector();
+        const speedActive = hasEffectiveBuff(me, true, "speed", now) || Boolean(me.overdrive);
+        const activeDashVec = now < localDashUntil ? [localDashDirX, localDashDirY] : null;
+        const myR = tankHasMultiHex(me, "pri_titan_colossus") ? TANK_RADIUS * 1.22 : TANK_RADIUS;
+        const myAmph = tankHasMultiHex(me, "sil_amphibious");
+        const myTitan = tankHasMultiHex(me, "pri_titan_colossus");
+        stepTankPhysicsClient(me, mx, my, dt, speedActive, Boolean(me.emp), activeDashVec, me.hexIds);
+
+        if (!(activeDashVec && myTitan)) {
+          for (const other of renderTanks.values()) {
+            if (other.id === myId || !other.alive) continue;
+            const otherR = tankHasMultiHex(other, "pri_titan_colossus") ? TANK_RADIUS * 1.22 : TANK_RADIUS;
+            const dx = me.x - other.x;
+            const dy = me.y - other.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = myR + otherR;
+            if (dist > 1e-4 && dist < minDist) {
+              const push = minDist - dist;
+              me.x += (dx / dist) * push;
+              me.y += (dy / dist) * push;
+              resolveTankObstaclesClient(me, myR, myAmph, myTitan);
+            }
           }
         }
 
-        const pickupRange = TANK_RADIUS + POWERUP_RADIUS;
+        const pickupRange = myR + POWERUP_RADIUS;
         for (let i = powerups.length - 1; i >= 0; i--) {
           const pu = powerups[i];
           if (consumedPowerupIds.has(pu.id)) continue;
@@ -4410,6 +4953,10 @@
             powerups.splice(i, 1);
             if (optimisticBuffUntil[pu.kind] !== undefined) {
               optimisticBuffUntil[pu.kind] = now + 650;
+            }
+            if (tankHasMultiHex(me, "sil_scavenger")) {
+              localDashCdUntil = 0;
+              optimisticBuffUntil.speed = now + 2200;
             }
             if (pu.kind === "emp") {
               spawnEmpBlast(pu.x, pu.y, 340);
@@ -4462,10 +5009,11 @@
         drawWaterCells(ctx, nowSec);
         drawCrates(ctx);
         drawBarrels(ctx, nowSec);
+        drawMultiMines(ctx, nowSec);
         drawPowerups(ctx, nowSec);
         drawArenaWalls(ctx, walls);
 
-        if (!settlementState) {
+        if (!settlementState && !draftFrozen) {
           const bulletBlend = 1 - Math.pow(0.001, dt);
 
           for (const b of renderBullets.values()) {
@@ -4482,7 +5030,8 @@
           }
 
           for (const [fid, pb] of Array.from(predictedBullets.entries())) {
-            if (now - pb.createdAt > 750 || pb.bounces > BULLET_MAX_BOUNCES) {
+            const maxB = me && tankHasMultiHex(me, "sil_ricochet") ? BULLET_MAX_BOUNCES + 4 : BULLET_MAX_BOUNCES;
+            if (now - pb.createdAt > 750 || pb.bounces > maxB) {
               predictedBullets.delete(fid);
               continue;
             }
@@ -4500,15 +5049,21 @@
 
         for (const t of renderTanks.values()) {
           if (t.id !== myId) {
-            if (t.alive && !settlementState && (t.vx || t.vy)) {
+            if (t.alive && !settlementState && !draftFrozen && (t.vx || t.vy)) {
               t.tx += t.vx * dt;
               t.ty += t.vy * dt;
-              resolveTankObstaclesClient({
-                get x() { return t.tx; },
-                set x(v) { t.tx = v; },
-                get y() { return t.ty; },
-                set y(v) { t.ty = v; },
-              });
+              const rRad = tankHasMultiHex(t, "pri_titan_colossus") ? TANK_RADIUS * 1.22 : TANK_RADIUS;
+              resolveTankObstaclesClient(
+                {
+                  get x() { return t.tx; },
+                  set x(v) { t.tx = v; },
+                  get y() { return t.ty; },
+                  set y(v) { t.ty = v; },
+                },
+                rRad,
+                tankHasMultiHex(t, "sil_amphibious"),
+                tankHasMultiHex(t, "pri_titan_colossus")
+              );
             }
             t.x += (t.tx - t.x) * remoteSmooth;
             t.y += (t.ty - t.y) * remoteSmooth;

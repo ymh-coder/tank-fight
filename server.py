@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-坦克大战 (Tank Fight) — 跨平台实时联机权威服务端（宽屏多地形战术版）
+坦克大战 (Tank Fight) — 跨平台实时联机权威服务端（宽屏多地形战术 + 海克斯大乱斗权威同步版）
 支持 Windows / macOS / Web 云部署，零第三方依赖（Python 3 标准库 asyncio 实现 HTTP + RFC6455 WebSocket）
-支持最多 5 人同房实时对战（22×10 宽屏战场、木箱掩体、连锁油桶、河流浅滩、隐蔽草丛、4种战术道具）
+支持最多 5 人同房实时对战（22×10 宽屏战场、木箱掩体、连锁油桶、河流浅滩、隐蔽草丛、6种战术道具、18张权威海克斯符文全员限时同步三选一）
 """
 
 import asyncio
@@ -41,6 +41,7 @@ TICK_RATE = 60                  # 服务端物理帧率 60Hz
 BROADCAST_RATE = 30             # 状态同步频率 30Hz（事件当帧即时广播）
 
 TANK_RADIUS = 15.5
+COLOSSUS_SCALE = 1.22           # 棱彩「泰坦巨像化」体型倍率
 WALL_THICKNESS = 2.5
 TANK_SPEED = 178.0
 SPEED_BOOST_MULT = 1.38         # 涡轮加速道具倍率
@@ -56,6 +57,9 @@ EMP_DURATION = 2.4              # 电磁脉冲瘫痪开火与减速时长 (s)
 HE_BLAST_RADIUS = 64.0          # 穿甲高爆弹破片溅射半径
 HE_SPEED_MULT = 1.32            # 穿甲高爆弹初速倍率
 
+MINE_TRIGGER_RADIUS = 26.0      # 冲刺诡雷触发附加半径
+MINE_BLAST_RADIUS = 82.0        # 冲刺诡雷爆炸杀伤半径
+
 CRATE_HALF = 22.0               # 可破坏木箱半边长 (44x44)
 BARREL_RADIUS = 13.5            # 爆炸油桶半径
 BARREL_BLAST_RADIUS = 118.0     # 油桶爆炸伤害半径
@@ -69,6 +73,161 @@ MAX_BULLETS_PER_TANK = 5
 FIRE_COOLDOWN = 0.24
 
 ROUND_END_DELAY = 0.85
+
+# ==================== 多人海克斯大乱斗权威常量与 18 张符文池 ====================
+MAX_MULTI_HEX_SLOTS = 4         # 多人对战每名玩家最多装配 4 枚海克斯符文（第 1 / 3 / 5 / 7 局同步抽取）
+HEX_DRAFT_DURATION = 12.0       # 全员同步限时三选一倒计时 (s)
+
+MULTI_HEX_AUGMENTS = [
+    # --- 白银阶 Silver (6) ---
+    {
+        "id": "sil_ricochet",
+        "tier": "silver",
+        "icon": "🎯",
+        "category": "弹道强化",
+        "name": "弹射几何学",
+        "desc": "炮弹最大反弹次数 +4，且每次撞墙反弹后弹速提升 10%（最多叠满 4 次）。",
+    },
+    {
+        "id": "sil_turbo_dash",
+        "tier": "silver",
+        "icon": "💨",
+        "category": "机动战术",
+        "name": "氮气尾流",
+        "desc": "战术冲刺冷却缩短 32%（仅 2.38 秒），且冲刺结束后额外获得 1.5 秒涡轮加速。",
+    },
+    {
+        "id": "sil_scavenger",
+        "tier": "silver",
+        "icon": "🧰",
+        "category": "续航补给",
+        "name": "战场拾荒者",
+        "desc": "拾取任意道具立即重置战术冲刺冷却并获得 2.2 秒极速推进；无盾拾取散射或激光额外获盾。",
+    },
+    {
+        "id": "sil_overclock",
+        "tier": "silver",
+        "icon": "⚙️",
+        "category": "火力强化",
+        "name": "超频装弹机",
+        "desc": "主炮射击冷却缩短 25%，同屏最大在途炮弹上限 +2（提升至 7 枚）。",
+    },
+    {
+        "id": "sil_aegis_plating",
+        "tier": "silver",
+        "icon": "🛡️",
+        "category": "重装防御",
+        "name": "反应圣盾装甲",
+        "desc": "每局开战自带 1 层圣盾护甲，且圣盾破碎瞬间获得 0.45 秒机动擦弹偏转保护。",
+    },
+    {
+        "id": "sil_amphibious",
+        "tier": "silver",
+        "icon": "🌊",
+        "category": "地形特化",
+        "name": "两栖气垫底盘",
+        "desc": "战车可直接无视浅滩水域自由高速渡河，且处于水域上时移动速度额外 +20%。",
+    },
+    # --- 黄金阶 Gold (6) ---
+    {
+        "id": "gld_dash_mine",
+        "tier": "gold",
+        "icon": "💣",
+        "category": "战术陷阱",
+        "name": "冲刺诡雷轨迹",
+        "desc": "每次战术冲刺在起点与中途布下 2 枚高爆感应诡雷，敌坦靠近或 3.2 秒后引爆碎箱杀敌。",
+    },
+    {
+        "id": "gld_split_wall",
+        "tier": "gold",
+        "icon": "✨",
+        "category": "弹道质变",
+        "name": "分裂跳弹",
+        "desc": "主炮炮弹首次撞墙反弹时，额外向两侧分裂出 2 枚 ±20° 高速次级穿甲弹。",
+    },
+    {
+        "id": "gld_emp_aegis",
+        "tier": "gold",
+        "icon": "⚡",
+        "category": "控制反制",
+        "name": "电磁反击护盾",
+        "desc": "每当你的圣盾被击碎时，自动向周围释放 250px 电磁脉冲，清敌弹、碎敌盾并瘫痪敌坦 1.8 秒。",
+    },
+    {
+        "id": "gld_bush_phantom",
+        "tier": "gold",
+        "icon": "🌿",
+        "category": "地形刺客",
+        "name": "丛林幽灵伏击",
+        "desc": "进入草丛及出草后 1.8 秒内移速提升 18%，且主炮免费升格为穿甲高爆弹！",
+    },
+    {
+        "id": "gld_vampiric_shield",
+        "tier": "gold",
+        "icon": "🩸",
+        "category": "以战养战",
+        "name": "嗜血圣盾核心",
+        "desc": "每次击毁敌方坦克立即为你充能 1 层圣盾护甲，并瞬间重置战术冲刺冷却！",
+    },
+    {
+        "id": "gld_twin_drone",
+        "tier": "gold",
+        "icon": "🛸",
+        "category": "召唤协同",
+        "name": "自律浮游僚机",
+        "desc": "战车外围环绕一架黄金浮游激光僚机，每 1.35 秒向视野内最近敌坦自动发射高速激光弹。",
+    },
+    # --- 棱彩阶 Prismatic (6) ---
+    {
+        "id": "pri_titan_colossus",
+        "tier": "prismatic",
+        "icon": "👑",
+        "category": "终极重装",
+        "name": "泰坦巨像化",
+        "desc": "战车体型放大 22%，每局自带双层圣盾护甲，可直接碾碎木箱，冲刺撞击敌坦直接造成碾压杀伤！",
+    },
+    {
+        "id": "pri_bullet_waltz",
+        "tier": "prismatic",
+        "icon": "🎆",
+        "category": "终极弹幕",
+        "name": "弹幕圆舞曲",
+        "desc": "每第 4 次主炮开火时，额外向四周 360° 环状齐射 8 枚高速穿甲弹幕，瞬间横扫近身死角！",
+    },
+    {
+        "id": "pri_chain_collapse",
+        "tier": "prismatic",
+        "icon": "☢️",
+        "category": "终极爆破",
+        "name": "链式湮灭反应",
+        "desc": "被你击毁的敌方坦克会原地发生 115px 剧烈高爆殉爆，粉碎木箱、引爆油桶并连锁杀伤旁侧敌坦！",
+    },
+    {
+        "id": "pri_phase_blink",
+        "tier": "prismatic",
+        "icon": "🌀",
+        "category": "终极机动",
+        "name": "相位跃迁引擎",
+        "desc": "战术冲刺升格为无视内墙、水域与木箱的量子穿墙跃迁，落地迸发 110px 相位震荡波碎箱杀敌！",
+    },
+    {
+        "id": "pri_apocalypse_he",
+        "tier": "prismatic",
+        "icon": "🔥",
+        "category": "终极火力",
+        "name": "天启高爆改装",
+        "desc": "主炮永久发射穿甲高爆弹（无需拾取弹药），且高爆破片与油桶爆炸半径扩大 30%！",
+    },
+    {
+        "id": "pri_time_overdrive",
+        "tier": "prismatic",
+        "icon": "⏳",
+        "category": "终极掌控",
+        "name": "超导时间裂隙",
+        "desc": "每次战术冲刺后的 2.4 秒内主炮射速翻倍、移速 +28%，且击毁敌坦立即返还 75% 冲刺冷却！",
+    },
+]
+MULTI_HEX_MAP = {aug["id"]: aug for aug in MULTI_HEX_AUGMENTS}
 
 FFA_COLORS = ["green", "gray", "blue", "orange", "purple"]
 POWERUP_TYPES = ["shield", "speed", "spread", "laser", "emp", "he"]
@@ -255,8 +414,8 @@ class PlayerTank:
         self.alive = True
         self.last_fire_time = -999.0
 
-        # 战术道具与主动技能状态
-        self.shield = False
+        # 战术道具、主动技能与多层护盾状态
+        self.shield_layers = 0
         self.speed_until = 0.0
         self.laser_until = 0.0
         self.spread_shots = 0
@@ -267,6 +426,24 @@ class PlayerTank:
         self.dash_cd_until = 0.0
         self.dash_dir_x = 1.0
         self.dash_dir_y = 0.0
+
+        # 多人海克斯大乱斗专属状态
+        self.hex_ids = []
+        self.hex_rerolls = 2
+        self.hex_choices = []
+        self.hex_locked = False
+        self.ai_lock_at = 0.0
+
+        self.shot_counter = 0
+        self.overdrive_until = 0.0
+        self.bush_phantom_until = 0.0
+        self.was_dashing = False
+        self.was_phase_dashing = False
+        self.dash_mine_mid_dropped = False
+        self.drone_angle = random.uniform(0.0, math.pi * 2.0)
+        self.drone_aim = 0.0
+        self.drone_cd = 1.1
+        self.ram_hit_until = {}
 
         # 客户端输入与预测对齐序列号
         self.move_x = 0.0
@@ -286,8 +463,28 @@ class PlayerTank:
         self.ai_strafe_dir = 1.0
         self.ai_next_fire_delay = 0.0
 
+    @property
+    def shield(self):
+        return self.shield_layers > 0
+
+    @shield.setter
+    def shield(self, val):
+        if val:
+            self.shield_layers = max(1, self.shield_layers)
+        else:
+            self.shield_layers = 0
+
+    def has_hex(self, aug_id):
+        return aug_id in self.hex_ids
+
+    def get_radius(self):
+        return TANK_RADIUS * (COLOSSUS_SCALE if self.has_hex("pri_titan_colossus") else 1.0)
+
+    def get_dash_cooldown(self):
+        return DASH_COOLDOWN * (0.68 if self.has_hex("sil_turbo_dash") else 1.0)
+
     def reset_buffs(self):
-        self.shield = False
+        self.shield_layers = 0
         self.speed_until = 0.0
         self.laser_until = 0.0
         self.spread_shots = 0
@@ -297,21 +494,47 @@ class PlayerTank:
         self.dash_iframe_until = 0.0
         self.dash_cd_until = 0.0
         self.dash_requested = False
+        self.shot_counter = 0
+        self.overdrive_until = 0.0
+        self.bush_phantom_until = 0.0
+        self.was_dashing = False
+        self.was_phase_dashing = False
+        self.dash_mine_mid_dropped = False
+        self.drone_cd = 1.0
+        self.ram_hit_until.clear()
 
 
 class Bullet:
     _next_id = 1
 
-    def __init__(self, owner_id, owner_team, x, y, angle, fid=0, is_he=False):
+    def __init__(
+        self,
+        owner_id,
+        owner_team,
+        x,
+        y,
+        angle,
+        fid=0,
+        is_he=False,
+        max_bounces=BULLET_MAX_BOUNCES,
+        can_split=False,
+        is_bonus=False,
+        style="normal",
+        speed_mult=1.0,
+    ):
         self.id = Bullet._next_id
         Bullet._next_id += 1
         self.owner_id = owner_id
         self.owner_team = owner_team
         self.fid = fid
         self.is_he = bool(is_he)
+        self.max_bounces = int(max_bounces)
+        self.can_split = bool(can_split)
+        self.is_bonus = bool(is_bonus)
+        self.style = "he" if self.is_he else style
         self.x = x
         self.y = y
-        spd = BULLET_SPEED * (HE_SPEED_MULT if self.is_he else 1.0)
+        spd = BULLET_SPEED * (HE_SPEED_MULT if self.is_he else 1.0) * speed_mult
         self.vx = math.cos(angle) * spd
         self.vy = math.sin(angle) * spd
         self.created_at = time.monotonic()
@@ -327,16 +550,28 @@ class GameRoom:
         self.self_damage = True
         self.players = {}
         self.bullets = []
+        self.mines = {}         # id -> {"id", "owner_id", "owner_team", "x", "y", "arm_at", "explode_at"}
         self.events = []
 
         self.team_scores = {"green": 0, "gray": 0}
         self.round_num = 1
 
+        # 海克斯大乱斗全员限时同步三选一状态机
+        self.hex_brawl_enabled = True
+        self.hex_unlocked_slots = 0
+        self.hex_slot_tiers = []
+        self.hex_draft_active = False
+        self.hex_draft_deadline = 0.0
+        self.hex_draft_tier = "silver"
+        self.hex_draft_slot = 1
+
         # 地图与丰富战场元素
         self.walls = []
         self.wall_boxes = []
         self.water_cells = []   # [(col, row), ...] 浅滩水域（挡车不挡弹）
+        self.water_cells_set = set()
         self.bush_cells = []    # [(col, row), ...] 隐蔽草丛（遮蔽视野）
+        self.bush_cells_set = set()
         self.crates = {}        # id -> {"id", "x", "y", "hp"} 可破坏木箱
         self.barrels = {}       # id -> {"id", "x", "y"} 连锁爆炸红油桶
         self.powerups = {}      # id -> {"id", "x", "y", "kind"} 战场补给道具
@@ -361,6 +596,294 @@ class GameRoom:
             for (x1, y1, x2, y2) in self.walls
         ]
 
+    # ==================== 海克斯大乱斗权威发牌、重随与锁定状态机 ====================
+    def _target_hex_slots_for_round(self):
+        if not self.hex_brawl_enabled:
+            return 0
+        if self.round_num >= 7:
+            return 4
+        if self.round_num >= 5:
+            return 3
+        if self.round_num >= 3:
+            return 2
+        return 1
+
+    def _roll_room_hex_tier(self, slot_num):
+        u = random.random()
+        if slot_num <= 1:
+            return "silver" if u < 0.70 else "gold"
+        if slot_num == 2:
+            return "silver" if u < 0.35 else ("gold" if u < 0.90 else "prismatic")
+        if slot_num == 3:
+            return "gold" if u < 0.65 else "prismatic"
+        return "prismatic"
+
+    def _tier_fallback_order(self, preferred_tier):
+        if preferred_tier == "prismatic":
+            return ["prismatic", "gold", "silver"]
+        if preferred_tier == "gold":
+            return ["gold", "silver", "prismatic"]
+        return ["silver", "gold", "prismatic"]
+
+    def _draw_unique_hex_cards(self, preferred_tier, count, excluded_ids):
+        excl = set(excluded_ids)
+        result = []
+        for t in self._tier_fallback_order(preferred_tier):
+            if len(result) >= count:
+                break
+            pool = [
+                aug for aug in MULTI_HEX_AUGMENTS
+                if aug["tier"] == t and aug["id"] not in excl
+            ]
+            random.shuffle(pool)
+            for aug in pool:
+                if len(result) >= count:
+                    break
+                result.append(aug)
+                excl.add(aug["id"])
+        return result
+
+    def _apply_player_round_hex_buffs(self, player):
+        layers = 0
+        if player.has_hex("sil_aegis_plating"):
+            layers += 1
+        if player.has_hex("pri_titan_colossus"):
+            layers += 2
+        if layers > 0:
+            player.shield_layers = max(player.shield_layers, min(3, layers))
+
+    def _apply_newly_picked_hex(self, player, aug_id):
+        if aug_id == "sil_aegis_plating":
+            player.shield_layers = min(3, player.shield_layers + 1)
+        elif aug_id == "pri_titan_colossus":
+            player.shield_layers = min(3, player.shield_layers + 2)
+            self._resolve_tank_obstacles(player, crush_crates=True)
+
+    def _catch_up_player_hex(self, player, upto_slots):
+        if not self.hex_brawl_enabled or upto_slots <= 0:
+            return
+        while len(player.hex_ids) < min(MAX_MULTI_HEX_SLOTS, upto_slots):
+            slot_idx = len(player.hex_ids)
+            tier = self.hex_slot_tiers[slot_idx] if slot_idx < len(self.hex_slot_tiers) else "silver"
+            picks = self._draw_unique_hex_cards(tier, 1, player.hex_ids)
+            if not picks:
+                break
+            aug_id = picks[0]["id"]
+            player.hex_ids.append(aug_id)
+            self._apply_newly_picked_hex(player, aug_id)
+
+    def reset_match_hex_progress(self):
+        self.hex_unlocked_slots = 0
+        self.hex_slot_tiers = []
+        self.hex_draft_active = False
+        self.hex_draft_deadline = 0.0
+        self.mines.clear()
+        for p in self.players.values():
+            p.hex_ids = []
+            p.hex_rerolls = 2
+            p.hex_choices = []
+            p.hex_locked = False
+            p.ai_lock_at = 0.0
+            p.shield_layers = 0
+
+    def _maybe_open_hex_draft(self, now=None):
+        if now is None:
+            now = time.monotonic()
+        if not self.hex_brawl_enabled or len(self.players) < 2 or self.settlement is not None or self.hex_draft_active:
+            return False
+        target_slots = min(MAX_MULTI_HEX_SLOTS, self._target_hex_slots_for_round())
+        if self.hex_unlocked_slots >= target_slots:
+            return False
+
+        self.hex_unlocked_slots += 1
+        slot_num = self.hex_unlocked_slots
+        tier = self._roll_room_hex_tier(slot_num)
+        self.hex_slot_tiers.append(tier)
+
+        self.hex_draft_active = True
+        self.hex_draft_slot = slot_num
+        self.hex_draft_tier = tier
+        self.hex_draft_deadline = now + HEX_DRAFT_DURATION
+
+        for p in self.players.values():
+            self._catch_up_player_hex(p, slot_num - 1)
+            if slot_num >= 2:
+                p.hex_rerolls = min(5, p.hex_rerolls + 1)
+            p.hex_choices = self._draw_unique_hex_cards(tier, 3, p.hex_ids)
+            p.hex_locked = len(p.hex_choices) == 0
+            p.move_x = 0.0
+            p.move_y = 0.0
+            p.vx = 0.0
+            p.vy = 0.0
+            p.fire_requested = False
+            p.fire_held = False
+            p.dash_requested = False
+            if p.is_bot and not p.hex_locked:
+                p.ai_lock_at = now + random.uniform(0.75, 1.65)
+
+        self.events.append({
+            "type": "hex_draft_start",
+            "slot": slot_num,
+            "tier": tier,
+            "duration": HEX_DRAFT_DURATION,
+        })
+        return True
+
+    def _choose_smart_bot_hex_index(self, bot):
+        if not bot.hex_choices:
+            return 0
+        priority = {
+            "pri_titan_colossus": 9,
+            "pri_apocalypse_he": 9,
+            "pri_bullet_waltz": 8,
+            "pri_time_overdrive": 8,
+            "pri_chain_collapse": 8,
+            "pri_phase_blink": 7,
+            "gld_twin_drone": 7,
+            "gld_split_wall": 7,
+            "gld_vampiric_shield": 6,
+            "gld_emp_aegis": 6,
+            "sil_overclock": 5,
+            "sil_aegis_plating": 5,
+            "sil_ricochet": 5,
+        }
+        best_idx = 0
+        best_score = -1.0
+        for idx, card in enumerate(bot.hex_choices):
+            sc = priority.get(card["id"], 4) + random.uniform(0.0, 2.2)
+            if sc > best_score:
+                best_score = sc
+                best_idx = idx
+        return best_idx
+
+    def _auto_lock_remaining_players(self, only_bots=False):
+        for p in self.players.values():
+            if p.hex_locked:
+                continue
+            if only_bots and not p.is_bot:
+                continue
+            if p.hex_choices:
+                idx = self._choose_smart_bot_hex_index(p) if p.is_bot else 0
+                chosen = p.hex_choices[idx]
+                if chosen["id"] not in p.hex_ids and len(p.hex_ids) < MAX_MULTI_HEX_SLOTS:
+                    p.hex_ids.append(chosen["id"])
+                    self._apply_newly_picked_hex(p, chosen["id"])
+            p.hex_locked = True
+
+    def _finish_hex_draft(self, now=None):
+        if not self.hex_draft_active:
+            return
+        if now is None:
+            now = time.monotonic()
+        self.hex_draft_active = False
+        for p in self.players.values():
+            p.move_x = 0.0
+            p.move_y = 0.0
+            p.vx = 0.0
+            p.vy = 0.0
+            p.fire_requested = False
+            p.dash_requested = False
+            p.last_fire_time = now - FIRE_COOLDOWN * 0.65
+        self.events.append({
+            "type": "hex_draft_end",
+            "round": self.round_num,
+            "slot": self.hex_draft_slot,
+        })
+        self.events.append({
+            "type": "round_win",
+            "winner": f"⚡ 全员海克斯锁定完毕 · 第 {self.round_num} 局开战！",
+        })
+
+    def pick_hex_card(self, player, index, now=None):
+        if now is None:
+            now = time.monotonic()
+        if not self.hex_draft_active or player.hex_locked:
+            return False
+        if not isinstance(index, int) or index < 0 or index >= len(player.hex_choices):
+            return False
+
+        chosen = player.hex_choices[index]
+        if chosen["id"] not in player.hex_ids and len(player.hex_ids) < MAX_MULTI_HEX_SLOTS:
+            player.hex_ids.append(chosen["id"])
+            self._apply_newly_picked_hex(player, chosen["id"])
+        player.hex_locked = True
+        self.events.append({
+            "type": "hex_locked",
+            "playerId": player.id,
+            "name": player.name,
+            "augId": chosen["id"],
+        })
+
+        humans = [p for p in self.players.values() if not p.is_bot]
+        if humans and all(h.hex_locked for h in humans):
+            self._auto_lock_remaining_players(only_bots=True)
+            self._finish_hex_draft(now)
+        elif not humans and all(p.hex_locked for p in self.players.values()):
+            self._finish_hex_draft(now)
+        return True
+
+    def reroll_hex_card(self, player, index):
+        if not self.hex_draft_active or player.hex_locked or player.hex_rerolls <= 0:
+            return False
+        if not isinstance(index, int) or index < 0 or index >= len(player.hex_choices):
+            return False
+
+        excluded = set(player.hex_ids) | {c["id"] for c in player.hex_choices}
+        target_tier = player.hex_choices[index].get("tier", self.hex_draft_tier)
+        fresh = self._draw_unique_hex_cards(target_tier, 1, excluded)
+        if not fresh:
+            return False
+
+        player.hex_rerolls -= 1
+        player.hex_choices[index] = fresh[0]
+        self.events.append({
+            "type": "hex_rerolled",
+            "playerId": player.id,
+        })
+        return True
+
+    def serialize_hex_draft_for(self, viewer_id=None, include_all_players=False, now=None):
+        if not self.hex_draft_active:
+            return None
+        if now is None:
+            now = time.monotonic()
+        rem = round(max(0.0, self.hex_draft_deadline - now), 2)
+        locks = [
+            {
+                "id": p.id,
+                "name": p.name,
+                "isBot": p.is_bot,
+                "color": p.color,
+                "locked": p.hex_locked,
+            }
+            for p in self.players.values()
+        ]
+        draft_obj = {
+            "active": True,
+            "slot": self.hex_draft_slot,
+            "maxSlots": MAX_MULTI_HEX_SLOTS,
+            "tier": self.hex_draft_tier,
+            "duration": HEX_DRAFT_DURATION,
+            "remaining": rem,
+            "locks": locks,
+        }
+        if viewer_id and viewer_id in self.players:
+            vp = self.players[viewer_id]
+            draft_obj["choices"] = vp.hex_choices
+            draft_obj["rerolls"] = vp.hex_rerolls
+            draft_obj["locked"] = vp.hex_locked
+        if include_all_players:
+            draft_obj["playersDraft"] = {
+                p.id: {
+                    "choices": p.hex_choices,
+                    "rerolls": p.hex_rerolls,
+                    "locked": p.hex_locked,
+                }
+                for p in self.players.values()
+                if not p.is_bot
+            }
+        return draft_obj
+
     def _is_graph_connected(self, blocked_cells, h_walls, v_walls):
         """确保加入水域后全图陆地格子依然 100% 互相连通"""
         free_cells = [
@@ -375,7 +898,6 @@ class GameRoom:
         q = deque([free_cells[0]])
         while q:
             r, c = q.popleft()
-            # U, D, L, R
             if r > 0 and not h_walls[r][c] and (c, r - 1) not in blocked_cells and (r - 1, c) not in visited:
                 visited.add((r - 1, c))
                 q.append((r - 1, c))
@@ -395,10 +917,13 @@ class GameRoom:
         self.walls, h_walls, v_walls = generate_widescreen_maze()
         self.wall_boxes = self._build_wall_boxes()
         self.water_cells = []
+        self.water_cells_set.clear()
         self.bush_cells = []
+        self.bush_cells_set.clear()
         self.crates.clear()
         self.barrels.clear()
         self.powerups.clear()
+        self.mines.clear()
 
         # 预留左右两侧出生安全区 (左 3 列与右 3 列不放水域和油桶)
         mid_cells = [
@@ -418,6 +943,7 @@ class GameRoom:
             if self._is_graph_connected(cand_set, h_walls, v_walls):
                 water_set.add((c, r))
         self.water_cells = sorted(list(water_set))
+        self.water_cells_set = set(water_set)
 
         # 构建陆地寻路图（供 AI 绕开水域）
         self.cell_graph = {(r, c): [] for r in range(GRID_ROWS) for c in range(GRID_COLS)}
@@ -452,6 +978,7 @@ class GameRoom:
                 if 2 <= nc < GRID_COLS - 2 and 0 <= nr < GRID_ROWS and (nc, nr) not in occupied and random.random() < 0.55:
                     bush_set.add((nc, nr))
         self.bush_cells = sorted(list(bush_set))
+        self.bush_cells_set = set(bush_set)
 
         # 3. 放置 10~14 个可破坏木箱（放在宽敞格中心，不堵死唯一通道）
         crate_pool = [
@@ -494,7 +1021,7 @@ class GameRoom:
         self.next_powerup_at = time.monotonic() + 6.0
 
     def _is_cell_free_for_spawn(self, c, r):
-        if (c, r) in self.water_cells:
+        if (c, r) in self.water_cells_set:
             return False
         cx = (c + 0.5) * CELL_SIZE
         cy = (r + 0.5) * CELL_SIZE
@@ -574,6 +1101,28 @@ class GameRoom:
             return
         self.host_id = next((p.id for p in self.players.values() if not p.is_bot), None)
 
+    def _sync_new_participant_hex(self, p):
+        now = time.monotonic()
+        if not self.hex_brawl_enabled:
+            return
+        if self.hex_draft_active:
+            self._catch_up_player_hex(p, self.hex_unlocked_slots - 1)
+            p.hex_choices = self._draw_unique_hex_cards(self.hex_draft_tier, 3, p.hex_ids)
+            p.hex_locked = len(p.hex_choices) == 0
+            if p.is_bot and not p.hex_locked:
+                p.ai_lock_at = now + random.uniform(0.65, 1.35)
+        elif (
+            self.hex_unlocked_slots == 0
+            and len(self.players) >= 2
+            and self.round_num == 1
+            and self.settlement is None
+            and all(pl.kills == 0 for pl in self.players.values())
+        ):
+            self._maybe_open_hex_draft(now)
+        elif self.hex_unlocked_slots > 0:
+            self._catch_up_player_hex(p, self.hex_unlocked_slots)
+            self._apply_player_round_hex_buffs(p)
+
     def add_player(self, pid, name, writer):
         if len(self.players) >= MAX_PLAYERS:
             bot_ids = [b.id for b in self.players.values() if b.is_bot]
@@ -588,10 +1137,11 @@ class GameRoom:
         self._ensure_valid_host()
         self.assign_colors_and_teams()
         self.spawn_single_player(p)
+        self._sync_new_participant_hex(p)
         self.last_activity = time.monotonic()
         return p, None
 
-    def add_bot(self, preferred_team=None):
+    def add_bot(self, preferred_team=None, skip_hex_sync=False):
         if len(self.players) >= MAX_PLAYERS:
             return None
         bid = f"bot_{self.bot_seq}_{random.randint(100, 999)}"
@@ -601,6 +1151,8 @@ class GameRoom:
         self.players[bid] = bot
         self.assign_colors_and_teams()
         self.spawn_single_player(bot)
+        if not skip_hex_sync:
+            self._sync_new_participant_hex(bot)
         return bot
 
     def fill_preset_bots(self, preset):
@@ -618,25 +1170,31 @@ class GameRoom:
                 greens = sum(1 for p in self.players.values() if p.team == "green")
                 grays = sum(1 for p in self.players.values() if p.team == "gray")
                 target_team = "green" if greens < 2 else ("gray" if grays < 2 else self.pick_balanced_team())
-                self.add_bot(preferred_team=target_team)
+                self.add_bot(preferred_team=target_team, skip_hex_sync=True)
         elif preset == "1v1":
             self.mode = "team"
             self.assign_colors_and_teams()
             if len(self.players) < 2:
                 my_teams = [p.team for p in self.players.values()]
                 opp = "gray" if my_teams and my_teams[0] == "green" else "green"
-                self.add_bot(preferred_team=opp)
+                self.add_bot(preferred_team=opp, skip_hex_sync=True)
         elif preset == "3v2":
             self.mode = "team"
             self.assign_colors_and_teams()
             while len(self.players) < 5:
-                self.add_bot()
+                self.add_bot(skip_hex_sync=True)
         elif preset == "ffa5":
             self.mode = "ffa"
             self.assign_colors_and_teams()
             while len(self.players) < 5:
-                self.add_bot()
+                self.add_bot(skip_hex_sync=True)
 
+        self.team_scores = {"green": 0, "gray": 0}
+        for p in self.players.values():
+            p.score = 0
+            p.kills = 0
+        self.reset_match_hex_progress()
+        self.round_num = 0
         self.start_new_round(keep_first_map=False)
 
     def remove_player(self, pid):
@@ -644,10 +1202,19 @@ class GameRoom:
             del self.players[pid]
             self._ensure_valid_host()
             self.assign_colors_and_teams()
+            if self.hex_draft_active:
+                if len(self.players) < 2:
+                    self.hex_draft_active = False
+                else:
+                    humans = [p for p in self.players.values() if not p.is_bot]
+                    if humans and all(h.hex_locked for h in humans):
+                        self._auto_lock_remaining_players(only_bots=True)
+                        self._finish_hex_draft()
             self.last_activity = time.monotonic()
 
     def spawn_single_player(self, player):
         player.reset_buffs()
+        self._apply_player_round_hex_buffs(player)
         candidates = [
             (r, c)
             for r in range(GRID_ROWS)
@@ -691,8 +1258,11 @@ class GameRoom:
 
     def start_new_round(self, keep_first_map=False):
         self.bullets.clear()
+        self.mines.clear()
         self.round_ending_at = None
         self.settlement = None
+        self.hex_draft_active = False
+
         if not keep_first_map:
             self.round_num += 1
             self._generate_battlefield()
@@ -710,6 +1280,9 @@ class GameRoom:
             p.move_x = 0.0
             p.move_y = 0.0
             p.fire_requested = False
+
+        if not keep_first_map:
+            self._maybe_open_hex_draft(time.monotonic())
 
     # ==================== AI 决策逻辑 ====================
     def _bfs_next_cell(self, start_rc, goal_rc):
@@ -745,13 +1318,18 @@ class GameRoom:
         target = min(enemies, key=lambda e: math.hypot(e.x - bot.x, e.y - bot.y))
         dist_to_target = math.hypot(target.x - bot.x, target.y - bot.y)
 
-        # 紧急闪避来袭炮弹
+        # 紧急闪避来袭炮弹（若拥有相位跃迁或氮气尾流在危急时也会主动冲刺规避）
         dodge_x, dodge_y = 0.0, 0.0
+        urgent_threat = False
         for b in self.bullets:
+            if b.owner_id == bot.id or (self.mode == "team" and b.owner_team == bot.team):
+                continue
             dx = bot.x - b.x
             dy = bot.y - b.y
             d = math.hypot(dx, dy)
             if d < 155.0 and (dx * b.vx + dy * b.vy) > 0:
+                if d < 85.0:
+                    urgent_threat = True
                 perp_x, perp_y = -b.vy, b.vx
                 if perp_x * dx + perp_y * dy < 0:
                     perp_x, perp_y = -perp_x, -perp_y
@@ -763,8 +1341,9 @@ class GameRoom:
             dn = math.hypot(dodge_x, dodge_y)
             bot.move_x = dodge_x / dn
             bot.move_y = dodge_y / dn
+            if urgent_threat and now >= bot.dash_cd_until and random.random() < 0.35:
+                bot.dash_requested = True
         else:
-            # 若附近有道具则顺路拾取
             near_pu = None
             for pu in self.powerups.values():
                 if math.hypot(pu["x"] - bot.x, pu["y"] - bot.y) < 150.0 and has_line_of_sight(bot.x, bot.y, pu["x"], pu["y"], self.walls):
@@ -823,65 +1402,91 @@ class GameRoom:
                 bot.fire_requested = True
                 bot.ai_next_fire_delay = now + random.uniform(0.45, 0.9)
 
-    # ==================== 伤害与连锁爆炸结算 ====================
+    # ==================== 伤害、护盾反制与连锁爆炸结算 ====================
     def _damage_tank(self, target, attacker_id):
-        """处理护盾抵挡或击毁坦克"""
+        """处理多层护盾抵挡（含反应圣盾偏转与电磁反击护盾）或击毁坦克（含嗜血圣盾、时间裂隙与链式湮灭）"""
         if not target.alive:
             return
-        if target.shield:
-            target.shield = False
+        now = time.monotonic()
+        if target.shield_layers > 0:
+            target.shield_layers -= 1
+            if target.has_hex("sil_aegis_plating"):
+                target.dash_iframe_until = max(target.dash_iframe_until, now + 0.45)
             self.events.append({
                 "type": "shield_break",
                 "x": round(target.x, 1),
                 "y": round(target.y, 1),
             })
+            if target.has_hex("gld_emp_aegis"):
+                self._trigger_emp_pulse(target, target.x, target.y, now, blast_radius=250.0, stun_duration=1.8)
             return
 
         target.alive = False
-        if attacker_id and attacker_id in self.players and attacker_id != target.id:
-            self.players[attacker_id].kills += 1
+        dead_x, dead_y = target.x, target.y
+        attacker = self.players.get(attacker_id) if (attacker_id and attacker_id != target.id) else None
+        if attacker is not None:
+            attacker.kills += 1
+            if attacker.alive and attacker.has_hex("gld_vampiric_shield"):
+                attacker.shield_layers = min(3, attacker.shield_layers + 1)
+                attacker.dash_cd_until = 0.0
+                self.events.append({
+                    "type": "pickup",
+                    "x": round(attacker.x, 1),
+                    "y": round(attacker.y, 1),
+                    "kind": "shield",
+                    "owner": attacker.id,
+                })
+            if attacker.alive and attacker.has_hex("pri_time_overdrive") and attacker.dash_cd_until > now:
+                attacker.dash_cd_until = max(now, attacker.dash_cd_until - attacker.get_dash_cooldown() * 0.75)
+
         self.events.append({
             "type": "explode",
-            "x": round(target.x, 1),
-            "y": round(target.y, 1),
+            "x": round(dead_x, 1),
+            "y": round(dead_y, 1),
             "color": target.color,
         })
+
+        # 棱彩海克斯：链式湮灭反应（被击毁敌坦原地发生 115px 殉爆）
+        if attacker is not None and attacker.has_hex("pri_chain_collapse"):
+            self._trigger_he_explosion(dead_x, dead_y, attacker.id, attacker.team, direct_target=target, blast_radius=115.0)
 
     def _trigger_barrel_explosion(self, barrel_id, attacker_id):
         if barrel_id not in self.barrels:
             return
         barrel = self.barrels.pop(barrel_id)
         bx, by = barrel["x"], barrel["y"]
+        attacker = self.players.get(attacker_id) if attacker_id else None
+        blast_r = BARREL_BLAST_RADIUS * (1.30 if (attacker and attacker.has_hex("pri_apocalypse_he")) else 1.0)
         self.events.append({
             "type": "barrel_explode",
             "x": bx,
             "y": by,
-            "r": BARREL_BLAST_RADIUS,
+            "r": round(blast_r, 1),
         })
 
         # 1. 摧毁爆炸半径内的木箱
         for cid, cr in list(self.crates.items()):
-            if math.hypot(cr["x"] - bx, cr["y"] - by) <= BARREL_BLAST_RADIUS + 14.0:
+            if math.hypot(cr["x"] - bx, cr["y"] - by) <= blast_r + 14.0:
                 self.crates.pop(cid, None)
                 self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
 
         # 2. 伤害爆炸半径内的所有坦克
         for p in list(self.players.values()):
-            if p.alive and math.hypot(p.x - bx, p.y - by) <= BARREL_BLAST_RADIUS:
+            if p.alive and math.hypot(p.x - bx, p.y - by) <= blast_r:
                 self._damage_tank(p, attacker_id)
 
         # 3. 连锁引爆相邻油桶
         for other_id, ob in list(self.barrels.items()):
-            if math.hypot(ob["x"] - bx, ob["y"] - by) <= BARREL_BLAST_RADIUS + 12.0:
+            if math.hypot(ob["x"] - bx, ob["y"] - by) <= blast_r + 12.0:
                 self._trigger_barrel_explosion(other_id, attacker_id)
 
-    def _trigger_emp_pulse(self, owner, px, py, now):
+    def _trigger_emp_pulse(self, owner, px, py, now, blast_radius=EMP_BLAST_RADIUS, stun_duration=EMP_DURATION):
         """释放电磁脉冲震荡波：清除范围内敌方飞行弹幕、击碎护盾并瘫痪敌坦火控与机动"""
         self.events.append({
             "type": "emp_blast",
             "x": round(px, 1),
             "y": round(py, 1),
-            "r": EMP_BLAST_RADIUS,
+            "r": round(blast_radius, 1),
             "owner": owner.id,
         })
         for b in self.bullets:
@@ -889,7 +1494,7 @@ class GameRoom:
                 continue
             if self.mode == "team" and b.owner_team == owner.team:
                 continue
-            if math.hypot(b.x - px, b.y - py) <= EMP_BLAST_RADIUS:
+            if math.hypot(b.x - px, b.y - py) <= blast_radius:
                 b.alive = False
                 self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
 
@@ -898,27 +1503,31 @@ class GameRoom:
                 continue
             if self.mode == "team" and t.team == owner.team:
                 continue
-            if math.hypot(t.x - px, t.y - py) <= EMP_BLAST_RADIUS:
-                if t.shield:
-                    t.shield = False
+            if math.hypot(t.x - px, t.y - py) <= blast_radius:
+                if t.shield_layers > 0:
+                    t.shield_layers = 0
                     self.events.append({"type": "shield_break", "x": round(t.x, 1), "y": round(t.y, 1)})
-                t.emp_until = max(t.emp_until, now + EMP_DURATION)
+                t.emp_until = max(t.emp_until, now + stun_duration)
 
-    def _trigger_he_explosion(self, bx, by, attacker_id, attacker_team, direct_target=None):
+    def _trigger_he_explosion(self, bx, by, attacker_id, attacker_team, direct_target=None, blast_radius=None):
         """穿甲高爆弹爆轰：范围摧毁木箱、引爆红油桶并对溅射圈内敌坦造成破片杀伤"""
+        if blast_radius is None:
+            attacker = self.players.get(attacker_id) if attacker_id else None
+            blast_radius = HE_BLAST_RADIUS * (1.30 if (attacker and attacker.has_hex("pri_apocalypse_he")) else 1.0)
+
         self.events.append({
             "type": "he_explode",
             "x": round(bx, 1),
             "y": round(by, 1),
-            "r": HE_BLAST_RADIUS,
+            "r": round(blast_radius, 1),
         })
         for cid, cr in list(self.crates.items()):
-            if math.hypot(cr["x"] - bx, cr["y"] - by) <= HE_BLAST_RADIUS + 12.0:
+            if math.hypot(cr["x"] - bx, cr["y"] - by) <= blast_radius + 12.0:
                 self.crates.pop(cid, None)
                 self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
 
         for bid_bar, bar in list(self.barrels.items()):
-            if math.hypot(bar["x"] - bx, bar["y"] - by) <= HE_BLAST_RADIUS + 10.0:
+            if math.hypot(bar["x"] - bx, bar["y"] - by) <= blast_radius + 10.0:
                 self._trigger_barrel_explosion(bid_bar, attacker_id)
 
         for t in list(self.players.values()):
@@ -928,11 +1537,27 @@ class GameRoom:
                 continue
             if self.mode == "team" and t.team == attacker_team:
                 continue
-            if math.hypot(t.x - bx, t.y - by) <= HE_BLAST_RADIUS + TANK_RADIUS * 0.5:
+            if math.hypot(t.x - bx, t.y - by) <= blast_radius + t.get_radius() * 0.5:
                 self._damage_tank(t, attacker_id)
 
+    def _spawn_hex_mine(self, owner, x, y, now):
+        owner_mines = [m for m in self.mines.values() if m["owner_id"] == owner.id]
+        if len(owner_mines) >= 6:
+            oldest = min(owner_mines, key=lambda m: m["id"])
+            self.mines.pop(oldest["id"], None)
+        mid = self._next_eid()
+        self.mines[mid] = {
+            "id": mid,
+            "owner_id": owner.id,
+            "owner_team": owner.team,
+            "x": round(x, 1),
+            "y": round(y, 1),
+            "arm_at": now + 0.32,
+            "explode_at": now + 3.2,
+        }
+
     def _try_dash(self, tank, now):
-        """主动战术氮气冲刺：沿移动方向（静止时沿炮口朝向）短距爆发位移并获得初段擦弹偏转帧"""
+        """主动战术氮气冲刺：支持氮气尾流减CD、冲刺诡雷布设、时间裂隙超频与相位跃迁穿墙"""
         if now < tank.dash_cd_until or now < tank.emp_until:
             return False
         mag = math.hypot(tank.move_x, tank.move_y)
@@ -940,18 +1565,31 @@ class GameRoom:
             dx, dy = tank.move_x / mag, tank.move_y / mag
         else:
             dx, dy = math.cos(tank.turret_angle), math.sin(tank.turret_angle)
+
+        phase_blink = tank.has_hex("pri_phase_blink")
+        dur = 0.20 if phase_blink else DASH_DURATION
         tank.dash_dir_x = dx
         tank.dash_dir_y = dy
         tank.body_angle = math.atan2(dy, dx)
-        tank.dash_until = now + DASH_DURATION
-        tank.dash_iframe_until = now + DASH_IFRAME_DURATION
-        tank.dash_cd_until = now + DASH_COOLDOWN
+        tank.dash_until = now + dur
+        tank.dash_iframe_until = max(tank.dash_iframe_until, now + (0.24 if phase_blink else DASH_IFRAME_DURATION))
+        tank.dash_cd_until = now + tank.get_dash_cooldown()
+        tank.was_dashing = True
+        tank.was_phase_dashing = phase_blink
+        tank.dash_mine_mid_dropped = False
+
+        if tank.has_hex("pri_time_overdrive"):
+            tank.overdrive_until = now + 2.4
+        if tank.has_hex("gld_dash_mine"):
+            self._spawn_hex_mine(tank, tank.x, tank.y, now)
+
         self.events.append({
             "type": "dash",
             "x": round(tank.x, 1),
             "y": round(tank.y, 1),
             "angle": round(tank.body_angle, 3),
             "owner": tank.id,
+            "phase": phase_blink,
         })
         return True
 
@@ -965,6 +1603,19 @@ class GameRoom:
 
         now = time.monotonic()
 
+        # 海克斯全员限时同步三选一阶段：暂停战斗位移与射击，驱动 AI 选牌与超时自动锁定
+        if self.hex_draft_active:
+            self.next_powerup_at += dt
+            for p in self.players.values():
+                p.vx = 0.0
+                p.vy = 0.0
+                if p.is_bot and not p.hex_locked and now >= p.ai_lock_at:
+                    self.pick_hex_card(p, self._choose_smart_bot_hex_index(p), now)
+            if self.hex_draft_active and now >= self.hex_draft_deadline:
+                self._auto_lock_remaining_players(only_bots=False)
+                self._finish_hex_draft(now)
+            return
+
         # 定时刷新战场道具
         if now >= self.next_powerup_at:
             self._spawn_random_powerup()
@@ -976,22 +1627,58 @@ class GameRoom:
             if p.is_bot:
                 self.update_ai(p, now, dt)
 
+            p_col = max(0, min(GRID_COLS - 1, int(p.x // CELL_SIZE)))
+            p_row = max(0, min(GRID_ROWS - 1, int(p.y // CELL_SIZE)))
+            if (p_col, p_row) in self.bush_cells_set and p.has_hex("gld_bush_phantom"):
+                p.bush_phantom_until = now + 1.8
+            on_water = p.has_hex("sil_amphibious") and ((p_col, p_row) in self.water_cells_set)
+            colossus = p.has_hex("pri_titan_colossus")
+
             if p.dash_requested:
                 p.dash_requested = False
                 self._try_dash(p, now)
 
             prev_x, prev_y = p.x, p.y
             if now < p.dash_until:
-                dash_spd = TANK_SPEED * DASH_SPEED_MULT
+                phase_blink = p.has_hex("pri_phase_blink")
+                dash_spd = TANK_SPEED * (3.20 if phase_blink else DASH_SPEED_MULT)
+                p_rad = p.get_radius()
                 for _ in range(4):
                     p.x += p.dash_dir_x * dash_spd * (dt * 0.25)
                     p.y += p.dash_dir_y * dash_spd * (dt * 0.25)
-                    self._resolve_tank_obstacles(p)
+                    if phase_blink:
+                        p.x = max(p_rad + 5.0, min(ARENA_W - p_rad - 5.0, p.x))
+                        p.y = max(p_rad + 5.0, min(ARENA_H - p_rad - 5.0, p.y))
+                    else:
+                        self._resolve_tank_obstacles(p, crush_crates=colossus)
+                if (
+                    p.has_hex("gld_dash_mine")
+                    and not p.dash_mine_mid_dropped
+                    and (p.dash_until - now) <= DASH_DURATION * 0.5
+                ):
+                    p.dash_mine_mid_dropped = True
+                    self._spawn_hex_mine(p, p.x, p.y, now)
             else:
+                if p.was_dashing:
+                    p.was_dashing = False
+                    if p.has_hex("sil_turbo_dash"):
+                        p.speed_until = max(p.speed_until, now + 1.5)
+                    if p.was_phase_dashing:
+                        p.was_phase_dashing = False
+                        self._resolve_tank_obstacles(p, crush_crates=True)
+                        self._trigger_he_explosion(p.x, p.y, p.id, p.team, blast_radius=110.0)
+
                 mx, my = p.move_x, p.move_y
                 mag = math.hypot(mx, my)
                 emp_mult = 0.28 if now < p.emp_until else 1.0
-                cur_speed = TANK_SPEED * (SPEED_BOOST_MULT if now < p.speed_until else 1.0) * emp_mult
+                spd_mult = SPEED_BOOST_MULT if now < p.speed_until else 1.0
+                if now < p.overdrive_until:
+                    spd_mult = max(spd_mult, 1.28)
+                if now < p.bush_phantom_until:
+                    spd_mult *= 1.18
+                if on_water:
+                    spd_mult *= 1.20
+                cur_speed = TANK_SPEED * spd_mult * emp_mult
 
                 if mag > 1e-4:
                     nx, ny = mx / mag, my / mag
@@ -999,7 +1686,7 @@ class GameRoom:
                     for _ in range(2):
                         p.x += nx * cur_speed * speed_scale * (dt * 0.5)
                         p.y += ny * cur_speed * speed_scale * (dt * 0.5)
-                        self._resolve_tank_obstacles(p)
+                        self._resolve_tank_obstacles(p, crush_crates=colossus)
 
                     target_body = math.atan2(ny, nx)
                     adiff = shortest_angle_diff(p.body_angle, target_body)
@@ -1016,13 +1703,58 @@ class GameRoom:
                 p.vx = 0.0
                 p.vy = 0.0
 
+            # 黄金海克斯：自律浮游僚机环绕索敌射击
+            if p.alive and p.has_hex("gld_twin_drone"):
+                p.drone_angle = (p.drone_angle + 2.75 * dt) % (math.pi * 2.0)
+                dx_d = p.x + math.cos(p.drone_angle) * 32.0
+                dy_d = p.y + math.sin(p.drone_angle) * 32.0
+                nearest_enemy = None
+                best_ed = 385.0
+                for other in alive_tanks:
+                    if not other.alive or other.id == p.id:
+                        continue
+                    if self.mode == "team" and other.team == p.team:
+                        continue
+                    ed = math.hypot(other.x - dx_d, other.y - dy_d)
+                    if ed >= best_ed:
+                        continue
+                    oc = max(0, min(GRID_COLS - 1, int(other.x // CELL_SIZE)))
+                    orow = max(0, min(GRID_ROWS - 1, int(other.y // CELL_SIZE)))
+                    if (oc, orow) in self.bush_cells_set and ed > 115.0:
+                        continue
+                    if has_line_of_sight(dx_d, dy_d, other.x, other.y, self.walls):
+                        best_ed = ed
+                        nearest_enemy = other
+                if nearest_enemy is not None:
+                    p.drone_aim = math.atan2(nearest_enemy.y - dy_d, nearest_enemy.x - dx_d)
+                    p.drone_cd -= dt
+                    if p.drone_cd <= 0.0 and now >= p.emp_until:
+                        p.drone_cd = 1.35
+                        d_bullet = Bullet(
+                            p.id, p.team, dx_d, dy_d, p.drone_aim,
+                            is_he=False, max_bounces=2, is_bonus=True, style="drone", speed_mult=1.28,
+                        )
+                        self.bullets.append(d_bullet)
+                        self.events.append({
+                            "type": "fire",
+                            "x": round(dx_d, 1),
+                            "y": round(dy_d, 1),
+                            "angle": round(p.drone_aim, 3),
+                            "owner": p.id,
+                            "fid": 0,
+                            "he": False,
+                        })
+                else:
+                    p.drone_aim = p.drone_angle + math.pi * 0.5
+
             # 检查拾取道具
+            p_rad = p.get_radius()
             for pid_pu, pu in list(self.powerups.items()):
-                if math.hypot(p.x - pu["x"], p.y - pu["y"]) <= TANK_RADIUS + POWERUP_RADIUS:
+                if math.hypot(p.x - pu["x"], p.y - pu["y"]) <= p_rad + POWERUP_RADIUS:
                     kind = pu["kind"]
                     self.powerups.pop(pid_pu, None)
                     if kind == "shield":
-                        p.shield = True
+                        p.shield_layers = min(3, max(1, p.shield_layers + 1))
                     elif kind == "speed":
                         p.speed_until = now + 7.5
                     elif kind == "spread":
@@ -1033,6 +1765,13 @@ class GameRoom:
                         self._trigger_emp_pulse(p, pu["x"], pu["y"], now)
                     elif kind == "he":
                         p.he_shots = 3
+
+                    if p.has_hex("sil_scavenger"):
+                        p.dash_cd_until = 0.0
+                        p.speed_until = max(p.speed_until, now + 2.2)
+                        if kind in ("spread", "laser") and p.shield_layers == 0:
+                            p.shield_layers = 1
+
                     self.events.append({
                         "type": "pickup",
                         "x": pu["x"],
@@ -1041,15 +1780,38 @@ class GameRoom:
                         "owner": p.id,
                     })
 
-        # 坦克间碰撞分离
+        # 冲刺诡雷感应与定时爆轰
+        for mid, mine in list(self.mines.items()):
+            triggered = now >= mine["explode_at"]
+            if not triggered and now >= mine["arm_at"]:
+                for t in alive_tanks:
+                    if not t.alive or t.id == mine["owner_id"]:
+                        continue
+                    if self.mode == "team" and t.team == mine["owner_team"]:
+                        continue
+                    if math.hypot(t.x - mine["x"], t.y - mine["y"]) <= t.get_radius() + MINE_TRIGGER_RADIUS:
+                        triggered = True
+                        break
+            if triggered:
+                self.mines.pop(mid, None)
+                self._trigger_he_explosion(
+                    mine["x"], mine["y"],
+                    mine["owner_id"], mine["owner_team"],
+                    blast_radius=MINE_BLAST_RADIUS,
+                )
+
+        # 坦克间碰撞分离（含泰坦巨像化冲刺撞击碾压）
+        alive_tanks = [p for p in self.players.values() if p.alive]
         n_alive = len(alive_tanks)
         for i in range(n_alive):
             for j in range(i + 1, n_alive):
                 a, b = alive_tanks[i], alive_tanks[j]
+                if not (a.alive and b.alive):
+                    continue
                 dx = b.x - a.x
                 dy = b.y - a.y
                 dist = math.hypot(dx, dy)
-                min_dist = TANK_RADIUS * 2.0
+                min_dist = a.get_radius() + b.get_radius()
                 if dist < min_dist:
                     if dist < 1e-5:
                         dx, dy, dist = 1.0, 0.0, 1.0
@@ -1059,24 +1821,36 @@ class GameRoom:
                     a.y -= uy * overlap
                     b.x += ux * overlap
                     b.y += uy * overlap
-                    self._resolve_tank_obstacles(a)
-                    self._resolve_tank_obstacles(b)
+                    self._resolve_tank_obstacles(a, crush_crates=a.has_hex("pri_titan_colossus"))
+                    self._resolve_tank_obstacles(b, crush_crates=b.has_hex("pri_titan_colossus"))
+
+                    is_enemy_pair = self.mode == "ffa" or a.team != b.team
+                    if is_enemy_pair:
+                        if a.has_hex("pri_titan_colossus") and now < a.dash_until and now >= a.ram_hit_until.get(b.id, 0.0):
+                            a.ram_hit_until[b.id] = now + 0.35
+                            self._damage_tank(b, a.id)
+                        if b.alive and b.has_hex("pri_titan_colossus") and now < b.dash_until and now >= b.ram_hit_until.get(a.id, 0.0):
+                            b.ram_hit_until[a.id] = now + 0.35
+                            self._damage_tank(a, b.id)
 
         # 开火处理
-        for p in alive_tanks:
+        for p in [pl for pl in self.players.values() if pl.alive]:
             if p.fire_requested or p.fire_held:
                 p.fire_requested = False
                 self._try_fire(p, now)
 
-        # 炮弹步进、反弹与多元素交互
+        # 炮弹步进、反弹、分裂与多元素交互
         sub_steps = 3
         sub_dt = dt / sub_steps
-        for b in self.bullets:
+        spawned_split_bullets = []
+        for b in list(self.bullets):
             if not b.alive:
                 continue
             if now - b.created_at > BULLET_MAX_AGE:
                 b.alive = False
                 continue
+
+            owner_tank = self.players.get(b.owner_id)
 
             for _ in range(sub_steps):
                 if not b.alive:
@@ -1114,7 +1888,25 @@ class GameRoom:
                             b.bounces += 1
                             bounced_this_sub = True
                             self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
-                            if b.bounces > BULLET_MAX_BOUNCES:
+
+                            if owner_tank is not None and owner_tank.has_hex("sil_ricochet") and b.bounces <= 4:
+                                b.vx *= 1.10
+                                b.vy *= 1.10
+
+                            if b.can_split and b.bounces == 1 and (len(self.bullets) + len(spawned_split_bullets)) < 68:
+                                b.can_split = False
+                                ref_ang = math.atan2(b.vy, b.vx)
+                                cur_spd_mult = (math.hypot(b.vx, b.vy) / BULLET_SPEED) * 0.94
+                                for off in (-0.35, 0.35):
+                                    sb = Bullet(
+                                        b.owner_id, b.owner_team, b.x, b.y, ref_ang + off,
+                                        is_he=False, max_bounces=max(2, b.max_bounces - 2),
+                                        can_split=False, is_bonus=True, style="rail", speed_mult=cur_spd_mult,
+                                    )
+                                    sb.bounces = 1
+                                    spawned_split_bullets.append(sb)
+
+                            if b.bounces > b.max_bounces:
                                 b.alive = False
                                 if b.is_he:
                                     self._trigger_he_explosion(b.x, b.y, b.owner_id, b.owner_team)
@@ -1161,17 +1953,17 @@ class GameRoom:
                 if not b.alive:
                     break
 
-                # 4. 击中坦克（主动冲刺初段可偏转普通弹丸）
-                for target in self.players.values():
+                # 4. 击中坦克（主动冲刺初段或反应圣盾破碎瞬间可偏转普通弹丸）
+                for target in list(self.players.values()):
                     if not target.alive:
                         continue
                     if target.id == b.owner_id:
-                        if b.bounces == 0 or not self.self_damage or (now - b.created_at) < 0.35:
+                        if b.bounces == 0 or b.is_bonus or not self.self_damage or (now - b.created_at) < 0.35:
                             continue
                     elif self.mode == "team" and target.team == b.owner_team:
                         continue
 
-                    if math.hypot(target.x - b.x, target.y - b.y) <= (TANK_RADIUS + BULLET_RADIUS - 1.0):
+                    if math.hypot(target.x - b.x, target.y - b.y) <= (target.get_radius() + BULLET_RADIUS - 1.0):
                         if now < target.dash_iframe_until and not b.is_he:
                             b.alive = False
                             self.events.append({"type": "bounce", "x": round(b.x, 1), "y": round(b.y, 1)})
@@ -1182,31 +1974,43 @@ class GameRoom:
                             self._trigger_he_explosion(b.x, b.y, b.owner_id, b.owner_team, direct_target=target)
                         break
 
+        if spawned_split_bullets:
+            self.bullets.extend(spawned_split_bullets)
         self.bullets = [b for b in self.bullets if b.alive]
         self._check_round_end(now)
 
-    def _resolve_tank_obstacles(self, tank):
-        # 1. 水域阻挡坦克（但允许炮弹飞跃）
-        for wc, wr in self.water_cells:
-            wx, wy = wc * CELL_SIZE, wr * CELL_SIZE
-            hit, nx_p, ny_p, _, _ = resolve_circle_aabb(
-                tank.x, tank.y, TANK_RADIUS, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE
-            )
-            if hit:
-                tank.x, tank.y = nx_p, ny_p
+    def _resolve_tank_obstacles(self, tank, crush_crates=False):
+        rad = tank.get_radius()
+        ignore_water = tank.has_hex("sil_amphibious")
 
-        # 2. 木箱阻挡坦克
-        for cr in self.crates.values():
+        # 1. 水域阻挡坦克（两栖气垫底盘无视水域阻挡）
+        if not ignore_water:
+            for wc, wr in self.water_cells:
+                wx, wy = wc * CELL_SIZE, wr * CELL_SIZE
+                hit, nx_p, ny_p, _, _ = resolve_circle_aabb(
+                    tank.x, tank.y, rad, wx, wy, wx + CELL_SIZE, wy + CELL_SIZE
+                )
+                if hit:
+                    tank.x, tank.y = nx_p, ny_p
+
+        # 2. 木箱阻挡坦克（泰坦巨像化或相位落地可直接碾碎木箱）
+        for cid, cr in list(self.crates.items()):
             hit, nx_p, ny_p, _, _ = resolve_circle_aabb(
-                tank.x, tank.y, TANK_RADIUS,
+                tank.x, tank.y, rad,
                 cr["x"] - CRATE_HALF, cr["y"] - CRATE_HALF,
                 cr["x"] + CRATE_HALF, cr["y"] + CRATE_HALF,
             )
             if hit:
+                if crush_crates:
+                    self.crates.pop(cid, None)
+                    self.events.append({"type": "crate_break", "x": cr["x"], "y": cr["y"]})
+                    if random.random() < 0.35:
+                        self._spawn_random_powerup(cr["x"], cr["y"])
+                    continue
                 tank.x, tank.y = nx_p, ny_p
 
         # 3. 油桶阻挡坦克
-        min_bar_d = TANK_RADIUS + BARREL_RADIUS
+        min_bar_d = rad + BARREL_RADIUS
         for bar in self.barrels.values():
             dx = tank.x - bar["x"]
             dy = tank.y - bar["y"]
@@ -1220,7 +2024,7 @@ class GameRoom:
                     tank.y += (dy / d) * push
 
         # 4. 迷宫墙体阻挡坦克
-        min_r = TANK_RADIUS + WALL_THICKNESS
+        min_r = rad + WALL_THICKNESS
         tx, ty = tank.x, tank.y
         for wx1, wy1, wx2, wy2, minx, miny, maxx, maxy in self.wall_boxes:
             if tx < minx - min_r or tx > maxx + min_r or ty < miny - min_r or ty > maxy + min_r:
@@ -1238,24 +2042,43 @@ class GameRoom:
                     tank.y += (dy / dist) * push
                 tx, ty = tank.x, tank.y
 
+        tank.x = max(rad + 3.0, min(ARENA_W - rad - 3.0, tank.x))
+        tank.y = max(rad + 3.0, min(ARENA_H - rad - 3.0, tank.y))
+
     def _try_fire(self, tank, now):
-        if now < tank.emp_until:
+        if now < tank.emp_until or self.hex_draft_active:
             tank.pending_fid = 0
             return
-        if now - tank.last_fire_time < FIRE_COOLDOWN:
+
+        cd = FIRE_COOLDOWN
+        if tank.has_hex("sil_overclock"):
+            cd *= 0.75
+        if now < tank.overdrive_until:
+            cd *= 0.50
+        if now - tank.last_fire_time < cd:
             return
-        max_allowed = MAX_BULLETS_PER_TANK + (4 if tank.spread_shots > 0 else 0)
-        active_count = sum(1 for b in self.bullets if b.owner_id == tank.id and b.alive)
+
+        extra_cap = (4 if tank.spread_shots > 0 else 0) + (2 if tank.has_hex("sil_overclock") else 0)
+        max_allowed = MAX_BULLETS_PER_TANK + extra_cap
+        active_count = sum(
+            1 for b in self.bullets
+            if b.owner_id == tank.id and b.alive and not b.is_bonus
+        )
         if active_count >= max_allowed:
             return
 
         tank.last_fire_time = now
+        tank.shot_counter += 1
         fid = tank.pending_fid
         tank.pending_fid = 0
         base_ang = tank.turret_angle
 
+        perm_he = tank.has_hex("pri_apocalypse_he")
+        free_bush_he = tank.has_hex("gld_bush_phantom") and (now < tank.bush_phantom_until)
         use_he = False
-        if tank.he_shots > 0:
+        if perm_he or free_bush_he:
+            use_he = True
+        elif tank.he_shots > 0:
             tank.he_shots -= 1
             use_he = True
 
@@ -1265,7 +2088,10 @@ class GameRoom:
         else:
             angles = [base_ang]
 
-        muzzle_dist = TANK_RADIUS + 8.5
+        max_bounces = BULLET_MAX_BOUNCES + (4 if tank.has_hex("sil_ricochet") else 0)
+        allow_split = tank.has_hex("gld_split_wall")
+        muzzle_dist = tank.get_radius() + 8.5
+
         for idx, ang in enumerate(angles):
             cur_fid = fid if idx == 0 else 0
             bx = tank.x + math.cos(ang) * muzzle_dist
@@ -1273,11 +2099,34 @@ class GameRoom:
             if not has_line_of_sight(tank.x, tank.y, bx, by, self.walls):
                 bx = tank.x + math.cos(ang) * 4.0
                 by = tank.y + math.sin(ang) * 4.0
-                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid, is_he=use_he)
+                bullet = Bullet(
+                    tank.id, tank.team, bx, by, ang,
+                    fid=cur_fid, is_he=use_he, max_bounces=max_bounces, can_split=allow_split,
+                )
                 bullet.bounces = 1
             else:
-                bullet = Bullet(tank.id, tank.team, bx, by, ang, fid=cur_fid, is_he=use_he)
+                bullet = Bullet(
+                    tank.id, tank.team, bx, by, ang,
+                    fid=cur_fid, is_he=use_he, max_bounces=max_bounces, can_split=allow_split,
+                )
             self.bullets.append(bullet)
+
+        # 棱彩海克斯：弹幕圆舞曲（每第 4 次开火向四周 360° 齐射 8 枚超导弹幕）
+        if tank.has_hex("pri_bullet_waltz") and (tank.shot_counter % 4 == 0):
+            ring_n = 8
+            r_dist = tank.get_radius() + 7.5
+            for ri in range(ring_n):
+                r_ang = base_ang + (math.pi * 2.0 * ri) / ring_n
+                rx = tank.x + math.cos(r_ang) * r_dist
+                ry = tank.y + math.sin(r_ang) * r_dist
+                if not has_line_of_sight(tank.x, tank.y, rx, ry, self.walls):
+                    rx = tank.x + math.cos(r_ang) * 4.0
+                    ry = tank.y + math.sin(r_ang) * 4.0
+                w_bullet = Bullet(
+                    tank.id, tank.team, rx, ry, r_ang,
+                    is_he=False, max_bounces=4, can_split=False, is_bonus=True, style="rail", speed_mult=1.08,
+                )
+                self.bullets.append(w_bullet)
 
         self.events.append({
             "type": "fire",
@@ -1290,7 +2139,7 @@ class GameRoom:
         })
 
     def _check_round_end(self, now):
-        if len(self.players) < 2:
+        if len(self.players) < 2 or self.hex_draft_active:
             self.round_ending_at = None
             return
 
@@ -1310,6 +2159,7 @@ class GameRoom:
                 elif now >= self.round_ending_at:
                     self.round_ending_at = None
                     self.bullets.clear()
+                    self.mines.clear()
                     if alive_green and not alive_gray:
                         self.team_scores["green"] += 1
                         self.settlement = {
@@ -1339,6 +2189,7 @@ class GameRoom:
                 elif now >= self.round_ending_at:
                     self.round_ending_at = None
                     self.bullets.clear()
+                    self.mines.clear()
                     if len(alive_players) == 1:
                         winner = alive_players[0]
                         winner.score += 1
@@ -1357,7 +2208,7 @@ class GameRoom:
                         }
                     self.events.append({"type": "settled"})
 
-    def serialize_state(self, include_walls=False):
+    def serialize_state(self, include_walls=False, viewer_id=None, include_all_drafts=False):
         now = time.monotonic()
         greens = sum(1 for p in self.players.values() if p.team == "green")
         grays = sum(1 for p in self.players.values() if p.team == "gray")
@@ -1370,6 +2221,12 @@ class GameRoom:
             "mode": self.mode,
             "modeLabel": mode_label,
             "selfDamage": self.self_damage,
+            "hexBrawl": self.hex_brawl_enabled,
+            "hexDraft": self.serialize_hex_draft_for(
+                viewer_id=viewer_id,
+                include_all_players=include_all_drafts,
+                now=now,
+            ),
             "round": self.round_num,
             "teamScores": self.team_scores,
             "settlement": self.settlement,
@@ -1391,13 +2248,19 @@ class GameRoom:
                     "ack": p.last_seq,
                     "alive": p.alive,
                     "shield": p.shield,
-                    "speed": now < p.speed_until,
+                    "shieldLayers": p.shield_layers,
+                    "speed": now < p.speed_until or now < p.overdrive_until,
                     "laser": now < p.laser_until,
                     "spread": p.spread_shots,
                     "he": p.he_shots,
                     "emp": now < p.emp_until,
                     "dash": now < p.dash_until,
                     "dashCd": round(max(0.0, p.dash_cd_until - now), 2),
+                    "hexIds": list(p.hex_ids),
+                    "overdrive": now < p.overdrive_until,
+                    "bushPhantom": now < p.bush_phantom_until,
+                    "droneAngle": round(p.drone_angle, 3) if p.has_hex("gld_twin_drone") else 0.0,
+                    "droneAim": round(p.drone_aim, 3) if p.has_hex("gld_twin_drone") else 0.0,
                 }
                 for p in self.players.values()
             ],
@@ -1407,12 +2270,23 @@ class GameRoom:
                     "owner": b.owner_id,
                     "fid": b.fid,
                     "he": b.is_he,
+                    "style": b.style,
                     "x": round(b.x, 2),
                     "y": round(b.y, 2),
                     "vx": round(b.vx, 1),
                     "vy": round(b.vy, 1),
                 }
                 for b in self.bullets
+            ],
+            "mines": [
+                {
+                    "id": m["id"],
+                    "owner": m["owner_id"],
+                    "x": m["x"],
+                    "y": m["y"],
+                    "armed": now >= m["arm_at"],
+                }
+                for m in self.mines.values()
             ],
             "crates": list(self.crates.values()),
             "barrels": list(self.barrels.values()),
@@ -1472,6 +2346,7 @@ def serialize_active_rooms():
             "joinable": joinable,
             "mode": r.mode,
             "modeLabel": mode_label,
+            "hexBrawl": r.hex_brawl_enabled,
             "round": r.round_num,
             "inSettlement": bool(r.settlement),
             "_lastActivity": r.last_activity,
@@ -1502,10 +2377,18 @@ async def apply_player_command(room, player, msg):
     if mtype == "input":
         if "seq" in msg:
             player.last_seq = int(msg["seq"])
-        player.move_x = max(-1.0, min(1.0, float(msg.get("mx", 0.0))))
-        player.move_y = max(-1.0, min(1.0, float(msg.get("my", 0.0))))
         if "ta" in msg:
             player.turret_angle = float(msg["ta"])
+        if room.hex_draft_active:
+            player.move_x = 0.0
+            player.move_y = 0.0
+            player.fire_requested = False
+            player.fire_held = False
+            player.dash_requested = False
+            room.last_activity = time.monotonic()
+            return
+        player.move_x = max(-1.0, min(1.0, float(msg.get("mx", 0.0))))
+        player.move_y = max(-1.0, min(1.0, float(msg.get("my", 0.0))))
         if msg.get("fire"):
             player.fire_requested = True
             if "fid" in msg:
@@ -1515,8 +2398,48 @@ async def apply_player_command(room, player, msg):
         player.fire_held = bool(msg.get("fireHeld", False))
         room.last_activity = time.monotonic()
     elif mtype == "dash":
-        player.dash_requested = True
+        if not room.hex_draft_active:
+            player.dash_requested = True
         room.last_activity = time.monotonic()
+    elif mtype == "hex_pick":
+        try:
+            idx = int(msg.get("index", -1))
+        except (TypeError, ValueError):
+            idx = -1
+        room.pick_hex_card(player, idx)
+        room.last_activity = time.monotonic()
+    elif mtype == "hex_reroll":
+        try:
+            idx = int(msg.get("index", -1))
+        except (TypeError, ValueError):
+            idx = -1
+        room.reroll_hex_card(player, idx)
+        room.last_activity = time.monotonic()
+    elif mtype == "toggle_hex_brawl":
+        if player.id == room.host_id or room.human_count() <= 1:
+            room.hex_brawl_enabled = not room.hex_brawl_enabled
+            room.team_scores = {"green": 0, "gray": 0}
+            for p in room.players.values():
+                p.score = 0
+                p.kills = 0
+            room.reset_match_hex_progress()
+            room.round_num = 0
+            room.start_new_round(keep_first_map=False)
+            status_txt = "已开启⚡海克斯大乱斗模式！" if room.hex_brawl_enabled else "已切换为经典纯粹竞技模式"
+            room.events.append({"type": "round_win", "winner": status_txt})
+            await broadcast_room_walls(room)
+    elif mtype == "reset_hex_brawl":
+        if player.id == room.host_id or room.human_count() <= 1:
+            room.hex_brawl_enabled = True
+            room.team_scores = {"green": 0, "gray": 0}
+            for p in room.players.values():
+                p.score = 0
+                p.kills = 0
+            room.reset_match_hex_progress()
+            room.round_num = 0
+            room.start_new_round(keep_first_map=False)
+            room.events.append({"type": "round_win", "winner": "⚡ 已重铸全员海克斯符文并开启新一轮同步选牌！"})
+            await broadcast_room_walls(room)
     elif mtype == "rename":
         new_name = str(msg.get("name", "")).strip()[:12]
         if new_name:
@@ -1535,6 +2458,9 @@ async def apply_player_command(room, player, msg):
             room.team_scores = {"green": 0, "gray": 0}
             for p in room.players.values():
                 p.score = 0
+                p.kills = 0
+            room.reset_match_hex_progress()
+            room.round_num = 0
             room.start_new_round(keep_first_map=False)
             await broadcast_room_walls(room)
     elif mtype == "toggle_self_damage":
@@ -1558,20 +2484,23 @@ async def apply_player_command(room, player, msg):
         room.start_new_round(keep_first_map=False)
         await broadcast_room_walls(room)
     elif mtype == "restart_game":
-        if player.id == room.host_id:
+        if player.id == room.host_id or room.human_count() <= 1:
             room.team_scores = {"green": 0, "gray": 0}
             for p in room.players.values():
                 p.score = 0
                 p.kills = 0
+            room.reset_match_hex_progress()
             room.round_num = 0
             room.start_new_round(keep_first_map=False)
-            room.events.append({"type": "round_win", "winner": "房主已重新开始对局！"})
+            room.events.append({"type": "round_win", "winner": "房主已重新开始海克斯对局！"})
             await broadcast_room_walls(room)
     elif mtype == "reset_score":
         room.team_scores = {"green": 0, "gray": 0}
         for p in room.players.values():
             p.score = 0
             p.kills = 0
+        room.reset_match_hex_progress()
+        room.round_num = 0
         room.start_new_round(keep_first_map=False)
         await broadcast_room_walls(room)
 
@@ -1614,7 +2543,7 @@ async def ensure_room_cloud_hosted(room):
                 "walls": room.walls,
                 "water": room.water_cells,
                 "bushes": room.bush_cells,
-                "state": room.serialize_state(include_walls=True),
+                "state": room.serialize_state(include_walls=True, viewer_id=cid),
             })
             await broadcast_room_walls(room)
 
@@ -1963,7 +2892,7 @@ async def handle_websocket_session(reader, writer, query_params, server_port):
             "walls": room.walls,
             "water": room.water_cells,
             "bushes": room.bush_cells,
-            "state": room.serialize_state(include_walls=True),
+            "state": room.serialize_state(include_walls=True, viewer_id=pid),
         })
         await broadcast_room_walls(room)
         return True
@@ -2143,20 +3072,42 @@ async def game_loop():
             round_changed = room.round_num != prev_round
 
             if tick_idx % broadcast_every == 0 or round_changed or bool(room.events):
-                state_obj = room.serialize_state(include_walls=round_changed)
+                base_state = room.serialize_state(include_walls=round_changed)
                 room.events = []
-                encoded = encode_ws_text(json.dumps(state_obj, ensure_ascii=False, separators=(",", ":")))
-                has_remote = False
-                for p in list(room.players.values()):
-                    if p.is_remote_cloud:
-                        has_remote = True
-                    elif not p.is_bot and p.writer and not p.writer.is_closing():
-                        try:
-                            p.writer.write(encoded)
-                        except Exception:
-                            pass
-                if has_remote and CLOUD_BRIDGE is not None and CLOUD_BRIDGE.connected:
-                    asyncio.create_task(CLOUD_BRIDGE.publish(room_state_topic(code), state_obj))
+                has_remote = any(p.is_remote_cloud for p in room.players.values())
+
+                if not room.hex_draft_active:
+                    shared_encoded = encode_ws_text(
+                        json.dumps(base_state, ensure_ascii=False, separators=(",", ":"))
+                    )
+                    for p in list(room.players.values()):
+                        if not p.is_remote_cloud and not p.is_bot and p.writer and not p.writer.is_closing():
+                            try:
+                                p.writer.write(shared_encoded)
+                            except Exception:
+                                pass
+                    if has_remote and CLOUD_BRIDGE is not None and CLOUD_BRIDGE.connected:
+                        asyncio.create_task(CLOUD_BRIDGE.publish(room_state_topic(code), base_state))
+                else:
+                    # 选牌阶段为每名真人连接单独注入其私密 3 张候选卡与重随次数，杜绝抓包窥牌
+                    for p in list(room.players.values()):
+                        if not p.is_remote_cloud and not p.is_bot and p.writer and not p.writer.is_closing():
+                            personal_state = dict(base_state)
+                            personal_state["hexDraft"] = room.serialize_hex_draft_for(viewer_id=p.id, now=now)
+                            try:
+                                p.writer.write(
+                                    encode_ws_text(
+                                        json.dumps(personal_state, ensure_ascii=False, separators=(",", ":"))
+                                    )
+                                )
+                            except Exception:
+                                pass
+                    if has_remote and CLOUD_BRIDGE is not None and CLOUD_BRIDGE.connected:
+                        cloud_state = dict(base_state)
+                        cloud_state["hexDraft"] = room.serialize_hex_draft_for(
+                            include_all_players=True, now=now
+                        )
+                        asyncio.create_task(CLOUD_BRIDGE.publish(room_state_topic(code), cloud_state))
 
         for c in empty_codes:
             pop_room(c)
@@ -2187,7 +3138,7 @@ async def run_server(host="0.0.0.0", port=8765, enable_cloud_bridge=None):
         print("  公网跨网中继  : 已自动启用免费公共云中继 (EMQX Global/CN)")
     else:
         print("  运行模式      : 云端 Web 独立服务器模式 (支持 HTTPS / WSS 直连)")
-    print("  人数与模式    : 最多支持 5 人对战（22×10 宽屏多地形战场）")
+    print("  人数与模式    : 最多支持 5 人对战（22×10 宽屏多地形 + 海克斯大乱斗）")
     print("=" * 62)
     sys.stdout.flush()
 

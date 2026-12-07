@@ -2265,6 +2265,163 @@ html, body {
   border-radius: 6px;
 }
 
+/* ==================== 多人联机「海克斯大乱斗」同步选牌与徽章样式 ==================== */
+.hex-top-btn.is-off {
+  color: #94a3b8;
+  border-color: rgba(100, 116, 139, 0.45);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.92));
+  box-shadow: none;
+}
+
+.hex-timer-wrap {
+  margin: 10px auto 6px;
+  max-width: 580px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(9, 14, 24, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.hex-timer-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.92);
+  overflow: hidden;
+}
+
+.hex-timer-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #a855f7, #f59e0b);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+  transition: width 0.08s linear;
+}
+
+.hex-timer-fill.is-urgent {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
+}
+
+.hex-timer-text {
+  font-size: 12px;
+  font-weight: 800;
+  color: #e0f2fe;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hex-lock-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px auto 2px;
+}
+
+.hex-lock-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(100, 116, 139, 0.42);
+}
+
+.hex-lock-player-chip.is-locked {
+  color: #dcfce7;
+  background: rgba(20, 83, 45, 0.52);
+  border-color: rgba(74, 222, 128, 0.65);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.22);
+}
+
+.hex-lock-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.hex-lock-player-chip.is-locked .hex-lock-dot {
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}
+
+.hex-card.locked-choice {
+  transform: translateY(-5px) scale(1.015);
+  border-color: #4ade80 !important;
+  box-shadow:
+    0 0 0 2px rgba(74, 222, 128, 0.55),
+    0 14px 32px rgba(16, 185, 129, 0.32) !important;
+}
+
+.hex-draft-overlay.is-locked-waiting .hex-card:not(.locked-choice) {
+  opacity: 0.42;
+  filter: saturate(0.55);
+  pointer-events: none;
+}
+
+.hex-draft-overlay.is-locked-waiting .hex-card.locked-choice {
+  pointer-events: none;
+}
+
+.player-hex-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.player-hex-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+}
+
+.player-hex-mini.tier-silver {
+  border-color: rgba(148, 163, 184, 0.72);
+}
+
+.player-hex-mini.tier-gold {
+  border-color: rgba(251, 191, 36, 0.82);
+  background: rgba(69, 26, 3, 0.65);
+}
+
+.player-hex-mini.tier-prismatic {
+  border-color: rgba(232, 121, 249, 0.9);
+  background: rgba(74, 4, 78, 0.68);
+  box-shadow: 0 0 6px rgba(217, 70, 239, 0.35);
+}
+
+.room-hex-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #f0abfc;
+  background: rgba(88, 28, 135, 0.55);
+  border: 1px solid rgba(217, 70, 239, 0.55);
+}
+
 @media (max-width: 900px) {
   .Map-legend-pills {
     display: none;

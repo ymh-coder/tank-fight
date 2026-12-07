@@ -3547,12 +3547,19 @@
   }
 
   function renderHexDraftModalUI() {
+    const overlayEl = document.getElementById("hexDraftOverlay");
     const badgeEl = document.getElementById("hexDraftTierBadge");
     const titleEl = document.getElementById("hexDraftTitle");
-    const rerollTextEl = document.getElementById("hexRerollCountText");
+    const subtitleEl = document.getElementById("hexDraftSubtitle");
+    const timerWrapEl = document.getElementById("hexDraftTimerBarWrap");
+    const lockBarEl = document.getElementById("hexDraftLockStatusBar");
     const rowEl = document.getElementById("hexCardsRow");
     const ownedBarEl = document.getElementById("hexOwnedPreviewBar");
     if (!rowEl) return;
+
+    if (overlayEl) overlayEl.classList.remove("is-locked-waiting");
+    if (timerWrapEl) timerWrapEl.classList.add("hidden");
+    if (lockBarEl) lockBarEl.classList.add("hidden");
 
     const slotNumber = Math.min(MAX_HEX_SLOTS, (saveData.hexRunIds || []).length + 1);
     const tierMeta = {
@@ -3566,7 +3573,9 @@
       badgeEl.textContent = tierMeta.label;
     }
     if (titleEl) titleEl.textContent = tierMeta.title;
-    if (rerollTextEl) rerollTextEl.textContent = String(saveData.hexRerolls || 0);
+    if (subtitleEl) {
+      subtitleEl.innerHTML = `快捷键 <strong>[1] [2] [3]</strong> 直接选取 · 单卡可消耗次数重随 · 剩余重随：<strong id="hexRerollCountText">${Number(saveData.hexRerolls) || 0}</strong> 次`;
+    }
 
     const canReroll = (saveData.hexRerolls || 0) > 0;
     const tierCnMap = { silver: "白银阶", gold: "黄金阶", prismatic: "棱彩阶" };
@@ -4191,6 +4200,7 @@
       }
       if (hexCardsRow) {
         hexCardsRow.addEventListener("click", (ev) => {
+          if (!active || !pausedForHexDraft) return;
           const rerollBtn = ev.target.closest("[data-hex-reroll]");
           if (rerollBtn) {
             ev.stopPropagation();
