@@ -391,147 +391,183 @@
       id: "sil_ricochet",
       tier: "silver",
       icon: "🎯",
-      category: "弹道强化",
+      category: "弹道",
       name: "弹射几何学",
-      desc: "炮弹最大反弹次数 +4，且每次撞墙反弹后弹速 +10%、伤害递增 +16%（最高叠满 4 次）。",
+      chips: ["↩️ 弹射 +4", "⚡ 弹速 +10%", "🔥 伤害 +16%"],
+      shortDesc: "撞墙多次折射，越弹威力越高",
+      desc: "反弹次数 +4，每次撞墙弹速 +10%、伤害 +16%（最高叠 4 层）",
     },
     {
       id: "sil_turbo_dash",
       tier: "silver",
       icon: "💨",
-      category: "机动战术",
+      category: "机动",
       name: "氮气尾流",
-      desc: "战术冲刺冷却缩短 32%，且冲刺结束后额外获得 1.6 秒涡轮极速推进。",
+      chips: ["⏱️ 冲刺CD -32%", "💨 极速 1.6s"],
+      shortDesc: "冲刺更快就绪，落地爆发加速",
+      desc: "战术冲刺冷却 -32%，冲刺结束获 1.6 秒涡轮极速",
     },
     {
       id: "sil_scavenger",
       tier: "silver",
       icon: "🧰",
-      category: "续航补给",
+      category: "补给",
       name: "战场拾荒者",
-      desc: "拾取任意战场道具额外恢复 1 点生命（满血转化 +12 战功币），并立即重置战术冲刺冷却。",
+      chips: ["❤️ 拾取 +1血", "⚡ 秒刷冲刺"],
+      shortDesc: "吃道具回血（满血+12币）并刷冲刺",
+      desc: "拾取道具回 1 血（满血转 +12 币），并立即刷新冲刺",
     },
     {
       id: "sil_overclock",
       tier: "silver",
       icon: "⚙️",
-      category: "火力强化",
+      category: "火力",
       name: "超频装弹机",
-      desc: "主炮射击冷却缩短 22%，炮塔后坐力复位速度翻倍，火力压制更加连贯。",
+      chips: ["🔥 射速 +28%", "🎯 秒复位"],
+      shortDesc: "主炮装填提速，连射压制更稳",
+      desc: "主炮射击冷却 -22%，炮塔后坐力复位速度翻倍",
     },
     {
       id: "sil_plated_armor",
       tier: "silver",
       icon: "🛡️",
-      category: "重装防御",
+      category: "防御",
       name: "复合反应装甲",
-      desc: "最大装甲上限 +2，每关开局额外获得 1 层圣盾，且受击无敌帧延长至 1.15 秒。",
+      chips: ["❤️ 装甲 +2", "🛡️ 开局 +1盾"],
+      shortDesc: "加血上限、送开局护盾并延长无敌",
+      desc: "最大装甲 +2，每关开局 +1 圣盾，受击无敌延长至 1.15s",
     },
     {
       id: "sil_amphibious",
       tier: "silver",
       icon: "🌊",
-      category: "地形特化",
+      category: "地形",
       name: "两栖气垫底盘",
-      desc: "战车可直接无视水域障碍高速渡河，且处于水域上时移动速度额外 +22%。",
+      chips: ["🌊 自由渡河", "💨 水上 +22%"],
+      shortDesc: "无视浅滩阻碍，涉水移速飙升",
+      desc: "可直接跨越水域障碍，处于水面时移速 +22%",
     },
     // --- 黄金阶 Gold (6) ---
     {
       id: "gld_dash_mine",
       tier: "gold",
       icon: "💣",
-      category: "战术陷阱",
+      category: "陷阱",
       name: "冲刺诡雷轨迹",
-      desc: "每次战术冲刺在起点与路径布下 2 枚高爆感应诡雷，敌军靠近或 2.8 秒后引爆造成 3.6 范围伤害。",
+      chips: ["💣 布雷 ×2", "💥 3.6 爆伤"],
+      shortDesc: "冲刺沿途留雷，敌坦靠近即爆",
+      desc: "冲刺路径布下 2 枚感应诡雷，近身或 2.8s 后引爆造成 3.6 范围伤害",
     },
     {
       id: "gld_split_wall",
       tier: "gold",
       icon: "✨",
-      category: "弹道质变",
+      category: "弹道",
       name: "分裂跳弹",
-      desc: "主炮炮弹首次撞墙反弹时，额外分裂出 2 枚 ±22° 散射次级穿甲弹（继承 55% 伤害）。",
+      chips: ["✨ 撞墙一分三", "±22° 散射"],
+      shortDesc: "主炮首次撞墙分裂出 2 枚副弹",
+      desc: "主炮首次撞墙反弹时，分裂出 2 枚 ±22° 散射穿甲弹",
     },
     {
       id: "gld_emp_aegis",
       tier: "gold",
       icon: "⚡",
-      category: "控制反制",
+      category: "反制",
       name: "电磁反击护盾",
-      desc: "每当你的圣盾破碎时，自动向周围释放 260px 电磁脉冲，清空来袭敌弹并瘫痪敌坦 2.2 秒。",
+      chips: ["⚡ 碎盾震波", "🚫 消弹瘫痪 2.2s"],
+      shortDesc: "护盾破碎自动释放 EMP 清弹控场",
+      desc: "圣盾破碎时自动释放 260px EMP，清空敌弹并瘫痪敌军 2.2s",
     },
     {
       id: "gld_bush_phantom",
       tier: "gold",
       icon: "🌿",
-      category: "地形刺客",
+      category: "刺客",
       name: "丛林幽灵伏击",
-      desc: "处于草丛隐蔽区及出草后 2 秒内，射速提升 35%，且射出的主炮免费升格为穿甲高爆弹！",
+      chips: ["🔥 射速 +35%", "💥 免费高爆弹"],
+      shortDesc: "进出草丛免费连射穿甲高爆弹",
+      desc: "草丛内及出草 2s 内射速 +35%，主炮免费升格为穿甲高爆弹",
     },
     {
       id: "gld_vampiric_core",
       tier: "gold",
       icon: "🩸",
-      category: "以战养战",
+      category: "续航",
       name: "纳米汲取核心",
-      desc: "每累计击毁 3 辆敌坦自动恢复 1 点生命（满血溢出一层圣盾，讨伐首领直接恢复 2 点生命）。",
+      chips: ["🩸 3杀 +1血", "🛡️ 满血转盾"],
+      shortDesc: "杀敌自动回血，满血溢出护盾",
+      desc: "每击毁 3 辆敌坦回 1 血（满血叠 1 层盾，击杀 Boss 回 2 血）",
     },
     {
       id: "gld_twin_drones",
       tier: "gold",
       icon: "🛸",
-      category: "召唤协同",
+      category: "召唤",
       name: "双子自律僚机",
-      desc: "召唤一架黄金浮游激光僚机自动索敌射击；若核心已满级则组成双子对称浮游僚机阵列！",
+      chips: ["🛸 黄金僚机", "🔫 自动索敌"],
+      shortDesc: "召唤浮游激光机环绕自动开火",
+      desc: "召唤黄金浮游激光僚机自动索敌（满级核心组成双子双僚机）",
     },
     // --- 棱彩阶 Prismatic (6) ---
     {
       id: "pri_titan_colossus",
       tier: "prismatic",
       icon: "👑",
-      category: "终极重装",
+      category: "重装",
       name: "泰坦巨像化",
-      desc: "战车体型放大 24%，最大装甲上限 +4，可直接碾碎满血木箱，冲刺撞击敌坦造成 4.5 巨额碾压伤害！",
+      chips: ["❤️ 装甲 +4", "🚜 碾箱", "💥 冲撞 4.5伤"],
+      shortDesc: "巨型化碾碎木箱，冲刺撞飞敌坦",
+      desc: "体型 +24%、装甲 +4，平推碾碎木箱，冲刺撞敌造成 4.5 巨额伤害",
     },
     {
       id: "pri_bullet_waltz",
       tier: "prismatic",
       icon: "🎆",
-      category: "终极弹幕",
+      category: "弹幕",
       name: "弹幕圆舞曲",
-      desc: "每第 4 次主炮开火时，向战车四周环状齐射 10 枚超导磁轨弹幕，瞬间横扫全屏死角！",
+      chips: ["🎆 每4发触发", "💠 10发环状磁轨"],
+      shortDesc: "每第 4 炮向四周爆发超导弹幕",
+      desc: "每第 4 次开火向四周环状齐射 10 枚超导磁轨弹",
     },
     {
       id: "pri_chain_collapse",
       tier: "prismatic",
       icon: "☢️",
-      category: "终极爆破",
+      category: "爆破",
       name: "链式湮灭反应",
-      desc: "被你击毁的敌军坦克会原地发生剧烈殉爆，对周围 135px 内的其他敌坦造成 4.2 连锁爆炸伤害并碎箱！",
+      chips: ["☢️ 击杀殉爆", "💥 135px 连锁"],
+      shortDesc: "击毁敌坦原地大爆炸连环清场",
+      desc: "被击毁的敌坦原地 135px 殉爆，造成 4.2 连锁伤害并碎箱",
     },
     {
       id: "pri_phase_blink",
       tier: "prismatic",
       icon: "🌀",
-      category: "终极机动",
+      category: "机动",
       name: "相位跃迁引擎",
-      desc: "战术冲刺升格为无视内墙与障碍物的量子相位穿梭，落地瞬间迸发 130px 相位震荡波造成 3.2 伤害！",
+      chips: ["🧱 穿墙冲刺", "💥 落地 3.2 震波"],
+      shortDesc: "冲刺无视墙体，落地爆发震荡波",
+      desc: "冲刺可穿透内墙与障碍物，落地迸发 130px 震波造成 3.2 伤害",
     },
     {
       id: "pri_apocalypse_he",
       tier: "prismatic",
       icon: "🔥",
-      category: "终极火力",
+      category: "火力",
       name: "天启高爆改装",
-      desc: "主炮永久发射穿甲高爆弹（无需拾取弹药，伤害 ×1.55），且高爆破片与油桶爆炸半径扩大 32%！",
+      chips: ["💥 永久高爆弹", "🔥 伤害 ×1.55"],
+      shortDesc: "主炮永久穿箱高爆且爆破扩围",
+      desc: "主炮永久发射穿甲高爆弹（伤害 ×1.55），爆炸半径 +32%",
     },
     {
       id: "pri_time_overdrive",
       tier: "prismatic",
       icon: "⏳",
-      category: "终极掌控",
+      category: "掌控",
       name: "超导时间裂隙",
-      desc: "每次释放战术冲刺后的 2.4 秒内，主炮射速翻倍、移速提升 30%，且击毁敌坦立即返还 70% 冲刺冷却！",
+      chips: ["🔥 射速 ×2", "💨 移速 +30%", "⚡ 杀敌返CD"],
+      shortDesc: "冲刺后双倍射速，杀敌刷新冲刺",
+      desc: "冲刺后 2.4s 射速翻倍、移速 +30%，击杀敌坦返还 70% 冲刺冷却",
     },
   ];
   const HEX_AUGMENT_MAP = new Map(HEX_AUGMENTS.map((a) => [a.id, a]));
@@ -3563,10 +3599,10 @@
 
     const slotNumber = Math.min(MAX_HEX_SLOTS, (saveData.hexRunIds || []).length + 1);
     const tierMeta = {
-      silver: { label: "SILVER · 白银阶海克斯强化", title: `第 ${slotNumber} 槽位 · 选择一项白银海克斯天赋` },
-      gold: { label: "GOLD · 黄金阶海克斯强化", title: `第 ${slotNumber} 槽位 · 选择一项黄金海克斯天赋` },
-      prismatic: { label: "PRISMATIC · 棱彩阶终极海克斯", title: `第 ${slotNumber} 槽位 · 选择一项棱彩海克斯神装` },
-    }[currentHexDraftTier] || { label: "HEXTECH AUGMENT", title: "选择一项海克斯战车天赋" };
+      silver: { label: "SILVER · 白银阶", title: `⚡ 海克斯 ${slotNumber}/${MAX_HEX_SLOTS}` },
+      gold: { label: "GOLD · 黄金阶", title: `⚡ 海克斯 ${slotNumber}/${MAX_HEX_SLOTS}` },
+      prismatic: { label: "PRISMATIC · 棱彩神装", title: `⚡ 海克斯 ${slotNumber}/${MAX_HEX_SLOTS}` },
+    }[currentHexDraftTier] || { label: "HEXTECH", title: "⚡ 海克斯三选一" };
 
     if (badgeEl) {
       badgeEl.className = `hex-tier-pill ${currentHexDraftTier}`;
@@ -3574,41 +3610,52 @@
     }
     if (titleEl) titleEl.textContent = tierMeta.title;
     if (subtitleEl) {
-      subtitleEl.innerHTML = `快捷键 <strong>[1] [2] [3]</strong> 直接选取 · 单卡可消耗次数重随 · 剩余重随：<strong id="hexRerollCountText">${Number(saveData.hexRerolls) || 0}</strong> 次`;
+      subtitleEl.innerHTML = `<kbd class="ui-kbd">1</kbd><kbd class="ui-kbd">2</kbd><kbd class="ui-kbd">3</kbd> 秒选 · 🎲 ×<strong id="hexRerollCountText">${Number(saveData.hexRerolls) || 0}</strong>`;
     }
 
     const canReroll = (saveData.hexRerolls || 0) > 0;
-    const tierCnMap = { silver: "白银阶", gold: "黄金阶", prismatic: "棱彩阶" };
+    const tierCnMap = { silver: "白银", gold: "黄金", prismatic: "棱彩" };
     rowEl.innerHTML = currentHexChoices
-      .map(
-        (aug, idx) => `
-        <div class="hex-card ${aug.tier}" data-hex-card-index="${idx}">
+      .map((aug, idx) => {
+        const chipsHtml = (aug.chips || [])
+          .map((ch) => `<span class="hex-stat-chip">${ch}</span>`)
+          .join("");
+        return `
+        <div class="hex-card ${aug.tier}" data-hex-card-index="${idx}" title="${aug.desc}">
           <div class="hex-card-top">
             <div class="hex-card-meta-row">
-              <span class="hex-hotkey-badge">键 [${idx + 1}]</span>
+              <span class="hex-hotkey-badge">[${idx + 1}]</span>
               <span class="hex-cat-tag">${tierCnMap[aug.tier] || ""} · ${aug.category}</span>
             </div>
             <div class="hex-emblem-circle">${aug.icon}</div>
             <div class="hex-card-name">${aug.name}</div>
+            <div class="hex-stat-chips">${chipsHtml}</div>
           </div>
-          <div class="hex-card-desc">${aug.desc}</div>
+          <div class="hex-short-desc">${aug.shortDesc || aug.desc}</div>
           <div class="hex-card-actions">
-            <button type="button" class="hex-select-btn" data-hex-pick="${idx}">装备此符文 (${idx + 1})</button>
-            <button type="button" class="hex-reroll-btn" data-hex-reroll="${idx}" ${canReroll ? "" : "disabled"}>
-              ↻ 换一张 (${saveData.hexRerolls || 0})
+            <button type="button" class="hex-select-btn" data-hex-pick="${idx}">选择 [${idx + 1}]</button>
+            <button type="button" class="hex-reroll-btn" data-hex-reroll="${idx}" title="换一张卡牌" ${canReroll ? "" : "disabled"}>
+              🎲 ×${saveData.hexRerolls || 0}
             </button>
           </div>
         </div>
-      `
-      )
+      `;
+      })
       .join("");
 
     if (ownedBarEl) {
       const owned = (saveData.hexRunIds || []).map((id) => HEX_AUGMENT_MAP.get(id)).filter(Boolean);
-      ownedBarEl.innerHTML =
-        owned.length > 0
-          ? owned.map((a) => `<span class="hex-mini-chip ${a.tier}" title="${a.desc}">${a.icon} ${a.name}</span>`).join("")
-          : `<span style="font-size:12px;color:#64748b">暂未装配，请选择你的第一枚海克斯核心！</span>`;
+      const unlockStages = [1, 2, 4, 7, 10, 13];
+      let slotsHtml = "";
+      for (let i = 0; i < MAX_HEX_SLOTS; i++) {
+        const a = owned[i];
+        if (a) {
+          slotsHtml += `<span class="hex-mini-chip ${a.tier}" title="${a.name}：${a.desc}">${a.icon} ${a.name}</span>`;
+        } else {
+          slotsHtml += `<span class="hex-socket-empty" title="第 ${unlockStages[i]} 关解锁">○</span>`;
+        }
+      }
+      ownedBarEl.innerHTML = `<span class="hex-slot-sockets">${slotsHtml}</span>`;
     }
   }
 
@@ -3695,8 +3742,9 @@
     if (stagePill) {
       const isBoss = Boolean(currentStageDef && currentStageDef.boss);
       stagePill.textContent = isBoss
-        ? `💀 第 ${currentStageNum} / 20 关 [BOSS]`
-        : `第 ${currentStageNum} / 20 关 · ${currentStageDef ? currentStageDef.title : ""}`;
+        ? `💀 ${currentStageNum} / 20 BOSS`
+        : `🚩 ${currentStageNum} / 20 关`;
+      stagePill.title = currentStageDef ? `第 ${currentStageNum} 关：${currentStageDef.title}` : "";
       stagePill.classList.toggle("is-boss", isBoss);
     }
     if (coinsEl) {
@@ -3721,7 +3769,7 @@
     const numEl = document.getElementById("bossHpNumbers");
     const fillEl = document.getElementById("bossHpFill");
 
-    if (nameEl) nameEl.textContent = `💀 首领：${currentBoss.name}`;
+    if (nameEl) nameEl.textContent = `💀 ${currentBoss.name}`;
     if (phaseEl) phaseEl.classList.toggle("hidden", !currentBoss.enraged);
     const curHp = Math.max(0, Math.ceil(currentBoss.hp));
     if (numEl) numEl.textContent = `${curHp} / ${currentBoss.maxHp}`;
@@ -3739,7 +3787,7 @@
     title.textContent = bossName;
     banner.classList.remove("hidden");
     clearTimeout(bossWarnTimer);
-    bossWarnTimer = setTimeout(() => banner.classList.add("hidden"), 2300);
+    bossWarnTimer = setTimeout(() => banner.classList.add("hidden"), 2100);
   }
 
   function renderCampaignBottomHud() {
@@ -3757,24 +3805,31 @@
 
     const remaining = enemies.length + spawnQueue.length;
     const heBadge = hasHex("pri_apocalypse_he")
-      ? ` · <strong style="color:#f472b6">🔥 永久天启高爆</strong>`
+      ? `<span class="camp-lv-chip" style="color:#f472b6;border-color:rgba(244,114,182,0.5)" title="永久穿甲高爆弹">🔥∞</span>`
       : player.heShots > 0
-        ? ` · <strong style="color:#fb923c">💥 高爆弹×${player.heShots}</strong>`
+        ? `<span class="camp-lv-chip" style="color:#fb923c;border-color:rgba(251,146,60,0.5)" title="剩余穿甲高爆弹">💥×${player.heShots}</span>`
         : "";
     const ownedHex = (saveData.hexRunIds || []).map((id) => HEX_AUGMENT_MAP.get(id)).filter(Boolean);
     const hexHudHtml =
       ownedHex.length > 0
-        ? `<span>·</span><span style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">海克斯：${ownedHex
-            .map((a) => `<span class="hex-mini-chip ${a.tier}" title="${a.name}：${a.desc}">${a.icon} ${a.name}</span>`)
+        ? `<span class="camp-hex-icon-dock">${ownedHex
+            .map((a) => `<span class="player-hex-mini tier-${a.tier}" title="${a.name}：${a.desc}">${a.icon}</span>`)
             .join("")}</span>`
         : "";
     sb.innerHTML = `
-      <div class="camp-hud-strip">
-        <span>战车装甲 <span class="hp-hearts">${hpHtml}</span> (${player.hp}/${player.maxHp}${player.shields > 0 ? ` +${player.shields}盾` : ""})${heBadge}</span>
-        <span>·</span>
-        <span>剩余敌军：<strong style="color:#f87171">${remaining}</strong></span>
-        <span>·</span>
-        <span>进化：武器 Lv.${saveData.weaponLv} / 装甲 Lv.${saveData.hullLv} / 核心 Lv.${saveData.buffLv} · <strong style="color:#38bdf8">右键/Shift 冲刺</strong></span>
+      <div class="camp-hud-visual">
+        <span class="camp-hud-pill" title="装甲生命与圣盾">
+          <span class="hp-hearts">${hpHtml}</span>
+          <span>${player.hp}/${player.maxHp}</span>
+          ${player.shields > 0 ? `<span style="color:#38bdf8">🛡️×${player.shields}</span>` : ""}
+        </span>
+        ${heBadge}
+        <span class="camp-hud-pill threat" title="本关剩余敌坦">👾 ×<strong>${remaining}</strong></span>
+        <span class="camp-lv-group">
+          <span class="camp-lv-chip" title="武器火控等级">🔥Lv.${saveData.weaponLv}</span>
+          <span class="camp-lv-chip" title="底盘装甲等级">🛡️Lv.${saveData.hullLv}</span>
+          <span class="camp-lv-chip" title="战术核心等级">⚡Lv.${saveData.buffLv}</span>
+        </span>
         ${hexHudHtml}
       </div>
     `;
@@ -3797,28 +3852,33 @@
 
     if (victory) {
       const isFinal = currentStageNum === 20;
-      badge.textContent = isFinal ? "CAMPAIGN COMPLETE · 战役大满贯" : "STAGE CLEAR · 关卡突破";
-      title.textContent = isFinal ? "20关全通 · 终极凯旋！" : `第 ${currentStageNum} 关 通关！`;
-      sub.textContent = currentStageDef.boss
-        ? `成功讨伐威慑首领【${currentStageDef.boss.name}】！`
-        : `全歼第 ${currentStageNum} 关敌军编队，防线已突破！`;
+      badge.textContent = isFinal ? "CAMPAIGN CLEAR" : "STAGE CLEAR";
+      title.textContent = isFinal ? "🏆 20关全通！" : `🏆 第 ${currentStageNum} 关通关`;
+      sub.textContent = currentStageDef.boss ? `💀 ${currentStageDef.boss.name}` : "";
       const totalEarned = stageCoinsEarned + clearBonus + firstClearBonus;
       rewardBox.innerHTML = `
-        本关击毁赏金 +${stageCoinsEarned} · 通关悬赏 +${clearBonus}${firstClearBonus > 0 ? ` · 首通奖励 +${firstClearBonus}` : ""}<br/>
-        合计获得 💰 <strong>+${totalEarned}</strong>（当前总战功币：💰 ${saveData.coins}）
+        <div class="loot-chips-row">
+          <span class="loot-chip" title="击毁赏金">🎯 +${stageCoinsEarned}</span>
+          <span class="loot-chip" title="通关赏金">🏆 +${clearBonus}</span>
+          ${firstClearBonus > 0 ? `<span class="loot-chip" title="首通奖励">⭐ +${firstClearBonus}</span>` : ""}
+          <span class="loot-chip gold-total" title="当前总战功币：${saveData.coins}">💰 +${totalEarned}</span>
+        </div>
       `;
       nextBtn.classList.remove("hidden");
-      nextBtn.textContent = currentStageNum < 20 ? `挑战第 ${currentStageNum + 1} 关 (Enter)` : "再战第 20 关 (Enter)";
-      if (retryBtn) retryBtn.textContent = "重玩本关";
+      nextBtn.textContent = currentStageNum < 20 ? `第 ${currentStageNum + 1} 关 ↵` : "再战终局 ↵";
+      if (retryBtn) retryBtn.textContent = "↻ 重玩";
     } else {
-      badge.textContent = "MISSION FAILED · 战车损毁";
-      title.textContent = "闯 关 失 败";
-      sub.textContent = "已保留本局击毁敌坦所得战功币，前往改装厂进化装备后再战！";
+      badge.textContent = "DESTROYED";
+      title.textContent = "💥 战车损毁";
+      sub.textContent = "";
       rewardBox.innerHTML = `
-        本局已缴获击毁赏金：💰 <strong>+${stageCoinsEarned}</strong>（当前可用战功币：💰 ${saveData.coins}）
+        <div class="loot-chips-row">
+          <span class="loot-chip">🎯 本局缴获 +${stageCoinsEarned}</span>
+          <span class="loot-chip gold-total">💰 可用 ${saveData.coins}</span>
+        </div>
       `;
       nextBtn.classList.add("hidden");
-      if (retryBtn) retryBtn.textContent = "重玩本关 (Enter)";
+      if (retryBtn) retryBtn.textContent = "↻ 重玩 ↵";
     }
   }
 
@@ -3873,84 +3933,68 @@
 
     const ownedHex = (saveData.hexRunIds || []).map((id) => HEX_AUGMENT_MAP.get(id)).filter(Boolean);
     if (hexCountHintEl) {
-      hexCountHintEl.textContent = `${ownedHex.length} / ${MAX_HEX_SLOTS} 已激活 · 剩余重随 ${saveData.hexRerolls || 0} 次`;
+      hexCountHintEl.textContent = `${ownedHex.length}/${MAX_HEX_SLOTS} · 🎲×${saveData.hexRerolls || 0}`;
     }
     if (hexListEl) {
-      hexListEl.innerHTML =
-        ownedHex.length > 0
-          ? ownedHex
-              .map(
-                (a) => `
-              <div class="armory-hex-item ${a.tier}">
-                <span class="armory-hex-icon">${a.icon}</span>
-                <div>
-                  <div class="armory-hex-name">${a.name}</div>
-                  <div class="armory-hex-desc">${a.desc}</div>
-                </div>
+      hexListEl.classList.add("compact-grid");
+      const unlockStages = [1, 2, 4, 7, 10, 13];
+      let hexSlotsHtml = "";
+      for (let i = 0; i < MAX_HEX_SLOTS; i++) {
+        const a = ownedHex[i];
+        if (a) {
+          const chip0 = a.chips && a.chips[0] ? a.chips[0] : a.category;
+          hexSlotsHtml += `
+            <div class="armory-hex-item ${a.tier}" title="${a.desc}">
+              <span class="armory-hex-icon">${a.icon}</span>
+              <div>
+                <div class="armory-hex-name">${a.name}</div>
+                <div class="armory-hex-desc">${chip0}</div>
               </div>
-            `
-              )
-              .join("")
-          : `<div class="armory-hex-empty">尚未抽取海克斯强化，出击进入关卡即可触发三选一构筑！</div>`;
+            </div>
+          `;
+        } else {
+          hexSlotsHtml += `<div class="armory-hex-slot-empty" title="进入第 ${unlockStages[i]} 关自动解锁三选一">⚡ 第 ${unlockStages[i]} 关</div>`;
+        }
+      }
+      hexListEl.innerHTML = hexSlotsHtml;
     }
 
-    const previewLevels = {
-      weaponLv: saveData.weaponLv,
-      hullLv: saveData.hullLv,
-      buffLv: saveData.buffLv,
-    };
-    if (hoveredUpgradeBranch) {
-      const k = UPGRADE_BRANCHES[hoveredUpgradeBranch].key;
-      if (previewLevels[k] < 5) previewLevels[k]++;
-    }
+    renderArmoryPreviewHeaderOnly();
 
-    if (previewHintEl) {
-      previewHintEl.textContent = hoveredUpgradeBranch
-        ? "✨ 正在实时预览升级后的下一阶战车部件建模！"
-        : "当前战车实时外观（鼠标悬停右侧升级按钮可预览下一阶变形）";
-      previewHintEl.style.color = hoveredUpgradeBranch ? "#4ade80" : "#94a3b8";
-    }
-
-    if (rankTitleEl) {
-      rankTitleEl.textContent = getTankRankTitle(previewLevels.weaponLv, previewLevels.hullLv, previewLevels.buffLv);
-    }
-
-    const wT = UPGRADE_BRANCHES.weapon.tiers[previewLevels.weaponLv - 1];
-    const hT = UPGRADE_BRANCHES.hull.tiers[previewLevels.hullLv - 1];
-    const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
-    if (statsGridEl) {
-      const volleyShots = previewLevels.weaponLv >= 4 ? 3 : previewLevels.weaponLv === 3 ? 2 : 1;
-      const totalHp = computePlayerMaxHp(hT);
-      const totalShield = computePlayerStartShields(bT);
-      const hasAnyDrone = bT.hasDrone || hasHex("gld_twin_drones");
-      statsGridEl.innerHTML = `
-        <div class="stat-mini-box"><span>齐射火力</span><strong>${(wT.dmg * volleyShots).toFixed(1)}</strong></div>
-        <div class="stat-mini-box"><span>装甲上限</span><strong>${totalHp} HP</strong></div>
-        <div class="stat-mini-box"><span>机动移速</span><strong>${Math.round(hT.speedMult * 100)}%</strong></div>
-        <div class="stat-mini-box"><span>开局圣盾</span><strong>${totalShield} 层${hasAnyDrone ? "+僚机" : ""}</strong></div>
-      `;
-    }
-
-    // 渲染三大进化分支卡片
+    // 渲染三大进化分支卡片（分段进度条 + 属性胶囊代替长段落）
     cardsEl.innerHTML = Object.entries(UPGRADE_BRANCHES)
       .map(([bKey, branch]) => {
         const curLv = saveData[branch.key];
         const curTier = branch.tiers[curLv - 1];
         const nextTier = curLv < 5 ? branch.tiers[curLv] : null;
         const cost = curLv < 5 ? branch.costs[curLv] : 0;
-        const pips = "●".repeat(curLv) + "○".repeat(5 - curLv);
         const canAfford = nextTier && saveData.coins >= cost;
 
+        let segsHtml = "";
+        for (let i = 1; i <= 5; i++) {
+          const cls = i <= curLv ? "filled" : i === curLv + 1 ? "preview-next" : "";
+          segsHtml += `<span class="upgrade-seg-pip ${cls}"></span>`;
+        }
+
+        const curChips = curTier.desc
+          .split(" · ")
+          .map((s) => `<span class="upgrade-delta-chip">${s}</span>`)
+          .join("");
+        const nextVisualChip = nextTier
+          ? `<span class="upgrade-delta-chip next-gain" title="${nextTier.modelDiff}">✨ 下一阶：${nextTier.name}</span>`
+          : `<span class="upgrade-delta-chip next-gain">★ 终极满阶</span>`;
+
         return `
-          <div class="upgrade-item-card">
+          <div class="upgrade-item-card" title="${nextTier ? nextTier.modelDiff : curTier.name}">
             <div class="upgrade-info-left">
               <div class="upgrade-title-line">
                 <span class="upgrade-branch-name">${branch.title}</span>
-                <span class="upgrade-lv-pips">${pips} Lv.${curLv}/5</span>
+                <span class="upgrade-seg-track">${segsHtml}</span>
+                <span class="upgrade-lv-pips">Lv.${curLv}</span>
               </div>
-              <div class="upgrade-cur-desc">当前：${curTier.name}（${curTier.desc}）</div>
-              <div class="upgrade-visual-diff">
-                ${nextTier ? `下一阶进化：${nextTier.modelDiff}` : "★ 已进化至终极满阶形态"}
+              <div class="upgrade-delta-chips">
+                ${curChips}
+                ${nextVisualChip}
               </div>
             </div>
             <button
@@ -3958,7 +4002,7 @@
               data-upgrade-branch="${bKey}"
               ${!nextTier || !canAfford ? "disabled" : ""}
             >
-              ${nextTier ? `升级 💰 ${cost}` : "已满级 MAX"}
+              ${nextTier ? `💰 ${cost}` : "MAX"}
             </button>
           </div>
         `;
@@ -3999,7 +4043,7 @@
         updateCampaignTopHud();
         if (hooks) {
           hooks.playPickupSound();
-          hooks.showToast(`✨ 进化成功：${branch.tiers[curLv].name}！`);
+          hooks.showToast(`✨ ${branch.tiers[curLv].name}`);
         }
         renderArmoryModalUI();
       });
@@ -4036,7 +4080,7 @@
 
     if (launchBtn) {
       const selDef = CAMPAIGN_STAGES[saveData.selectedStage - 1];
-      launchBtn.textContent = `立即出击：第 ${selDef.stage} 关 · ${selDef.title}`;
+      launchBtn.textContent = `▶ 出击第 ${selDef.stage} 关${selDef.boss ? " 💀" : ""}`;
     }
   }
 
@@ -4054,9 +4098,7 @@
       if (previewLevels[k] < 5) previewLevels[k]++;
     }
     if (previewHintEl) {
-      previewHintEl.textContent = hoveredUpgradeBranch
-        ? "✨ 正在实时预览升级后的下一阶战车部件建模！"
-        : "当前战车实时外观（鼠标悬停右侧升级按钮可预览下一阶变形）";
+      previewHintEl.textContent = hoveredUpgradeBranch ? "✨ 下一阶变形预览" : "👁️ 悬停卡片预览变形";
       previewHintEl.style.color = hoveredUpgradeBranch ? "#4ade80" : "#94a3b8";
     }
     if (rankTitleEl) {
@@ -4067,11 +4109,31 @@
     const bT = UPGRADE_BRANCHES.buff.tiers[previewLevels.buffLv - 1];
     if (statsGridEl) {
       const volleyShots = previewLevels.weaponLv >= 4 ? 3 : previewLevels.weaponLv === 3 ? 2 : 1;
+      const firePower = wT.dmg * volleyShots;
+      const totalHp = computePlayerMaxHp(hT);
+      const totalShield = computePlayerStartShields(bT);
+      const hasAnyDrone = bT.hasDrone || hasHex("gld_twin_drones");
+      const firePct = Math.min(100, Math.round((firePower / 6.6) * 100));
+      const hpPct = Math.min(100, Math.round((totalHp / 12) * 100));
+      const spdPct = Math.min(100, Math.round(((hT.speedMult - 0.85) / 0.45) * 100));
+      const shdPct = Math.min(100, Math.round(((totalShield + (hasAnyDrone ? 1 : 0)) / 4) * 100));
       statsGridEl.innerHTML = `
-        <div class="stat-mini-box"><span>齐射火力</span><strong>${(wT.dmg * volleyShots).toFixed(1)}</strong></div>
-        <div class="stat-mini-box"><span>装甲上限</span><strong>${hT.maxHp} HP</strong></div>
-        <div class="stat-mini-box"><span>机动移速</span><strong>${Math.round(hT.speedMult * 100)}%</strong></div>
-        <div class="stat-mini-box"><span>开局圣盾</span><strong>${bT.startShields} 层${bT.hasDrone ? "+僚机" : ""}</strong></div>
+        <div class="stat-mini-box">
+          <span>🔥 火力 <strong>${firePower.toFixed(1)}</strong></span>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${firePct}%"></div></div>
+        </div>
+        <div class="stat-mini-box">
+          <span>🛡️ 装甲 <strong>${totalHp}</strong></span>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${hpPct}%"></div></div>
+        </div>
+        <div class="stat-mini-box">
+          <span>💨 机动 <strong>${Math.round(hT.speedMult * 100)}%</strong></span>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${spdPct}%"></div></div>
+        </div>
+        <div class="stat-mini-box">
+          <span>⚡ 护盾 <strong>${totalShield}${hasAnyDrone ? "+🛸" : ""}</strong></span>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${shdPct}%"></div></div>
+        </div>
       `;
     }
   }
@@ -4325,5 +4387,9 @@
     getStages: () => CAMPAIGN_STAGES,
     getSaveData: () => saveData,
     getHexPool: () => HEX_AUGMENTS,
+    getPlayerCenter: () =>
+      active && player && player.hp > 0 && !pausedForArmory && !pausedForHexDraft && !stageSettled
+        ? { x: player.x, y: player.y }
+        : null,
   };
 })();

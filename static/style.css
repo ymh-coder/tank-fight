@@ -2422,8 +2422,370 @@ html, body {
   border: 1px solid rgba(217, 70, 239, 0.55);
 }
 
+/* ==================== 去文字化视觉交互组件（拟物键帽 / 鼠标图示 / 数值胶囊 / 进度条） ==================== */
+.start-menu-box {
+  width: 340px;
+  gap: 22px;
+}
+
+.start-menu-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 13px 18px;
+  border-radius: 8px;
+}
+
+.mode-btn-main {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.mode-sub-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  opacity: 0.9;
+}
+
+.mode-sub-pills span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+#enterMultiBtn:hover .mode-sub-pills span,
+#enterCampaignBtn:hover .mode-sub-pills span {
+  background: rgba(9, 14, 24, 0.22);
+  border-color: rgba(9, 14, 24, 0.32);
+}
+
+.start-visual-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(9, 14, 24, 0.82);
+  border: 1px solid rgba(100, 116, 139, 0.42);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+.ctrl-glyph-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.ctrl-glyph-group em {
+  font-style: normal;
+  margin-left: 2px;
+  color: #e2e8f0;
+}
+
+.ctrl-glyph-group.compact {
+  gap: 3px;
+  font-size: 11.5px;
+}
+
+.ui-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #f8fafc;
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  border: 1px solid rgba(148, 163, 184, 0.65);
+  box-shadow: 0 2px 0 #090d16;
+  line-height: 1;
+}
+
+.ui-mouse-svg {
+  width: 14px;
+  height: 19px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.legend-chip i {
+  font-style: normal;
+  opacity: 0.72;
+  margin: 0 1px;
+  font-size: 10px;
+}
+
+.solo-wait-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.radar-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  animation: radarBlink 1.4s ease-in-out infinite;
+}
+
+@keyframes radarBlink {
+  0%, 100% { transform: scale(0.9); opacity: 0.65; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+/* 海克斯卡牌：核心属性视觉胶囊 + 一句话极简微摘要 */
+.hex-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin: 2px 0;
+}
+
+.hex-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e0f2fe;
+  background: rgba(14, 116, 144, 0.34);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+.hex-card.gold .hex-stat-chip {
+  color: #fef3c7;
+  background: rgba(146, 64, 14, 0.4);
+  border-color: rgba(251, 191, 36, 0.58);
+}
+
+.hex-card.prismatic .hex-stat-chip {
+  color: #fae8ff;
+  background: rgba(112, 26, 117, 0.45);
+  border-color: rgba(232, 121, 249, 0.68);
+}
+
+.hex-short-desc {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-align: center;
+  background: rgba(9, 14, 25, 0.58);
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-radius: 6px;
+  padding: 6px 8px;
+  line-height: 1.35;
+}
+
+.hex-slot-sockets {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hex-socket-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px dashed rgba(100, 116, 139, 0.45);
+}
+
+/* 单人战役底栏：图形化装甲血条 + 敌军图标卡 + 等级徽章 + 海克斯图标坞 */
+.camp-hud-visual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.camp-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(100, 116, 139, 0.38);
+}
+
+.camp-hud-pill.threat {
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(69, 10, 10, 0.45);
+}
+
+.camp-lv-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.camp-lv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(100, 116, 139, 0.35);
+}
+
+.camp-hex-icon-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 改装厂：属性进度条 + 升级增量胶囊 + 6 槽紧凑图标矩阵 */
+.stat-bar-track {
+  width: 100%;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #4ade80);
+}
+
+.upgrade-seg-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.upgrade-seg-pip {
+  width: 14px;
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(51, 65, 85, 0.85);
+}
+
+.upgrade-seg-pip.filled {
+  background: #4ade80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
+}
+
+.upgrade-seg-pip.preview-next {
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.65);
+}
+
+.upgrade-delta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.upgrade-delta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(100, 116, 139, 0.38);
+}
+
+.upgrade-delta-chip.next-gain {
+  color: #bbf7d0;
+  background: rgba(20, 83, 45, 0.45);
+  border-color: rgba(74, 222, 128, 0.5);
+}
+
+.armory-hex-list.compact-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.armory-hex-slot-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px dashed rgba(100, 116, 139, 0.38);
+}
+
+/* 结算面板：战利品图标胶囊 */
+.loot-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.loot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(100, 116, 139, 0.45);
+}
+
+.loot-chip.gold-total {
+  color: #fde68a;
+  background: rgba(69, 26, 3, 0.65);
+  border-color: rgba(251, 191, 36, 0.68);
+}
+
 @media (max-width: 900px) {
-  .Map-legend-pills {
+  .Map-legend-pills,
+  .start-visual-controls {
     display: none;
   }
   .mode-cards-grid {
@@ -2433,7 +2795,8 @@ html, body {
     grid-template-columns: 1fr;
   }
   .hex-cards-row,
-  .armory-hex-list {
+  .armory-hex-list,
+  .armory-hex-list.compact-grid {
     grid-template-columns: 1fr;
   }
   .stage-selector-grid {

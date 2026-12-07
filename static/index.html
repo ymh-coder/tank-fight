@@ -7,82 +7,122 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- ==================== 游戏主入口界面（战场背景图 + 动态粒子 + 双行极简菜单） ==================== -->
+  <!-- ==================== 游戏主入口界面（战场背景 + 图形化双模式卡 + 拟物键鼠速览） ==================== -->
   <div id="startScreen" class="start-screen">
     <canvas id="startBgCanvas" class="start-bg-canvas"></canvas>
-    <button id="startBgmBtn" class="start-bgm-btn" title="开启或关闭背景音乐">🎵 音乐: 开</button>
+    <button id="startBgmBtn" class="start-bgm-btn" title="背景音乐开关">🎵</button>
 
     <div class="start-menu-box">
       <h1 class="start-title">坦克大战</h1>
       <div class="start-menu-options">
-        <button id="enterMultiBtn" class="start-menu-btn">多人联机模式</button>
-        <button id="enterCampaignBtn" class="start-menu-btn">单人闯关模式</button>
+        <button id="enterMultiBtn" class="start-menu-btn">
+          <span class="mode-btn-main">🌐 多人联机</span>
+          <span class="mode-sub-pills">
+            <span>👥 2~5人</span>
+            <span>⚡ 海克斯乱斗</span>
+          </span>
+        </button>
+        <button id="enterCampaignBtn" class="start-menu-btn">
+          <span class="mode-btn-main">🎖️ 单人闯关</span>
+          <span class="mode-sub-pills">
+            <span>💀 20关Boss</span>
+            <span>🔧 战车进化</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- 零阅读门槛：拟物键帽与鼠标高亮图示 -->
+      <div class="start-visual-controls" aria-label="操作图示">
+        <span class="ctrl-glyph-group">
+          <kbd class="ui-kbd">W</kbd><kbd class="ui-kbd">A</kbd><kbd class="ui-kbd">S</kbd><kbd class="ui-kbd">D</kbd>
+          <em>移动</em>
+        </span>
+        <span class="ctrl-glyph-group">
+          <svg class="ui-mouse-svg" viewBox="0 0 18 24" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="15" height="21" rx="7.5" fill="rgba(15,23,42,0.9)" stroke="#94a3b8" stroke-width="1.6"/>
+            <path d="M9 2v8.5H2.2C2.5 5.6 5.3 2.3 9 2z" fill="#4ade80"/>
+            <line x1="9" y1="2" x2="9" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+            <line x1="2" y1="10.5" x2="16" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+          </svg>
+          <kbd class="ui-kbd">␣</kbd>
+          <em>开火</em>
+        </span>
+        <span class="ctrl-glyph-group">
+          <svg class="ui-mouse-svg" viewBox="0 0 18 24" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="15" height="21" rx="7.5" fill="rgba(15,23,42,0.9)" stroke="#94a3b8" stroke-width="1.6"/>
+            <path d="M9 2c3.7.3 6.5 3.6 6.8 8.5H9V2z" fill="#38bdf8"/>
+            <line x1="9" y1="2" x2="9" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+            <line x1="2" y1="10.5" x2="16" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+          </svg>
+          <kbd class="ui-kbd">⇧</kbd>
+          <em>冲刺</em>
+        </span>
       </div>
     </div>
 
-    <!-- 进入多人联机模式前必填用户名提示框 -->
+    <!-- 极简战车呼号登记弹窗 -->
     <div id="namePromptModal" class="name-prompt-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="namePromptTitle">
       <div class="name-prompt-card">
         <div class="name-prompt-header">
-          <h2 id="namePromptTitle" class="name-prompt-title">填写对战用户名</h2>
+          <h2 id="namePromptTitle" class="name-prompt-title">🎮 战车昵称</h2>
           <button id="closeNameModalBtn" class="name-prompt-close" aria-label="关闭">✕</button>
         </div>
-        <p class="name-prompt-desc">请输入你的用户名，对局中将实时显示在你的坦克上方与战绩榜中</p>
+        <p class="name-prompt-desc">头顶铭牌 · 战绩榜实时展示</p>
         <input
           id="playerNameModalInput"
           type="text"
           maxlength="12"
-          placeholder="请输入用户名（1~12个字符）"
+          placeholder="输入昵称 (1~12字)"
           autocomplete="off"
           class="name-prompt-input"
         />
-        <div id="playerNameError" class="name-prompt-error hidden">请先填写用户名才能进入多人对战</div>
+        <div id="playerNameError" class="name-prompt-error hidden">请先输入昵称</div>
         <div class="name-prompt-actions">
           <button id="cancelNameModalBtn" type="button" class="name-prompt-btn cancel">取消</button>
-          <button id="confirmNameModalBtn" type="button" class="name-prompt-btn confirm">开始游戏</button>
+          <button id="confirmNameModalBtn" type="button" class="name-prompt-btn confirm">出击 →</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 游戏主舞台容器（选择模式后显示） ==================== -->
+  <!-- ==================== 游戏主舞台容器 ==================== -->
   <div id="appShell" class="app-shell hidden">
-    <!-- 顶部栏：与宽屏竞技场左右边缘严格对齐 -->
+    <!-- 顶部栏 -->
     <header class="top-bar">
       <div class="top-left-group">
-        <button id="backToMenuBtn" class="back-menu-btn" title="返回模式选择主菜单">← 主页</button>
-        <button id="topBgmBtn" class="back-menu-btn" title="开启或关闭背景音乐">🎵 音乐: 开</button>
+        <button id="backToMenuBtn" class="back-menu-btn" title="返回主页">← 主页</button>
+        <button id="topBgmBtn" class="back-menu-btn" title="背景音乐开关">🎵</button>
         <h1 class="game-title">坦克大战</h1>
         <div class="Map-legend-pills">
-          <span class="legend-chip" title="可击碎木箱（概率掉落技能与战功币）">📦 木箱</span>
-          <span class="legend-chip" title="射击引爆范围伤害">🛢️ 炸药桶</span>
-          <span class="legend-chip" title="阻挡坦克但炮弹可飞跃">🌊 浅滩</span>
-          <span class="legend-chip" title="进入草丛隐蔽车身">🌿 草丛</span>
+          <span class="legend-chip" title="击碎木箱概率掉落道具与金币">📦<i>→</i>🎁</span>
+          <span class="legend-chip" title="射击炸药桶触发范围爆炸">🛢️<i>→</i>💥</span>
+          <span class="legend-chip" title="浅滩阻挡战车，炮弹可飞越">🌊<i>🚫</i></span>
+          <span class="legend-chip" title="驶入草丛隐蔽车身">🌿<i>👁️</i></span>
         </div>
       </div>
 
-      <!-- 多人模式专属顶部控制区 -->
+      <!-- 多人模式顶部控制区 -->
       <div id="multiTopControls" class="room-controls">
-        <div class="telemetry-bar" title="实时渲染帧率与服务器网络延迟">
-          <span class="telemetry-pill">FPS <strong id="fpsValue">60</strong></span>
-          <span class="telemetry-pill">Ping <strong id="topPingValue">--</strong> ms</span>
+        <div class="telemetry-bar" title="实时帧率与网络延迟">
+          <span class="telemetry-pill"><strong id="fpsValue">60</strong> FPS</span>
+          <span class="telemetry-pill"><strong id="topPingValue">--</strong> ms</span>
         </div>
-        <button id="multiHexBadgeBtn" class="hex-top-btn" title="点击打开房间海克斯大乱斗设置或查看已装配符文">⚡ 海克斯乱斗</button>
-        <button id="roomCodeBtn" class="room-code-btn" title="点击切换房间或联机设置">
-          房间 <span id="roomCodeText">----</span>
+        <button id="multiHexBadgeBtn" class="hex-top-btn" title="海克斯大乱斗设置">⚡ 海克斯</button>
+        <button id="roomCodeBtn" class="room-code-btn" title="公开房间列表与设置">
+          🏠 #<span id="roomCodeText">----</span>
         </button>
-        <button id="restartGameBtn" class="restart-top-btn hidden" title="房主专属：重置比分与海克斯并开启新对局">重新开始</button>
-        <button id="inviteBtn" class="invite-btn">邀请好友</button>
+        <button id="restartGameBtn" class="restart-top-btn hidden" title="重置比分并重新开局">↻ 重开</button>
+        <button id="inviteBtn" class="invite-btn" title="复制房间邀请链接">🔗 邀请</button>
       </div>
 
-      <!-- 单人闯关模式专属顶部控制区 -->
+      <!-- 单人闯关顶部控制区 -->
       <div id="campaignTopControls" class="room-controls hidden">
-        <span class="telemetry-pill">FPS <strong id="campFpsValue">60</strong></span>
-        <span class="campaign-stage-pill" id="campaignStagePill">第 1 / 20 关</span>
-        <span class="campaign-coin-pill" title="击毁敌坦与通关可获得战功币升级装备">💰 <strong id="topCoinsValue">0</strong></span>
-        <button id="openHexDeckBtn" class="hex-top-btn" title="查看已激活的海克斯战车符文或重铸流派">⚡ 海克斯 (<span id="topHexCount">0</span>)</button>
-        <button id="openArmoryBtn" class="armory-top-btn">🔧 装备升级 / 选关</button>
-        <button id="retryStageBtn" class="restart-top-btn">重玩本关</button>
+        <span class="telemetry-pill"><strong id="campFpsValue">60</strong> FPS</span>
+        <span class="campaign-stage-pill" id="campaignStagePill">1 / 20 关</span>
+        <span class="campaign-coin-pill" title="战功币（可在改装厂升级装备）">💰 <strong id="topCoinsValue">0</strong></span>
+        <button id="openHexDeckBtn" class="hex-top-btn" title="查看已装备海克斯符文">⚡ <span id="topHexCount">0</span>/6</button>
+        <button id="openArmoryBtn" class="armory-top-btn">🔧 改装 · 选关</button>
+        <button id="retryStageBtn" class="restart-top-btn" title="重新挑战当前关卡">↻ 重玩</button>
       </div>
     </header>
 
@@ -90,11 +130,11 @@
     <main class="arena-wrapper" id="arenaWrapper">
       <canvas id="gameCanvas" width="1584" height="720"></canvas>
 
-      <!-- 单人闯关：Boss 顶部巨型装甲血条 -->
+      <!-- 单人闯关：Boss 顶部装甲血条 -->
       <div id="bossHudBar" class="boss-hud-bar hidden">
         <div class="boss-hud-top">
-          <span class="boss-name-label" id="bossNameLabel">💀 首领：碎骨者 · 重装攻城巨兽</span>
-          <span class="boss-phase-tag hidden" id="bossPhaseTag">⚡ 二阶段狂暴</span>
+          <span class="boss-name-label" id="bossNameLabel">💀 碎骨者</span>
+          <span class="boss-phase-tag hidden" id="bossPhaseTag">⚡ 狂暴</span>
           <span class="boss-hp-numbers" id="bossHpNumbers">30 / 30</span>
         </div>
         <div class="boss-hp-track">
@@ -102,70 +142,70 @@
         </div>
       </div>
 
-      <!-- 单人闯关：Boss 降临高危警告横幅 -->
+      <!-- 单人闯关：Boss 降临警告横幅 -->
       <div id="bossWarningBanner" class="boss-warning-banner hidden">
-        <div class="warning-stripe">WARNING · 高危首领降临 · WARNING</div>
-        <div class="warning-boss-title" id="warningBossTitle">碎骨者 · 重装攻城巨兽</div>
+        <div class="warning-stripe">⚠ BOSS WARNING ⚠</div>
+        <div class="warning-boss-title" id="warningBossTitle">碎骨者</div>
       </div>
 
-      <!-- 多人模式：单人等待好友时的轻量级快捷引导条 -->
+      <!-- 多人模式：单人待机快捷开战条 -->
       <div id="soloBanner" class="solo-banner hidden">
-        <span>等待好友加入（最多 5 人 · 支持⚡海克斯大乱斗）</span>
-        <button id="openLobbyRoomsBtn" class="banner-action-btn accent">🌐 浏览公开房间</button>
-        <button id="quick2v2Btn" class="banner-action-btn primary">开启 2v2 海克斯乱斗 (AI补位)</button>
-        <button id="quickFfaBtn" class="banner-action-btn">5人海克斯混战 (AI补位)</button>
+        <span class="solo-wait-pill"><i class="radar-pulse-dot"></i>待机 1/5</span>
+        <button id="openLobbyRoomsBtn" class="banner-action-btn accent">🌐 公开大厅</button>
+        <button id="quick2v2Btn" class="banner-action-btn primary">⚔️ 2v2 开战 (AI)</button>
+        <button id="quickFfaBtn" class="banner-action-btn">🔥 5人混战 (AI)</button>
       </div>
 
       <!-- 全局轻提示 -->
       <div id="roundToast" class="round-toast hidden"></div>
 
-      <!-- 多人模式对局结束：胜利 / 失败 / 平局 结算面板 -->
+      <!-- 多人模式结算面板 -->
       <div id="settlementOverlay" class="settlement-overlay hidden">
         <div id="settlementCard" class="settlement-card victory">
-          <div id="settlementBadge" class="settlement-badge">ROUND CLEAR</div>
+          <div id="settlementBadge" class="settlement-badge">VICTORY</div>
           <h2 id="settlementTitle" class="settlement-title">胜 利！</h2>
-          <p id="settlementSubtitle" class="settlement-subtitle">绿队全歼敌方阵营，赢得本局胜利！</p>
+          <p id="settlementSubtitle" class="settlement-subtitle"></p>
 
           <div id="settlementScoreSummary" class="settlement-score-summary"></div>
           <ul id="settlementPlayerList" class="settlement-player-list"></ul>
 
           <div class="settlement-actions">
             <div id="hostSettlementBtns" class="settlement-btn-row">
-              <button id="nextRoundBtn" class="settlement-primary-btn">下一局 (Enter)</button>
-              <button id="settlementRestartBtn" class="settlement-secondary-btn">重新开始 (清零比分)</button>
+              <button id="nextRoundBtn" class="settlement-primary-btn">下一局 ↵</button>
+              <button id="settlementRestartBtn" class="settlement-secondary-btn">↻ 重置新局</button>
             </div>
             <div id="guestSettlementWait" class="settlement-wait-hint hidden">
-              正在等待房主开启下一局...
+              ⏳ 等待房主开局...
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 单人闯关模式：通关 / 战败 结算与快捷升级面板 -->
+      <!-- 单人闯关结算面板 -->
       <div id="campaignSettlementOverlay" class="settlement-overlay hidden">
         <div id="campSettlementCard" class="settlement-card campaign-settlement-card victory">
           <div id="campSettlementBadge" class="settlement-badge">STAGE CLEAR</div>
           <h2 id="campSettlementTitle" class="settlement-title">第 1 关 通关！</h2>
-          <p id="campSettlementSubtitle" class="settlement-subtitle">全歼守关敌军，防线已突破！</p>
+          <p id="campSettlementSubtitle" class="settlement-subtitle"></p>
 
           <div id="campRewardBox" class="camp-reward-box"></div>
 
           <div class="settlement-btn-row wrap-btns">
-            <button id="campNextStageBtn" class="settlement-primary-btn">下一关 (Enter)</button>
-            <button id="campOpenArmoryBtn" class="settlement-armory-btn">🔧 装备进化改装</button>
-            <button id="campRetryBtn" class="settlement-secondary-btn">重玩本关</button>
+            <button id="campNextStageBtn" class="settlement-primary-btn">下一关 ↵</button>
+            <button id="campOpenArmoryBtn" class="settlement-armory-btn">🔧 改装</button>
+            <button id="campRetryBtn" class="settlement-secondary-btn">↻ 重玩</button>
           </div>
         </div>
       </div>
 
-      <!-- 单人 & 多人通用：海克斯强化符文三选一全息抽卡层（多人模式额外启用倒计时条与全员锁定进度条） -->
+      <!-- 单人 & 多人通用：图形化海克斯三选一面板 -->
       <div id="hexDraftOverlay" class="hex-draft-overlay hidden">
         <div class="hex-draft-panel">
           <div class="hex-draft-header">
-            <span id="hexDraftTierBadge" class="hex-tier-pill silver">SILVER · 白银阶海克斯强化</span>
-            <h2 id="hexDraftTitle" class="hex-draft-title">选择一项海克斯战车天赋</h2>
+            <span id="hexDraftTierBadge" class="hex-tier-pill silver">SILVER · 白银阶</span>
+            <h2 id="hexDraftTitle" class="hex-draft-title">海克斯三选一</h2>
             <p id="hexDraftSubtitle" class="hex-draft-subtitle">
-              按数字键 <strong>1 / 2 / 3</strong> 或点击卡牌直接装备 · 剩余重随次数：<strong id="hexRerollCountText">3</strong>
+              <kbd class="ui-kbd">1</kbd><kbd class="ui-kbd">2</kbd><kbd class="ui-kbd">3</kbd> 秒选 · 🎲 <strong id="hexRerollCountText">3</strong>
             </p>
             <div id="hexDraftTimerBarWrap" class="hex-timer-wrap hidden">
               <div class="hex-timer-track">
@@ -180,57 +220,58 @@
           <div id="hexCardsRow" class="hex-cards-row"></div>
 
           <div class="hex-owned-footer">
-            <span class="hex-owned-label">已装配海克斯构筑：</span>
+            <span class="hex-owned-label">⚡ 槽位</span>
             <div id="hexOwnedPreviewBar" class="hex-owned-bar"></div>
           </div>
         </div>
       </div>
 
-      <!-- 单人闯关模式：装备升级进化军械库 & 20关选关中心 -->
+      <!-- 单人闯关：图形化改装厂 & 20关选关面板 -->
       <div id="armoryModal" class="armory-modal-backdrop hidden">
         <div class="armory-modal-panel">
           <div class="armory-header">
             <div class="armory-header-left">
-              <span class="armory-title">⚙️ 单人闯关 · 战车进化改装厂 &amp; 战役沙盘</span>
-              <span class="armory-coins-badge">可用战功币：💰 <strong id="armoryCoinsText">0</strong></span>
+              <span class="armory-title">⚙️ 战车改装厂</span>
+              <span class="armory-coins-badge">💰 <strong id="armoryCoinsText">0</strong></span>
             </div>
             <div class="armory-header-right">
-              <button id="resetHexRunBtn" class="mini-btn accent" title="清空当前局内海克斯词条并重新抽取本关构筑">⚡ 重铸海克斯流派</button>
-              <button id="resetUpgradesBtn" class="mini-btn" title="重置所有装备等级并100%返还已消耗战功币">重置改装 (返还金币)</button>
+              <button id="resetHexRunBtn" class="mini-btn accent" title="清空本轮海克斯并重新三选一">⚡ 重铸海克斯</button>
+              <button id="resetUpgradesBtn" class="mini-btn" title="100% 退还所有改装金币">↺ 退币重置</button>
               <button id="closeArmoryBtn" class="icon-close-btn" aria-label="关闭">✕</button>
             </div>
           </div>
 
           <div class="armory-body-grid">
-            <!-- 左侧：战车实时模型增量进化预览台 -->
+            <!-- 左侧：实时三维部件预览台 + 图形进度条 -->
             <div class="armory-preview-col">
               <div class="preview-stage-box">
-                <div class="preview-tag" id="previewModeHint">当前战车实时外观（鼠标悬停升级按钮可预览下一阶形态）</div>
+                <div class="preview-tag" id="previewModeHint">👁️ 悬停升级卡预览变形</div>
                 <canvas id="upgradePreviewCanvas" width="290" height="205"></canvas>
                 <div class="preview-rank-name" id="previewTankTitle">新锐侦察坦 Mk.I</div>
                 <div class="preview-stats-grid" id="previewStatsGrid"></div>
               </div>
               <button id="launchSelectedStageBtn" class="mode-primary-btn campaign-btn full-width-btn">
-                出击：第 1 关
+                ▶ 出击第 1 关
               </button>
             </div>
 
-            <!-- 右侧：三大装备进化树 + 海克斯构筑栏 + 20关关卡选择 -->
+            <!-- 右侧：海克斯 6 槽矩阵 + 3 分支进度卡 + 20 关图标沙盘 -->
             <div class="armory-controls-col">
               <div class="section-label">
-                <span>⚡ 当前海克斯战车符文构筑（最多 6 槽 · 通关首领必得高阶海克斯）</span>
-                <span id="armoryHexCountHint" class="stage-legend-hint" style="color:#38bdf8">0 / 6 已激活</span>
+                <span>⚡ 海克斯槽位</span>
+                <span id="armoryHexCountHint" class="stage-legend-hint" style="color:#38bdf8">0 / 6</span>
               </div>
               <div id="armoryHexList" class="armory-hex-list"></div>
 
               <div class="section-label">
-                <span>三维装备升级（每次升级均直接改变战车部件建模与火力属性）</span>
+                <span>🔧 部件进化</span>
+                <span class="stage-legend-hint">升级实时改变外观与火力</span>
               </div>
               <div class="upgrade-cards-list" id="upgradeCardsList"></div>
 
               <div class="section-label stage-grid-header">
-                <span>战役关卡选择（共 20 关 · 每 3 关及终局第 20 关为威慑 Boss 战）</span>
-                <span class="stage-legend-hint">💀 Boss关 · ★ 已通关</span>
+                <span>🗺️ 战役选关</span>
+                <span class="stage-legend-hint">💀 Boss · ★ 已通</span>
               </div>
               <div class="stage-selector-grid" id="stageSelectorGrid"></div>
             </div>
@@ -238,19 +279,19 @@
         </div>
       </div>
 
-      <!-- 多人模式：邀请好友 & 房间联机设置浮层 -->
+      <!-- 多人模式：房间大厅与联机设置面板 -->
       <div id="roomModal" class="room-modal hidden">
         <div class="modal-header">
-          <span class="modal-title">房间与多人联机大厅（最多 5 人）</span>
+          <span class="modal-title">🌐 联机大厅 &amp; 房间设置</span>
           <button id="closeModalBtn" class="icon-close-btn" aria-label="关闭">✕</button>
         </div>
 
         <div id="activeRoomsSection" class="modal-section lobby-section">
           <div class="section-label">
-            <span>🌐 当前活跃公开房间 (<span id="activeRoomCountText">0</span>)</span>
+            <span>📡 活跃房间 (<span id="activeRoomCountText">0</span>)</span>
             <div class="lobby-header-actions">
               <button id="refreshRoomsBtn" type="button" class="mini-btn">↻ 刷新</button>
-              <button id="createNewRoomBtn" type="button" class="mini-btn accent">+ 新建房间</button>
+              <button id="createNewRoomBtn" type="button" class="mini-btn accent">+ 新建</button>
             </div>
           </div>
           <ul id="activeRoomsList" class="active-rooms-list"></ul>
@@ -258,106 +299,124 @@
 
         <div id="mqttClusterSection" class="modal-section">
           <div class="section-label">
-            <span>免费公网云服务器线路（异地跨网输入同一 4 位房间号即可联机）</span>
-            <span id="cloudStatusBadge" class="ping-badge">连接公网服中...</span>
+            <span>☁️ 公网线路</span>
+            <span id="cloudStatusBadge" class="ping-badge">连接中...</span>
           </div>
           <div class="btn-group">
-            <button id="clusterGlobalBtn" class="seg-btn active">全球互通公网服 (默认)</button>
-            <button id="clusterCnBtn" class="seg-btn">国内加速公网服 (上海节点)</button>
+            <button id="clusterGlobalBtn" class="seg-btn active">🌍 全球互通</button>
+            <button id="clusterCnBtn" class="seg-btn">⚡ 国内加速</button>
           </div>
         </div>
 
         <div class="modal-section">
-          <div class="section-label">邀请 Windows / Mac 好友同房对战</div>
+          <div class="section-label">🔗 邀请好友</div>
           <div class="invite-copy-row">
             <input id="inviteLinkInput" type="text" readonly class="text-input readonly" />
-            <button id="copyInviteBtn" class="solid-green-btn">复制邀请链接</button>
+            <button id="copyInviteBtn" class="solid-green-btn">复制链接</button>
           </div>
-          <div class="hint-subtext" id="networkHintText">
-            好友在浏览器直接打开上方链接，或输入 4 位房间号即可同房对战
-          </div>
+          <div class="hint-subtext" id="networkHintText">发给好友打开即可同房参战</div>
         </div>
 
         <div class="modal-section">
-          <div class="section-label">加入房间 / 修改昵称</div>
+          <div class="section-label">🎮 房号跳转 / 改名</div>
           <div class="join-row">
-            <input id="nicknameInput" type="text" maxlength="12" placeholder="你的昵称" class="text-input small-input" />
-            <input id="targetRoomInput" type="text" maxlength="4" placeholder="4位房间号" class="text-input small-input" />
-            <input id="targetServerInput" type="text" placeholder="可选: 指定服务器地址" class="text-input flex-input" />
+            <input id="nicknameInput" type="text" maxlength="12" placeholder="昵称" class="text-input small-input" />
+            <input id="targetRoomInput" type="text" maxlength="4" placeholder="4位房号" class="text-input small-input" />
+            <input id="targetServerInput" type="text" placeholder="可选: 服务器地址" class="text-input flex-input" />
             <button id="joinRoomBtn" class="outline-btn">加入</button>
           </div>
         </div>
 
         <div class="modal-section two-col">
           <div>
-            <div class="section-label">对战模式</div>
+            <div class="section-label">⚔️ 赛制</div>
             <div class="btn-group">
-              <button id="modeTeamBtn" class="seg-btn active">组队对抗 (绿vs灰)</button>
-              <button id="modeFfaBtn" class="seg-btn">各自混战 (2~5人)</button>
+              <button id="modeTeamBtn" class="seg-btn active">组队对抗</button>
+              <button id="modeFfaBtn" class="seg-btn">各自混战</button>
             </div>
           </div>
           <div>
-            <div class="section-label">房间操作</div>
+            <div class="section-label">⚙️ 快捷操作</div>
             <div class="btn-group">
-              <button id="switchTeamBtn" class="mini-btn">切换队伍</button>
-              <button id="newMapBtn" class="mini-btn">换新地图</button>
-              <button id="resetScoreBtn" class="mini-btn">重置比分</button>
-              <button id="soundToggleBtn" class="mini-btn">音效: 开</button>
+              <button id="switchTeamBtn" class="mini-btn">换队</button>
+              <button id="newMapBtn" class="mini-btn">换图</button>
+              <button id="resetScoreBtn" class="mini-btn">清分</button>
+              <button id="soundToggleBtn" class="mini-btn">🔊 音效</button>
             </div>
           </div>
         </div>
 
         <div class="modal-section">
           <div class="section-label">
-            <span>⚡ 海克斯大乱斗（第 1 / 3 / 5 / 7 局全员限时 12s 同步三选一）</span>
+            <span>⚡ 海克斯规则（第 1 / 3 / 5 / 7 局全员 12s 三选一）</span>
           </div>
           <div class="btn-group wrap">
-            <button id="multiHexToggleBtn" type="button" class="seg-btn active">⚡ 海克斯乱斗: 开启</button>
-            <button id="multiHexResetBtn" type="button" class="mini-btn accent">↻ 重铸全员海克斯并重开</button>
+            <button id="multiHexToggleBtn" type="button" class="seg-btn active">⚡ 海克斯乱斗</button>
+            <button id="multiHexResetBtn" type="button" class="mini-btn accent">↻ 重开海克斯新局</button>
           </div>
         </div>
 
         <div class="modal-section">
-          <div class="section-label">AI 坦克补位（真人好友加入时自动让位）</div>
+          <div class="section-label">🤖 AI 陪练（真人进房自动让位）</div>
           <div class="btn-group wrap">
-            <button data-bot="2v2" class="mini-btn bot-preset-btn">经典 2v2</button>
-            <button data-bot="1v1" class="mini-btn bot-preset-btn">单挑 1v1</button>
-            <button data-bot="3v2" class="mini-btn bot-preset-btn">满编 3v2 (5人)</button>
+            <button data-bot="2v2" class="mini-btn bot-preset-btn">2v2</button>
+            <button data-bot="1v1" class="mini-btn bot-preset-btn">1v1</button>
+            <button data-bot="3v2" class="mini-btn bot-preset-btn">3v2</button>
             <button data-bot="ffa5" class="mini-btn bot-preset-btn">5人混战</button>
             <button data-bot="add" class="mini-btn bot-preset-btn">+1 AI</button>
             <button data-bot="remove" class="mini-btn bot-preset-btn">-1 AI</button>
-            <button data-bot="clear" class="mini-btn bot-preset-btn danger">清空 AI</button>
+            <button data-bot="clear" class="mini-btn bot-preset-btn danger">清空</button>
           </div>
         </div>
 
         <div class="modal-section">
           <div class="section-label">
-            <span>当前房间成员 (<span id="playerCountText">1</span>/5)</span>
-            <span id="pingText" class="ping-badge">延迟 -- ms</span>
+            <span>👥 房间成员 (<span id="playerCountText">1</span>/5)</span>
+            <span id="pingText" class="ping-badge">-- ms</span>
           </div>
           <ul id="playerList" class="player-list"></ul>
         </div>
       </div>
     </main>
 
-    <!-- 底部计分板与技能图标说明 -->
+    <!-- 底部计分板 + 拟物键鼠与极简道具图标坞 -->
     <footer class="bottom-bar">
       <div id="scoreboard" class="scoreboard"></div>
       <div class="controls-hint">
-        <span>WASD 移动 · 鼠标瞄准 · 左键/空格开火 · <strong style="color:#38bdf8">右键/Shift 战术冲刺</strong></span>
+        <span class="ctrl-glyph-group compact">
+          <kbd class="ui-kbd">WASD</kbd><em>移动</em>
+        </span>
+        <span class="ctrl-glyph-group compact">
+          <svg class="ui-mouse-svg" viewBox="0 0 18 24" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="15" height="21" rx="7.5" fill="rgba(15,23,42,0.9)" stroke="#94a3b8" stroke-width="1.6"/>
+            <path d="M9 2v8.5H2.2C2.5 5.6 5.3 2.3 9 2z" fill="#4ade80"/>
+            <line x1="9" y1="2" x2="9" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+            <line x1="2" y1="10.5" x2="16" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+          </svg>
+          <kbd class="ui-kbd">␣</kbd><em>开火</em>
+        </span>
+        <span class="ctrl-glyph-group compact">
+          <svg class="ui-mouse-svg" viewBox="0 0 18 24" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="15" height="21" rx="7.5" fill="rgba(15,23,42,0.9)" stroke="#94a3b8" stroke-width="1.6"/>
+            <path d="M9 2c3.7.3 6.5 3.6 6.8 8.5H9V2z" fill="#38bdf8"/>
+            <line x1="9" y1="2" x2="9" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+            <line x1="2" y1="10.5" x2="16" y2="10.5" stroke="#94a3b8" stroke-width="1.3"/>
+          </svg>
+          <kbd class="ui-kbd">⇧</kbd><em style="color:#38bdf8">冲刺</em>
+        </span>
         <span class="hint-sep">|</span>
-        <span class="skill-hint-item"><img src="/icons/shield.svg" alt="" class="inline-skill-icon" />护盾</span>
-        <span class="skill-hint-item"><img src="/icons/speed.svg" alt="" class="inline-skill-icon" />涡轮加速</span>
-        <span class="skill-hint-item"><img src="/icons/spread.svg" alt="" class="inline-skill-icon" />三连散射</span>
-        <span class="skill-hint-item"><img src="/icons/laser.svg" alt="" class="inline-skill-icon" />激光瞄准</span>
-        <span class="skill-hint-item"><img src="/icons/emp.svg" alt="" class="inline-skill-icon" />电磁脉冲</span>
-        <span class="skill-hint-item"><img src="/icons/he.svg" alt="" class="inline-skill-icon" />穿甲高爆弹</span>
+        <span class="skill-hint-item" title="能量护盾：抵挡一次致命伤害或爆炸"><img src="/icons/shield.svg" alt="" class="inline-skill-icon" />护盾</span>
+        <span class="skill-hint-item" title="涡轮加速：大幅提升移动速度"><img src="/icons/speed.svg" alt="" class="inline-skill-icon" />加速</span>
+        <span class="skill-hint-item" title="三连散射：扇形三发齐射"><img src="/icons/spread.svg" alt="" class="inline-skill-icon" />散射</span>
+        <span class="skill-hint-item" title="激光瞄准：显示墙体反射瞄准线"><img src="/icons/laser.svg" alt="" class="inline-skill-icon" />激光</span>
+        <span class="skill-hint-item" title="电磁脉冲：消弹破盾并瘫痪周围敌坦"><img src="/icons/emp.svg" alt="" class="inline-skill-icon" />EMP</span>
+        <span class="skill-hint-item" title="穿甲高爆弹：贯穿木箱并造成范围破片爆炸"><img src="/icons/he.svg" alt="" class="inline-skill-icon" />高爆</span>
       </div>
     </footer>
   </div>
 
   <!-- 顶部轻提示 Toast -->
-  <div id="copyToast" class="copy-toast hidden">已复制房间邀请链接！</div>
+  <div id="copyToast" class="copy-toast hidden">已复制邀请链接</div>
 
   <script src="/campaign.js"></script>
   <script src="/game.js"></script>

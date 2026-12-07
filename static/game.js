@@ -230,24 +230,24 @@
   const hexOwnedPreviewBarEl = document.getElementById("hexOwnedPreviewBar");
 
   const MULTI_HEX_META = {
-    sil_ricochet: { tier: "silver", icon: "🎯", tag: "弹道强化", name: "弹射几何学", desc: "炮弹最大反弹次数 +4，每次撞墙反弹后弹速 +10%（最高叠满 4 次）。" },
-    sil_turbo_dash: { tier: "silver", icon: "💨", tag: "机动战术", name: "氮气尾流", desc: "战术冲刺冷却缩短 32%（3.5s→2.38s），且冲刺结束后额外获得 1.5 秒涡轮极速。" },
-    sil_scavenger: { tier: "silver", icon: "🧰", tag: "续航补给", name: "战场拾荒者", desc: "拾取任意战场道具立即重置战术冲刺冷却，并额外获得 2.2 秒机动加速与短暂圣盾缓冲。" },
-    sil_overclock: { tier: "silver", icon: "⚙️", tag: "火力强化", name: "超频装弹机", desc: "主炮射击冷却缩短 22%，且自身同时在场炮弹上限 +2（5→7 发）。" },
-    sil_aegis_plating: { tier: "silver", icon: "🛡️", tag: "重装防御", name: "反应圣盾装甲", desc: "每小局开局自带 1 层圣盾，且你的圣盾层数上限提升至 2 层！" },
-    sil_amphibious: { tier: "silver", icon: "🌊", tag: "地形特化", name: "两栖气垫底盘", desc: "战车可直接无视水域障碍高速渡河，且处于水域上时移动速度额外 +20%。" },
-    gld_dash_mine: { tier: "gold", icon: "💣", tag: "战术陷阱", name: "冲刺诡雷轨迹", desc: "每次战术冲刺在起点与路径布下 2 枚高爆感应诡雷，敌坦靠近或 3.0 秒后引爆碎箱杀敌。" },
-    gld_split_wall: { tier: "gold", icon: "✨", tag: "弹道质变", name: "分裂跳弹", desc: "主炮炮弹首次撞墙反弹时，额外分裂出 2 枚 ±20° 散射次级穿甲弹！" },
-    gld_emp_aegis: { tier: "gold", icon: "⚡", tag: "控制反制", name: "电磁反击护盾", desc: "每当你的圣盾被击碎时，自动向周围释放 240px 电磁脉冲，清空敌弹并瘫痪敌坦 2.0 秒。" },
-    gld_bush_phantom: { tier: "gold", icon: "🌿", tag: "地形刺客", name: "丛林幽灵伏击", desc: "处于草丛隐蔽区及出草后 1.8 秒内，射速提升 30%，且射出的主炮免费升格为穿甲高爆弹！" },
-    gld_vampiric_shield: { tier: "gold", icon: "🩸", tag: "以战养战", name: "嗜血圣盾核心", desc: "每次击毁敌方坦克立即获得 1 层圣盾（最高叠至 2 层），并立即刷新战术冲刺冷却！" },
-    gld_twin_drone: { tier: "gold", icon: "🛸", tag: "召唤协同", name: "自律浮游僚机", desc: "战车外围环绕一架黄金浮游激光僚机，每 1.45 秒向视野内最近敌坦自动发射高速激光弹。" },
-    pri_titan_colossus: { tier: "prismatic", icon: "👑", tag: "终极重装", name: "泰坦巨像化", desc: "战车体型放大 22%，每局开局自带双层圣盾，可直接碾碎木箱，冲刺撞击敌坦直接将其碾碎（或破盾击退）！" },
-    pri_bullet_waltz: { tier: "prismatic", icon: "🎆", tag: "终极弹幕", name: "弹幕圆舞曲", desc: "每第 4 次主炮开火时，向战车四周环状齐射 8 枚超导磁轨弹幕，横扫全屏死角！" },
-    pri_chain_collapse: { tier: "prismatic", icon: "☢️", tag: "终极爆破", name: "链式湮灭反应", desc: "被你击毁的敌坦会原地发生 125px 剧烈殉爆，炸毁周围木箱并对波及的其他敌坦造成致命连锁爆炸！" },
-    pri_phase_blink: { tier: "prismatic", icon: "🌀", tag: "终极机动", name: "相位跃迁引擎", desc: "战术冲刺升格为无视迷宫内墙与障碍物的量子穿墙跃迁，落地迸发 120px 相位震荡波杀伤敌坦！" },
-    pri_apocalypse_he: { tier: "prismatic", icon: "🔥", tag: "终极火力", name: "天启高爆改装", desc: "主炮永久发射穿甲高爆弹（贯穿木箱并触发大范围破片爆轰），且高爆与油桶爆炸半径扩大 30%！" },
-    pri_time_overdrive: { tier: "prismatic", icon: "⏳", tag: "终极掌控", name: "超导时间裂隙", desc: "每次战术冲刺后的 2.4 秒内射速翻倍、移速 +30%，且击毁敌坦立即返还 75% 冲刺冷却！" },
+    sil_ricochet: { tier: "silver", icon: "🎯", tag: "弹道", name: "弹射几何学", chips: ["↩️ 弹射 +4", "⚡ 弹速 +10%/次"], shortDesc: "撞墙多次折射且越弹越快", desc: "反弹次数 +4，每次撞墙反弹后弹速 +10%（最高叠 4 层）" },
+    sil_turbo_dash: { tier: "silver", icon: "💨", tag: "机动", name: "氮气尾流", chips: ["⏱️ 冲刺CD -32%", "💨 极速 1.5s"], shortDesc: "冲刺更快就绪，落地爆发极速", desc: "战术冲刺冷却缩短 32%，冲刺结束获 1.5 秒涡轮极速" },
+    sil_scavenger: { tier: "silver", icon: "🧰", tag: "补给", name: "战场拾荒者", chips: ["⚡ 秒刷冲刺", "🛡️ 拾取赠盾"], shortDesc: "吃道具刷新冲刺并获加速护盾", desc: "拾取任意道具重置冲刺冷却，并获 2.2 秒加速与短暂圣盾" },
+    sil_overclock: { tier: "silver", icon: "⚙️", tag: "火力", name: "超频装弹机", chips: ["🔥 射速 +28%", "💣 弹仓 +2"], shortDesc: "装填提速且同屏子弹上限 +2", desc: "主炮射击冷却 -22%，同时在场炮弹上限 +2（5→7 发）" },
+    sil_aegis_plating: { tier: "silver", icon: "🛡️", tag: "防御", name: "反应圣盾装甲", chips: ["🛡️ 开局 +1盾", "✨ 上限 2层"], shortDesc: "每局自带圣盾，最高可叠双盾", desc: "每小局开局自带 1 层圣盾，圣盾上限提升至 2 层" },
+    sil_amphibious: { tier: "silver", icon: "🌊", tag: "地形", name: "两栖气垫底盘", chips: ["🌊 自由渡河", "💨 水上 +20%"], shortDesc: "无视浅滩阻碍，涉水高速突袭", desc: "战车可直接跨越水域障碍，处于水面时移速 +20%" },
+    gld_dash_mine: { tier: "gold", icon: "💣", tag: "陷阱", name: "冲刺诡雷轨迹", chips: ["💣 布雷 ×2", "💥 近身引爆"], shortDesc: "冲刺沿途留雷，敌坦靠近即爆", desc: "冲刺路径布下 2 枚高爆诡雷，敌坦靠近或 3 秒后引爆杀敌" },
+    gld_split_wall: { tier: "gold", icon: "✨", tag: "弹道", name: "分裂跳弹", chips: ["✨ 撞墙一分三", "±20° 散射"], shortDesc: "主炮首次撞墙分裂出 2 枚副弹", desc: "主炮首次撞墙反弹时，额外分裂出 2 枚 ±20° 散射穿甲弹" },
+    gld_emp_aegis: { tier: "gold", icon: "⚡", tag: "反制", name: "电磁反击护盾", chips: ["⚡ 碎盾EMP", "🚫 瘫痪 2.0s"], shortDesc: "圣盾被破自动清弹并瘫痪周围", desc: "圣盾破碎瞬间释放 240px EMP，清空敌弹并瘫痪敌坦 2 秒" },
+    gld_bush_phantom: { tier: "gold", icon: "🌿", tag: "刺客", name: "丛林幽灵伏击", chips: ["🔥 射速 +30%", "💥 免费高爆弹"], shortDesc: "进出草丛免费连射穿甲高爆弹", desc: "草丛内及出草 1.8s 内射速 +30%，主炮免费升格为穿甲高爆弹" },
+    gld_vampiric_shield: { tier: "gold", icon: "🩸", tag: "收割", name: "嗜血圣盾核心", chips: ["🩸 击杀 +1盾", "⚡ 秒刷冲刺"], shortDesc: "击杀敌坦立即叠盾并刷新冲刺", desc: "每次击毁敌坦立即获 1 层圣盾（上限 2 层）并刷新冲刺冷却" },
+    gld_twin_drone: { tier: "gold", icon: "🛸", tag: "召唤", name: "自律浮游僚机", chips: ["🛸 黄金僚机", "🔫 自动索敌"], shortDesc: "环绕激光僚机自动索敌射击", desc: "外围环绕黄金浮游僚机，每 1.45s 向视野内敌坦自动发射激光弹" },
+    pri_titan_colossus: { tier: "prismatic", icon: "👑", tag: "重装", name: "泰坦巨像化", chips: ["🛡️ 开局双盾", "🚜 冲刺碾杀"], shortDesc: "巨型化碾碎木箱，冲刺撞爆敌坦", desc: "体型 +22%、开局双层圣盾，平推碎箱，冲刺撞击直接碾毁无盾敌坦" },
+    pri_bullet_waltz: { tier: "prismatic", icon: "🎆", tag: "弹幕", name: "弹幕圆舞曲", chips: ["🎆 每4发触发", "💠 8发环状磁轨"], shortDesc: "每第 4 炮向四周齐射超导弹幕", desc: "每第 4 次开火向四周环状齐射 8 枚超导磁轨弹幕" },
+    pri_chain_collapse: { tier: "prismatic", icon: "☢️", tag: "爆破", name: "链式湮灭反应", chips: ["☢️ 击杀殉爆", "💥 125px 连环"], shortDesc: "击毁敌坦原地大爆炸连锁清场", desc: "被击毁的敌坦原地 125px 剧烈殉爆，炸毁木箱并连锁杀伤旁侧敌坦" },
+    pri_phase_blink: { tier: "prismatic", icon: "🌀", tag: "机动", name: "相位跃迁引擎", chips: ["🧱 穿墙冲刺", "💥 落地震杀"], shortDesc: "冲刺无视内墙，落地震波杀敌", desc: "冲刺升格为无视内墙与障碍物的穿墙跃迁，落地迸发 120px 致命震波" },
+    pri_apocalypse_he: { tier: "prismatic", icon: "🔥", tag: "火力", name: "天启高爆改装", chips: ["💥 永久高爆弹", "⭕ 爆炸 +30%"], shortDesc: "主炮永久穿箱高爆且爆破扩围", desc: "主炮永久发射穿甲高爆弹（贯箱破片溅射），爆炸半径扩大 30%" },
+    pri_time_overdrive: { tier: "prismatic", icon: "⏳", tag: "掌控", name: "超导时间裂隙", chips: ["🔥 射速 ×2", "💨 移速 +30%", "⚡ 杀敌返CD"], shortDesc: "冲刺后双倍射速，杀敌返冲刺", desc: "冲刺后 2.4s 射速翻倍、移速 +30%，击杀敌坦立即返还 75% 冲刺冷却" },
   };
 
   const playerCountText = document.getElementById("playerCountText");
@@ -340,9 +340,16 @@
   }
 
   function updateBgmButtonsUI() {
-    const label = bgmEnabled ? "🎵 音乐: 开" : "🔇 音乐: 关";
-    if (startBgmBtn) startBgmBtn.textContent = label;
-    if (topBgmBtn) topBgmBtn.textContent = label;
+    const icon = bgmEnabled ? "🎵" : "🔇";
+    const tip = bgmEnabled ? "背景音乐: 开（点击静音）" : "背景音乐: 关（点击开启）";
+    if (startBgmBtn) {
+      startBgmBtn.textContent = icon;
+      startBgmBtn.title = tip;
+    }
+    if (topBgmBtn) {
+      topBgmBtn.textContent = icon;
+      topBgmBtn.title = tip;
+    }
   }
 
   function ensureSnareBuffer(ac) {
@@ -732,6 +739,12 @@
   let multiHexDurationSec = 12;
   let multiHexPickedIdx = -1;
   let lastRenderedMultiHexKey = "";
+
+  // 零文字画布内嵌操作引导状态（玩家首次移动与开火后自动渐隐）
+  let onboardHasMoved = false;
+  let onboardHasFired = false;
+  let onboardMoveAlpha = 1.0;
+  let onboardFireAlpha = 1.0;
 
   const consumedPowerupIds = new Map();
   const optimisticBuffUntil = {
@@ -1578,22 +1591,22 @@
     settlementCard.classList.add(outcome);
 
     if (outcome === "victory") {
-      settlementBadge.textContent = "VICTORY · 本局获胜";
-      settlementTitle.textContent = "胜 利！";
+      settlementBadge.textContent = "VICTORY";
+      settlementTitle.textContent = "🏆 胜 利";
     } else if (outcome === "defeat") {
-      settlementBadge.textContent = "DEFEAT · 本局惜败";
-      settlementTitle.textContent = "失 败";
+      settlementBadge.textContent = "DEFEAT";
+      settlementTitle.textContent = "💥 惜 败";
     } else {
-      settlementBadge.textContent = "DRAW · 势均力敌";
-      settlementTitle.textContent = "平 局";
+      settlementBadge.textContent = "DRAW";
+      settlementTitle.textContent = "🤝 平 局";
     }
 
     settlementSubtitle.textContent = settlement.subtitle || "";
 
     if (gameMode === "team") {
-      settlementScoreSummary.textContent = `当前总比分 — 绿队 ${Number(teamScores.green) || 0}  :  ${Number(teamScores.gray) || 0} 灰队`;
+      settlementScoreSummary.textContent = `🟢 绿队 ${Number(teamScores.green) || 0}  :  ${Number(teamScores.gray) || 0} 灰队 ⚪`;
     } else {
-      settlementScoreSummary.textContent = `第 ${currentRound} 局混战战绩排行`;
+      settlementScoreSummary.textContent = `🔥 第 ${currentRound} 局战绩榜`;
     }
 
     const sorted = [...tanksList].sort((a, b) => (b.score - a.score) || (b.kills - a.kills));
@@ -1649,9 +1662,7 @@
       cloudCluster = msg.cloudCluster;
     }
     if (cloudStatusBadge) {
-      cloudStatusBadge.textContent = cloudConnected
-        ? "● 已连接免费公网服"
-        : "○ 公网服重连中...";
+      cloudStatusBadge.textContent = cloudConnected ? "● 在线" : "○ 重连中";
       cloudStatusBadge.style.color = cloudConnected ? "#4ade80" : "#fbbf24";
     }
     if (clusterGlobalBtn && clusterCnBtn) {
@@ -1668,13 +1679,13 @@
     if (isPublicWebDomain()) {
       return `${window.location.protocol}//${curHost}/?room=${roomCode}`;
     }
-    const clusterDesc = cloudCluster === "cn" ? "国内加速公网服" : "全球互通公网服";
+    const clusterDesc = cloudCluster === "cn" ? "国内加速" : "全球互通";
     const lanUrl =
       lanIps.length > 0
         ? `http://${lanIps[0]}:${serverPort}/?room=${roomCode}`
         : `http://${curHost}/?room=${roomCode}`;
     if (cloudConnected) {
-      return `房间号 ${roomCode}（公网线路: ${clusterDesc} | 局域网直连: ${lanUrl}）`;
+      return `房间 #${roomCode}（${clusterDesc} | ${lanUrl}）`;
     }
     return lanUrl;
   }
@@ -1683,11 +1694,11 @@
     if (roomCode && roomCode !== "----") {
       inviteLinkInput.value = getInviteText();
       if (publicUrl || isPublicWebDomain()) {
-        networkHintText.textContent = `公网房间号: ${roomCode}（好友直接用浏览器打开上方链接即可进入同房对战）`;
+        networkHintText.textContent = `房号 #${roomCode} · 好友打开链接即刻同房`;
       } else if (cloudConnected) {
-        networkHintText.textContent = `免费公网联机已就绪！异地好友选择相同线路并输入房间号 ${roomCode} 即可同房对战`;
+        networkHintText.textContent = `房号 #${roomCode} · 输入同一 4 位房号即可联机`;
       } else if (lanIps.length > 0) {
-        networkHintText.textContent = `局域网 IP: ${lanIps.join(" / ")} · 房间号: ${roomCode}`;
+        networkHintText.textContent = `LAN ${lanIps.join(" / ")} · #${roomCode}`;
       }
     }
   }
@@ -1697,13 +1708,13 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
         await navigator.clipboard.writeText(text);
-        showCopyToast(`已复制房间 ${roomCode} 邀请链接！发给好友即可加入`);
+        showCopyToast(`🔗 已复制 #${roomCode} 邀请链接`);
         return;
       } catch (_) {}
     }
     inviteLinkInput.focus();
     inviteLinkInput.select();
-    showCopyToast("请按 Ctrl+C / Cmd+C 复制邀请信息");
+    showCopyToast("按 Cmd+C / Ctrl+C 复制");
   }
 
   function createSideTankSVG(colorKey) {
@@ -1808,16 +1819,12 @@
 
     if (multiHexBadgeBtn) {
       multiHexBadgeBtn.classList.toggle("is-off", !multiHexBrawlEnabled);
-      multiHexBadgeBtn.textContent = multiHexBrawlEnabled
-        ? `⚡ 海克斯 ${myHexCount}/4`
-        : "⚡ 海克斯: 关";
+      multiHexBadgeBtn.textContent = multiHexBrawlEnabled ? `⚡ ${myHexCount}/4` : "🛡️ 纯净";
     }
     if (multiHexToggleBtn) {
       multiHexToggleBtn.classList.toggle("active", multiHexBrawlEnabled);
       multiHexToggleBtn.disabled = !canControlHex;
-      multiHexToggleBtn.textContent = multiHexBrawlEnabled
-        ? "⚡ 海克斯大乱斗：已开启"
-        : "🛡️ 纯净竞技（点击开启海克斯）";
+      multiHexToggleBtn.textContent = multiHexBrawlEnabled ? "⚡ 海克斯：开" : "🛡️ 纯净竞技";
     }
     if (multiHexResetBtn) {
       multiHexResetBtn.disabled = !canControlHex;
@@ -1832,23 +1839,23 @@
     playerListEl.innerHTML = tanksList
       .map((t) => {
         const pal = PALETTES[t.color] || PALETTES.green;
-        const hostTag = t.id === hostId ? " [房主]" : "";
+        const hostTag = t.id === hostId ? " 👑" : "";
         const meTag = t.id === myId ? " (你)" : "";
-        const botTag = t.isBot ? " [AI]" : "";
+        const botTag = t.isBot ? " 🤖" : "";
         const hexHtml = renderTankHexBadgesHtml(t.hexIds);
         const teamText =
           gameMode === "team"
             ? t.team === "green"
               ? "绿队"
               : "灰队"
-            : `得分 ${Number(t.score) || 0}`;
+            : `🏆 ${Number(t.score) || 0}`;
         return `
           <li class="player-item">
             <div class="player-badge-left">
               <span class="color-dot" style="background:${pal.body}"></span>
               <span>${escapeHtml(t.name)}${hostTag}${meTag}${botTag}${hexHtml}</span>
             </div>
-            <span class="player-meta">${teamText} · 击毁 ${Number(t.kills) || 0}</span>
+            <span class="player-meta">${teamText} · 🎯 ${Number(t.kills) || 0}</span>
           </li>
         `;
       })
@@ -1878,7 +1885,7 @@
 
     if (activeRooms.length === 0) {
       activeRoomsListEl.innerHTML =
-        '<li class="empty-rooms-hint">暂无活跃公开房间，点击右上方「+ 新建房间」即可创建</li>';
+        '<li class="empty-rooms-hint">暂无公开房间 · 点击右上「+ 新建」</li>';
       return;
     }
 
@@ -1890,18 +1897,18 @@
         const bots = Number(r.bots || 0);
         const maxP = Number(r.max || 5);
         const joinable = r.joinable !== undefined ? Boolean(r.joinable) : humans < maxP;
-        const popText = bots > 0 ? `真人 ${humans}/${maxP} · +${bots}AI` : `真人 ${humans}/${maxP}`;
-        const modeText = escapeHtml(r.modeLabel || (r.mode === "ffa" ? "各自混战" : "组队对抗"));
-        const hostLabel = r.hostName ? `房主: ${escapeHtml(r.hostName)}` : "公开房间";
+        const popText = bots > 0 ? `👤 ${humans}/${maxP} +${bots}🤖` : `👤 ${humans}/${maxP}`;
+        const modeText = escapeHtml(r.modeLabel || (r.mode === "ffa" ? "混战" : "组队"));
+        const hostLabel = r.hostName ? `👑 ${escapeHtml(r.hostName)}` : "公开房";
         const hexPill = r.hexBrawl !== false ? '<span class="room-hex-tag">⚡海克斯</span>' : "";
 
         let actionHtml = "";
         if (isCurrent) {
-          actionHtml = '<button type="button" class="room-join-action-btn current-tag" disabled>当前所在</button>';
+          actionHtml = '<button type="button" class="room-join-action-btn current-tag" disabled>当前</button>';
         } else if (joinable) {
-          actionHtml = `<button type="button" class="room-join-action-btn" data-join-room="${escapeHtml(codeStr)}">一键加入</button>`;
+          actionHtml = `<button type="button" class="room-join-action-btn" data-join-room="${escapeHtml(codeStr)}">加入</button>`;
         } else {
-          actionHtml = '<button type="button" class="room-join-action-btn" disabled>已满员</button>';
+          actionHtml = '<button type="button" class="room-join-action-btn" disabled>满员</button>';
         }
 
         return `
@@ -2342,7 +2349,7 @@
     hexDraftTimerFillEl.classList.toggle("is-urgent", remSec <= 3.5);
     const locks = Array.isArray(multiHexDraft.locks) ? multiHexDraft.locks : [];
     const lockedCnt = locks.filter((l) => l.locked).length;
-    hexDraftTimerTextEl.textContent = `全员同步选牌 ${remSec.toFixed(1)}s · 已锁定 ${lockedCnt}/${locks.length}`;
+    hexDraftTimerTextEl.textContent = `⏱ ${remSec.toFixed(1)}s · ✓ ${lockedCnt}/${locks.length}`;
   }
 
   function syncMultiHexDraftUI(rawDraft, tanksList) {
@@ -2415,10 +2422,10 @@
     lastRenderedMultiHexKey = renderKey;
 
     const tierMeta = {
-      silver: { label: "SILVER · 联机白银阶海克斯", title: `第 ${slotNum}/${maxSlots} 槽位 · 全员限时同步三选一` },
-      gold: { label: "GOLD · 联机黄金阶海克斯", title: `第 ${slotNum}/${maxSlots} 槽位 · 全员限时同步三选一` },
-      prismatic: { label: "PRISMATIC · 联机棱彩终极神装", title: `第 ${slotNum}/${maxSlots} 槽位 · 全员棱彩神装三选一` },
-    }[tier] || { label: "HEXTECH BRAWL", title: "全员限时海克斯三选一" };
+      silver: { label: "SILVER · 白银阶", title: `⚡ 同步选牌 ${slotNum}/${maxSlots}` },
+      gold: { label: "GOLD · 黄金阶", title: `⚡ 同步选牌 ${slotNum}/${maxSlots}` },
+      prismatic: { label: "PRISMATIC · 棱彩神装", title: `⚡ 棱彩选牌 ${slotNum}/${maxSlots}` },
+    }[tier] || { label: "HEXTECH", title: "⚡ 同步三选一" };
 
     if (hexDraftTierBadgeEl) {
       hexDraftTierBadgeEl.className = `hex-tier-pill ${tier}`;
@@ -2427,48 +2434,53 @@
     if (hexDraftTitleEl) hexDraftTitleEl.textContent = tierMeta.title;
     if (hexDraftSubtitleEl) {
       hexDraftSubtitleEl.innerHTML = locked
-        ? "<strong>✅ 已锁定本轮海克斯符文</strong> · 全员真人锁定后将立即开战！"
-        : `按数字键 <strong>[1] [2] [3]</strong> 秒锁卡牌 · 全员选完即刻开战 · 剩余单卡重随：<strong>${rerolls}</strong> 次`;
+        ? "<strong>✅ 已锁定</strong> · 全员就绪即刻开战"
+        : `<kbd class="ui-kbd">1</kbd><kbd class="ui-kbd">2</kbd><kbd class="ui-kbd">3</kbd> 秒锁 · 🎲 ×<strong>${rerolls}</strong>`;
     }
 
     if (hexDraftLockBarEl) {
       hexDraftLockBarEl.innerHTML = locks
         .map((lk) => {
-          const meMark = lk.id === myId ? " (你)" : lk.isBot ? " [AI]" : "";
-          const stateTxt = lk.locked ? "已锁定" : "选牌中";
+          const meMark = lk.id === myId ? " (你)" : lk.isBot ? " 🤖" : "";
+          const markIcon = lk.locked ? "✓" : "…";
           return `
             <span class="hex-lock-player-chip${lk.locked ? " is-locked" : ""}">
               <span class="hex-lock-dot"></span>
-              <span>${escapeHtml(lk.name || "玩家")}${meMark} · ${stateTxt}</span>
+              <span>${escapeHtml(lk.name || "玩家")}${meMark} ${markIcon}</span>
             </span>
           `;
         })
         .join("");
     }
 
-    const tierCnMap = { silver: "白银阶", gold: "黄金阶", prismatic: "棱彩阶" };
+    const tierCnMap = { silver: "白银", gold: "黄金", prismatic: "棱彩" };
     const canReroll = !locked && rerolls > 0;
     if (hexCardsRowEl) {
       hexCardsRowEl.innerHTML = choices
         .map((aug, idx) => {
+          const meta = MULTI_HEX_META[aug.id] || aug;
           const isPicked = locked && (multiHexPickedIdx === idx || myOwnedIds.includes(aug.id));
+          const chipsHtml = (meta.chips || [])
+            .map((ch) => `<span class="hex-stat-chip">${escapeHtml(ch)}</span>`)
+            .join("");
           return `
-            <div class="hex-card tier-${aug.tier}${isPicked ? " locked-choice" : ""}" data-multi-hex-card="${idx}">
+            <div class="hex-card ${aug.tier}${isPicked ? " locked-choice" : ""}" data-multi-hex-card="${idx}" title="${escapeHtml(meta.desc || aug.desc || "")}">
               <div class="hex-card-top">
-                <span class="hex-key-hint">[${idx + 1}]</span>
-                <span class="hex-card-tag">${escapeHtml(tierCnMap[aug.tier] || "")} · ${escapeHtml(aug.tag || "")}</span>
+                <div class="hex-card-meta-row">
+                  <span class="hex-hotkey-badge">[${idx + 1}]</span>
+                  <span class="hex-cat-tag">${escapeHtml(tierCnMap[aug.tier] || "")} · ${escapeHtml(meta.tag || aug.tag || "")}</span>
+                </div>
+                <div class="hex-emblem-circle">${aug.icon || "⚡"}</div>
+                <div class="hex-card-name">${escapeHtml(aug.name || "")}</div>
+                <div class="hex-stat-chips">${chipsHtml}</div>
               </div>
-              <div class="hex-card-icon-wrap">
-                <span class="hex-card-icon">${aug.icon || "⚡"}</span>
-              </div>
-              <h4 class="hex-card-name">${escapeHtml(aug.name || "")}</h4>
-              <p class="hex-card-desc">${escapeHtml(aug.desc || "")}</p>
+              <div class="hex-short-desc">${escapeHtml(meta.shortDesc || aug.desc || "")}</div>
               <div class="hex-card-actions">
-                <button type="button" class="hex-reroll-btn" data-multi-hex-reroll="${idx}" ${canReroll ? "" : "disabled"}>
-                  ↻ 换一张 (${rerolls})
+                <button type="button" class="hex-select-btn" data-multi-hex-pick="${idx}" ${locked ? "disabled" : ""}>
+                  ${isPicked ? "✓ 已锁" : `锁定 [${idx + 1}]`}
                 </button>
-                <button type="button" class="hex-pick-btn" data-multi-hex-pick="${idx}" ${locked ? "disabled" : ""}>
-                  ${isPicked ? "✓ 已锁定" : "锁定装备"}
+                <button type="button" class="hex-reroll-btn" data-multi-hex-reroll="${idx}" title="换一张卡牌" ${canReroll ? "" : "disabled"}>
+                  🎲 ×${rerolls}
                 </button>
               </div>
             </div>
@@ -2478,20 +2490,18 @@
     }
 
     if (hexOwnedPreviewBarEl) {
-      if (myOwnedIds.length === 0) {
-        hexOwnedPreviewBarEl.innerHTML =
-          '<span class="hex-owned-empty">当前对局尚未装备海克斯符文（第 1 / 3 / 5 / 7 局各解锁 1 槽，共 4 槽）</span>';
-      } else {
-        hexOwnedPreviewBarEl.innerHTML =
-          '<span class="hex-owned-label">本局已装备：</span>' +
-          myOwnedIds
-            .map((id) => {
-              const a = MULTI_HEX_META[id];
-              if (!a) return "";
-              return `<span class="hex-owned-chip tier-${a.tier}" title="${escapeHtml(a.desc)}">${a.icon} ${escapeHtml(a.name)}</span>`;
-            })
-            .join("");
+      const unlockRounds = [1, 3, 5, 7];
+      let slotsHtml = "";
+      for (let i = 0; i < maxSlots; i++) {
+        const hid = myOwnedIds[i];
+        const a = hid ? MULTI_HEX_META[hid] : null;
+        if (a) {
+          slotsHtml += `<span class="hex-mini-chip ${a.tier}" title="${escapeHtml(a.name + "：" + a.desc)}">${a.icon} ${escapeHtml(a.name)}</span>`;
+        } else {
+          slotsHtml += `<span class="hex-socket-empty" title="第 ${unlockRounds[i] || i * 2 + 1} 局解锁">○</span>`;
+        }
       }
+      hexOwnedPreviewBarEl.innerHTML = `<span class="hex-slot-sockets">${slotsHtml}</span>`;
     }
   }
 
@@ -3110,6 +3120,7 @@
       code === "ArrowRight"
     ) {
       if (activeAppMode === "start") return;
+      onboardHasMoved = true;
       const had = keys.has(code);
       keys.add(code);
       e.preventDefault();
@@ -3118,6 +3129,7 @@
       if (activeAppMode === "start") return;
       e.preventDefault();
       if (!e.repeat) {
+        onboardHasMoved = true;
         if (activeAppMode === "campaign") {
           campaignDashPulse = true;
         } else if (activeAppMode === "multiplayer" && !settlementState && !isMultiHexDraftActive()) {
@@ -3131,6 +3143,7 @@
       if (activeAppMode === "start") return;
       e.preventDefault();
       if (!e.repeat) {
+        onboardHasFired = true;
         if (activeAppMode === "campaign") {
           campaignFirePulse = true;
         } else if (!settlementState && !isMultiHexDraftActive()) {
@@ -3196,6 +3209,7 @@
     }
     if (e.button === 0) {
       if (activeAppMode === "campaign") {
+        onboardHasFired = true;
         updateMouseCoords(e);
         mouseDown = true;
         campaignFirePulse = true;
@@ -3207,6 +3221,7 @@
         return;
       }
       if (settlementState || isMultiHexDraftActive()) return;
+      onboardHasFired = true;
       updateMouseCoords(e);
       const me = renderTanks.get(myId);
       if (me) {
@@ -3434,7 +3449,7 @@
 
   soundToggleBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    soundToggleBtn.textContent = soundEnabled ? "音效: 开" : "音效: 关";
+    soundToggleBtn.textContent = soundEnabled ? "🔊 音效" : "🔇 静音";
   });
 
   document.querySelectorAll(".bot-preset-btn").forEach((btn) => {
@@ -4885,6 +4900,13 @@
         return;
       }
 
+      if (onboardHasMoved && onboardMoveAlpha > 0) {
+        onboardMoveAlpha = Math.max(0, onboardMoveAlpha - dt * 2.2);
+      }
+      if (onboardHasFired && onboardFireAlpha > 0) {
+        onboardFireAlpha = Math.max(0, onboardFireAlpha - dt * 2.2);
+      }
+
       if (activeAppMode === "campaign" && window.TankCampaign) {
         window.TankCampaign.step(dt, now);
 
@@ -4905,6 +4927,7 @@
 
           window.TankCampaign.render(ctx, now, dt);
           stepAndDrawParticles(ctx, dt);
+          drawTacticalReticleAndMoveGuide(ctx, window.TankCampaign.getPlayerCenter ? window.TankCampaign.getPlayerCenter() : null, nowSec);
         } finally {
           ctx.restore();
         }
@@ -5080,11 +5103,61 @@
 
         drawBushes(ctx, me && me.alive ? me : null, bushCells, nowSec);
         stepAndDrawParticles(ctx, dt);
+        drawTacticalReticleAndMoveGuide(ctx, me && me.alive && !settlementState && !draftFrozen ? me : null, nowSec);
       } finally {
         ctx.restore();
       }
     } catch (err) {
       console.error("[TankFight] renderLoop error:", err);
+    }
+  }
+
+  // 零文字战场内嵌视觉引导：战车脚下四向微光箭头（移动即消隐）+ 战术准星环
+  function drawTacticalReticleAndMoveGuide(c, focusTank, nowSec) {
+    if (focusTank && onboardMoveAlpha > 0.02) {
+      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.2);
+      const dist = 34 + pulse * 3.5;
+      c.save();
+      c.translate(focusTank.x, focusTank.y);
+      c.globalAlpha = onboardMoveAlpha * (0.48 + 0.32 * pulse);
+      c.strokeStyle = "#4ADE80";
+      c.lineWidth = 2.2;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      for (let dir = 0; dir < 4; dir++) {
+        c.save();
+        c.rotate((dir * Math.PI) / 2);
+        c.beginPath();
+        c.moveTo(dist - 4.5, -5.0);
+        c.lineTo(dist + 1.5, 0);
+        c.lineTo(dist - 4.5, 5.0);
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+    }
+
+    if (mouseInside && focusTank) {
+      c.save();
+      c.translate(mouseArenaX, mouseArenaY);
+      const rPulse = 10.5 + (onboardFireAlpha > 0.05 ? Math.sin(nowSec * 6.5) * 2.0 : 0);
+      c.strokeStyle = onboardFireAlpha > 0.05 ? "rgba(74, 222, 128, 0.72)" : "rgba(226, 232, 240, 0.38)";
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.arc(0, 0, rPulse, 0, Math.PI * 2);
+      c.stroke();
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * (rPulse - 3.5), Math.sin(a) * (rPulse - 3.5));
+        c.lineTo(Math.cos(a) * (rPulse + 3.5), Math.sin(a) * (rPulse + 3.5));
+        c.stroke();
+      }
+      c.fillStyle = "#4ADE80";
+      c.beginPath();
+      c.arc(0, 0, 1.8, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
     }
   }
 
